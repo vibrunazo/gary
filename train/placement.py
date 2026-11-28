@@ -32,7 +32,8 @@ from train.macro import is_test  # noqa: E402
 AIR = (43, 141, 137)            # Mutalisk, Spire, Greater Spire
 
 
-def load(matchup: str, race: str, directives: list[str] | None = None) -> dict:
+def load(matchup: str, race: str, directives: list[str] | None = None, mode: str = "causal",
+         causal_mix: float = 0.0) -> dict:
     """Every player-game's samples of the matchup's race, concatenated, with its game's split; with directives (their
     names), each sample's states at its frame (train/directive_labels.py; a game without labels unknown), a training
     game's known ones dropped to unknown on train/macro.py's DIRECTIVE_DROPOUT of its samples, and "known": the states
@@ -40,8 +41,9 @@ def load(matchup: str, race: str, directives: list[str] | None = None) -> dict:
     labels = None
     if directives:
         from train.directive_labels import Labels, labels_path
-        p = labels_path(matchup, race)
+        p = labels_path(matchup, race, mode)
         labels = Labels(p) if p.exists() else None
+        causal = Labels(labels_path(matchup, race)) if causal_mix > 0 else None
     parts = []
     for line in open(out_dir() / "index.jsonl", encoding="utf-8"):
         r = json.loads(line)
@@ -60,7 +62,11 @@ def load(matchup: str, race: str, directives: list[str] | None = None) -> dict:
                     import zlib
                     from gary.policy.macro import DIRECTIVE_UNKNOWN
                     from train.macro import DIRECTIVE_DROPOUT
-                    known = labels.at(r["sha1"], z[f"p{k}_frame"] / 24.0, directives) if labels is not None else \
+                    L = labels
+                    if causal is not None and not is_test(r["sha1"]) and \
+                            zlib.crc32(f"mix|{r['sha1']}|{k}".encode()) / 2 ** 32 < causal_mix:
+                        L = causal                  # (--causal-mix: this training game's bits as play would set them)
+                    known = L.at(r["sha1"], z[f"p{k}_frame"] / 24.0, directives) if L is not None else \
                         np.full((n, len(directives)), DIRECTIVE_UNKNOWN, np.int8)
                     s = known.copy()
                     if not is_test(r["sha1"]):
@@ -79,14 +85,17 @@ def main() -> None:
     ap.add_argument("--matchup", default="PvZ")
     ap.add_argument("--race", default="P")
     ap.add_argument("--out", default="runs/placement")
-    ap.add_argument("--directives", action="store_true", help="the strategic trunk's directives as inputs (train/"
-                    "directive_labels.py; docs/DIRECTIVES.md §9)")
+    ap.add_argument("--directives", nargs="?", const="causal", choices=("causal", "hindsight"),
+                    help="the strategic trunk's directives as inputs, train/directive_labels.py's labels of this --mode "
+                    "(docs/DIRECTIVES.md §9-10)")
+    ap.add_argument("--causal-mix", type=float, default=0.0, help="with --directives hindsight: this share of the "
+                    "training games take the causal labels instead")
     ap.add_argument("--name", help="the run folder's name (default <matchup>_<race>_<time>)")
     args = ap.parse_args()
     from sklearn.ensemble import HistGradientBoostingClassifier
     from train.directive_labels import directives_for
     names = directives_for(args.race, [args.matchup]) if args.directives else []
-    d = load(args.matchup, args.race, names)
+    d = load(args.matchup, args.race, names, args.directives or "causal", args.causal_mix)
     types = enemy_types(args.matchup, args.race)
     X = encode(d["bases"], d["glob"], d["type"], d["style"], d["seen"], d["seen_max"], types,
                d.get("directives"), len(names))
@@ -125,6 +134,7 @@ def main() -> None:
         report["cannons_by_the_minerals"] = rows
     print(json.dumps(report, indent=1))
     report["directives"] = names
+    report["directive_labels"], report["causal_mix"] = args.directives, args.causal_mix
     out = Path(args.out) / (args.name or f"{args.matchup}_{args.race}_{time.strftime('%Y%m%d-%H%M%S')}")
     out.mkdir(parents=True, exist_ok=True)
     with open(out / "model.pkl", "wb") as f:

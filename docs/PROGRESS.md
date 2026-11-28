@@ -2308,6 +2308,21 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **The pivot, option A: plan-conditioned (hindsight) labels (2026-11-28; 0 games; docs/DIRECTIVES.md §10).**
+  No-go: 3 of 5 bars pass, the flips fail again.
+  - **The recipe:** the bits from the game's actual plan from 2:30 on (spire-first: PREP_VS_MUTA; lurker-first:
+    PREP_VS_LURKER; the rest both off). 20% of training games take the causal labels instead, then 20% of samples read
+    unknown (train/directive_labels.py `--mode hindsight`; `--directives hindsight --causal-mix 0.2`). Runs:
+    runs/macro_exp/T16_hindsight, runs/placement_t15/TvZ_T_hindsight.
+  - **The gate:**
+    - (1a) With the causal bits play supplies, log-loss is within 0.005 of the control: +0.0027 overall, TvZ +0.0033.
+    - (2) The muta flip: +0.023 against the bar's 0.050 (rises in 90%).
+    - (3) The lurker flip moves the turret the wrong way (+0.002, falls in 31%) and the answer -0.007.
+    - (4) Placement +0.001; (5) unknown within the training's noise.
+    - (6) Wrong bits where a Spire or Mutalisk is seen: P(turret) 0.091 against 0.109, the control's 0.107. Safe.
+  - **Why:** told the actual plan, the macro model gains only 0.0007 in TvZ log-loss. Given the sightings, the pros'
+    next decision barely depends on the plan, so an input can nudge the leaves but not steer them. The lurker gap needs
+    a decision-level directive (a goal or a cap) or stays scripted; the user's call.
 - **The pivot, Step 2: the conditioned leaves and their 0-game gate (2026-11-28; 0 games; docs/DIRECTIVES.md §9).**
   No-go for Step 3 as written: 3 of the 5 bars pass, the two flips fail.
   - **Rebuilt:**

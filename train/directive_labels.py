@@ -118,9 +118,18 @@ class Labels:
         return out
 
 
-def labels_path(matchup: str, race: str) -> Path:
+def labels_path(matchup: str, race: str, mode: str = "causal") -> Path:
+    """The labels' file: <matchup>_<race>.npz (causal), <matchup>_<race>_<mode>.npz (another --mode)."""
     from inventory import data_root
-    return data_root() / "interim" / "directives" / f"{matchup}_{race}.npz"
+    return data_root() / "interim" / "directives" / (f"{matchup}_{race}.npz" if mode == "causal" else
+                                                    f"{matchup}_{race}_{mode}.npz")
+
+
+# --mode hindsight (docs/DIRECTIVES.md §10, the user's Option A): each directive from the game's actual plan, the
+# enemy plan's tech (train/plan_belief.py's label), on from the first belief sample to the game's end: spire-first ->
+# PREP_VS_MUTA, lurker-first -> PREP_VS_LURKER, any other plan both off. Goal-conditioned imitation: the leaf learns the
+# pros' build under each plan; in play the trunk still sets the bits from its belief
+HINDSIGHT = {"PREP_VS_MUTA": "spire first", "PREP_VS_LURKER": "lurker first"}
 
 
 def own_state(r: dict) -> dict:
@@ -158,7 +167,9 @@ def fields_of(branch: str, meta: dict, p: float, looked: int, st: dict, t: int) 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--oof", required=True, help="train/plan_belief.py --oof --oof-all's oof.npz")
-    ap.add_argument("--tables", nargs="+", required=True, metavar="BRANCH=JSON")
+    ap.add_argument("--tables", nargs="+", metavar="BRANCH=JSON", help="(causal) each branch's table")
+    ap.add_argument("--mode", choices=("causal", "hindsight"), default="causal",
+                    help="causal: the trunk's rule on the cross-fitted belief; hindsight: the game's actual plan")
     ap.add_argument("--matchup", default="TvZ")
     ap.add_argument("--race", default="T")
     ap.add_argument("--workers", type=int, default=6)
@@ -173,6 +184,9 @@ def main() -> None:
     from train.plan_belief import parts
     from train.pro_branch import vessels
     names = list(DIRECTIVES[args.matchup][args.race])
+    if args.mode == "hindsight":
+        hindsight(args, names, t0)
+        return
     tables = {}
     for a in args.tables:
         b, p = a.split("=", 1)
@@ -236,6 +250,39 @@ def main() -> None:
                              "old": float((S[~modern, j] == DIRECTIVE_ON).mean()) if (~modern).any() else None}
                          for j, b in enumerate(names)},
             "held": dict(counts), "skipped": dict(skipped), "seconds": round(time.time() - t0)}
+    path.with_suffix(".json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    print(json.dumps(meta, indent=1))
+    print(f"-> {path}")
+
+
+def hindsight(args, names: list[str], t0: float) -> None:
+    """--mode hindsight: the same samples as the causal labels' (every belief sample of every game with odds), each
+    directive on where the game's plan is its tech (HINDSIGHT)."""
+    from train.plan_belief import parts
+    d = dict(np.load(args.oof, allow_pickle=True))
+    plan_names = [str(n) for n in d["names"]]
+    sha = {}
+    from inventory import data_root
+    for line in open(data_root() / "interim" / "build_orders.jsonl", encoding="utf-8"):
+        r = json.loads(line)
+        if r.get("matchup") == args.matchup and r.get("race") == args.race:
+            sha[r["rel_path"]] = r["sha1"]
+    rel = d["rel_path"].astype(str)
+    keep = np.array([r in sha for r in rel])
+    tech = np.array([parts(plan_names[int(y)])[2] for y in d["y"]])
+    S = np.stack([np.where(tech == HINDSIGHT[b], DIRECTIVE_ON, DIRECTIVE_OFF) for b in names], 1).astype(np.int8)
+    rel, t, S, tech = rel[keep], d["t"][keep].astype(np.int16), S[keep], tech[keep]
+    path = Path(args.out) if args.out else labels_path(args.matchup, args.race, "hindsight")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    np.savez_compressed(path, rel_path=rel, sha1=np.array([sha[r] for r in rel]), t=t, states=S)
+    modern = np.array([r.startswith("cwal/") for r in rel])
+    games_by = Counter(tc for tc, r in {(tc, r) for tc, r in zip(tech, rel)})
+    meta = {"directives": names, "mode": "hindsight", "matchup": args.matchup, "race": args.race,
+            "oof": str(Path(args.oof).parent.name), "rule": HINDSIGHT, "samples": int(len(S)),
+            "games": int(len(set(rel.tolist()))), "modern_games": int(len(set(rel[modern].tolist()))),
+            "games_by_plan_tech": dict(games_by), "skipped_no_build_order": int((~keep).sum()),
+            "on_share": {b: float((S[:, j] == DIRECTIVE_ON).mean()) for j, b in enumerate(names)},
+            "seconds": round(time.time() - t0)}
     path.with_suffix(".json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
     print(json.dumps(meta, indent=1))
     print(f"-> {path}")

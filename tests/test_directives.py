@@ -165,6 +165,13 @@ def test_take_matches_the_trunks_scorer():
         assert n == 4 * 2 * 15 * 3
 
 
+def test_label_files_by_mode():
+    from train.directive_labels import HINDSIGHT, labels_path
+    assert labels_path("TvZ", "T").name == "TvZ_T.npz"                     # (the causal labels, as Step 2 wrote them)
+    assert labels_path("TvZ", "T", "hindsight").name == "TvZ_T_hindsight.npz"
+    assert set(HINDSIGHT) == {"PREP_VS_MUTA", "PREP_VS_LURKER"}
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

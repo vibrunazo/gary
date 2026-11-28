@@ -350,9 +350,13 @@ def main() -> None:
                     "matchup's own newest model (runs/macro/<matchup>_<race>_*) on that matchup's modern held-out games")
     ap.add_argument("--compare", metavar="RUN_DIR", help="also score this trained model on the same held-out games "
                     "(all, and the modern ones alone)")
-    ap.add_argument("--directives", action="store_true", help="the strategic trunk's directives as inputs (gary/policy/"
-                    "macro.py FeatureSpec.directives; train/directive_labels.py's labels, a matchup without them unknown; "
-                    "DIRECTIVE_DROPOUT of a training game's known states read unknown; docs/DIRECTIVES.md §9)")
+    ap.add_argument("--directives", nargs="?", const="causal", choices=("causal", "hindsight"),
+                    help="the strategic trunk's directives as inputs (gary/policy/macro.py FeatureSpec.directives; "
+                    "train/directive_labels.py's labels of this --mode, a matchup without them unknown; DIRECTIVE_DROPOUT "
+                    "of a training game's known states read unknown; docs/DIRECTIVES.md §9-10)")
+    ap.add_argument("--causal-mix", type=float, default=0.0, help="with --directives hindsight: this share of the "
+                    "training player-games (a draw fixed by the game) take the causal labels instead (the bits as play "
+                    "sets them, a wrong one included); the held-out games keep the hindsight ones")
     priority.add_argument(ap)
     args = ap.parse_args()
     priority.apply(args.priority)
@@ -393,14 +397,19 @@ def main() -> None:
     if args.directives:                     # (each job: + its game's directive samples, None where it has none)
         from train.directive_labels import DIRECTIVES, Labels, directives_for, labels_path
         names = directives_for(args.race, matchups)
-        files = {m: Labels(labels_path(m, args.race)) for m in matchups if args.race in DIRECTIVES.get(m, {})}
-        def lab(p, m):
+        files = {m: Labels(labels_path(m, args.race, args.directives)) for m in matchups
+                 if args.race in DIRECTIVES.get(m, {})}
+        causal = {m: Labels(labels_path(m, args.race)) for m in files} if args.causal_mix > 0 else {}
+        def lab(p, m, i=0, held=True):
+            import zlib
             L = files.get(m)
+            if not held and m in causal and zlib.crc32(f"mix|{p}|{i}".encode()) / 2 ** 32 < args.causal_mix:
+                L = causal[m]
             if L is None or Path(p).stem not in L.by:
                 return None
             t, s = L.by[Path(p).stem]
             return t, np.stack([s[:, L.names.index(n)] if n in L.names else np.full(len(s), 2, np.int8) for n in names], 1)
-        jobs = [(*j, lab(j[0], j[7])) for j in jobs]
+        jobs = [(*j, lab(j[0], j[7], j[1], j[3])) for j in jobs]
         print(f"directives {names}: labels for {sum(j[8] is not None for j in jobs)} of {len(jobs)} player-games", flush=True)
     print(f"{len(jobs)} player-games ({sum(j[3] for j in jobs)} held out; {keep.describe()}"
           f"{'; test era ' + args.test_era if args.test_era else ''}{f'; modern x{args.weight_modern:g}' if args.weight_modern != 1.0 else ''})", flush=True)
@@ -491,7 +500,8 @@ def main() -> None:
               "epochs": args.epochs, "minutes": round((time.time() - t0) / 60, 1), "test": res,
               "test_era": args.test_era, "weight_modern": args.weight_modern, "train_games": int(sum(1 for j in jobs if not j[3])),
               "test_modern": res_modern, "maps": len(spec.maps), "year": spec.year, "compared": compared,
-              "matchups": spec.matchups, "per_matchup": per_matchup, "directives": spec.directives}
+              "matchups": spec.matchups, "per_matchup": per_matchup, "directives": spec.directives,
+              "directive_labels": args.directives, "causal_mix": args.causal_mix if args.directives else None}
     (out / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
     print(f"saved {out / 'model.pt'}")

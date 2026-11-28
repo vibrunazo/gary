@@ -566,3 +566,107 @@ The per-state distance is the training's own noise: two unconditioned trainings 
   The muta side could take the conditioned model's small push, or the unconditioned leaves as they are (§8.1: already
   the pros' anti-mutalisk build).
 - **C. Stop here:** the deployed leaves unchanged, answers.py as it is.
+
+## 10. Option A: plan-conditioned (hindsight) labels and their gate (2026-11-28; 0 games)
+
+The user's go: §9.4's option A, on the data already built, strictly 0 games.
+**Verdict: no-go. The same 3 of 5 bars pass and the two flips fail again. The leaves barely read the bits even when the
+bits carry the game's actual plan, because by the gate's windows the sightings already tell them the plan. The wrong
+bits are safe for the same reason.**
+
+### 10.1 The recipe
+
+- **The labels** (train/directive_labels.py `--mode hindsight`, data/interim/directives/TvZ_T_hindsight.npz): the same
+  240,980 belief samples of 16,475 games, from 2:30 to the game's end. They take the game's actual plan, the enemy
+  plan's tech as train/plan_belief.py labels it:
+  - spire-first (11,990 games): PREP_VS_MUTA on, PREP_VS_LURKER off;
+  - lurker-first (2,846): PREP_VS_LURKER on, PREP_VS_MUTA off;
+  - the other plans (1,639: undecided and rare 1,120, zergling pressure 270, hydralisks 249): both off;
+  - before 2:30, the other matchups and games without the belief's odds: unknown.
+- **The training** (train/macro.py and train/placement.py `--directives hindsight --causal-mix 0.2`):
+  - 20% of the training player-games, a draw fixed by the game, take §9's causal labels instead: the bits as play
+    sets them, the wrong ones included;
+  - then 20% of every training game's samples read unknown (DIRECTIVE_DROPOUT, as §9);
+  - the held-out games keep their labels whole. Nothing tuned beyond this one run.
+- **The runs:** runs/macro_exp/T16_hindsight (436 features; 6 epochs, about 3 min training) and
+  runs/placement_t15/TvZ_T_hindsight. The gate's output: runs/t16/gate.json.
+
+### 10.2 The gate (eval/directive_gate.py, now with `--extra-modes` and `--compare-cond`; held-out games)
+
+**1. No regression.** Top-1 / log-loss:
+
+| | TvZ | TvT | PvT | All |
+|---|---|---|---|---|
+| (1a) Hindsight model, causal bits (what play supplies) | 0.4769 / 1.5937 | 0.4681 / 1.5837 | 0.4784 / 1.4927 | 0.4739 / 1.5823 |
+| (1b) ...with hindsight bits | 0.4771 / 1.5933 | (unknown) | (unknown) | 0.4739 / 1.5821 |
+| (1b) ...with every bit unknown | 0.4768 / 1.5940 | 0.4681 / 1.5837 | 0.4784 / 1.4927 | 0.4738 / 1.5825 |
+| T15_directives (§9), causal bits | 0.4775 / 1.5906 | 0.4693 / 1.5839 | 0.4821 / 1.4872 | 0.4749 / 1.5802 |
+| T15_control (unconditioned) | 0.4775 / 1.5904 | 0.4698 / 1.5817 | 0.4772 / 1.4916 | 0.4747 / 1.5797 |
+| Deployed T_all_v2all | 0.4776 / 1.5904 | 0.4704 / 1.5812 | 0.4785 / 1.4875 | 0.4751 / 1.5791 |
+
+- (1a) against T15_control: top-1 -0.0006 / -0.0017 / +0.0012 / -0.0009, log-loss +0.0033 / +0.0020 / +0.0011 /
+  +0.0027. Within 0.005: **pass**.
+- Against the deployed model, PvT's log-loss is +0.0052, just over.
+- The hindsight model is slightly worse than the control on every matchup. In TvZ the bits it was trained on are worth
+  0.0007 in log-loss: 1.5933 with them, 1.5940 unknown.
+
+**2. PREP_VS_MUTA flip: fail.**
+- The same 7,127 states (216 games).
+- P(Missile Turret) rises in **90.2%** of states (bar 70%: met). The mean shift is **+0.023** from 0.095, against the
+  bar of **0.050** (not met).
+- With the other directive off, the same: +0.023, 90%. On the old era's held-out games (981): +0.015, 83%.
+- By style:
+
+| Style (states) | Turret | Engineering Bay | Armory | Valkyrie | Goliath | Wraith |
+|---|---|---|---|---|---|---|
+| Standard bio (4,226) | +0.029 | +0.004 | +0.000 | +0.000 | +0.000 | -0.000 |
+| Factory and vultures (1,368) | +0.019 | +0.008 | +0.003 | +0.002 | +0.003 | -0.000 |
+| Factory and Starport (1,492) | +0.011 | +0.006 | +0.001 | +0.001 | -0.000 | +0.008 |
+
+**3. PREP_VS_LURKER flip: fail, the turret's shift the wrong way.**
+- The same 917 states (14 games).
+- P(Missile Turret): **+0.002**, falling in **31%** of states (bar 70% falling).
+- P(Siege Mode + Siege Tank + Science Facility + Science Vessel): **-0.007**, rising in **25%**. Of its parts, Siege
+  Mode +0.0003 (rises in 86%), Siege Tank -0.006, Science Facility -0.001, Science Vessel -0.000.
+- With the other directive off: +0.002 and -0.007. On the old era's held-out games (263 games, 19,374 states): the
+  turret +0.001 (falls in 34%), the answer -0.004 (rises in 30%).
+
+**4. Placement: pass.** P(by the minerals) 0.459 off, 0.460 on: a shift of **+0.001**. Held-out log-loss 0.7059,
+against the control's 0.7069.
+
+**5. Unknown: pass.** TvT and PvT against T15_control:
+- the largest change in a class's mean probability is 0.0018 and 0.0032 (two control trainings differ by 0.0027 and 0.0023);
+- log-loss +0.0020 and +0.0011, top-1 -0.0017 and +0.0012;
+- per-state distance 0.086 and 0.074, the controls' own 0.087 and 0.075.
+
+**6. The wrong bits, where the sightings already tell the plan** (held-out modern games):
+
+| | Right bits | Wrong bits | Unknown | Causal | T15_control |
+|---|---|---|---|---|---|
+| Spire-first, Spire or Mutalisk seen, 4:30-10:00 (208 games, 17,600 states): P(Missile Turret) | 0.109 | 0.091 | 0.107 | 0.109 | 0.107 |
+| ...T15_directives | 0.107 | 0.089 | 0.105 | 0.107 | |
+| Lurker-first, a Lurker or its egg seen, 6:00-10:00 (10 games, 523 states): P(Missile Turret) | 0.039 | 0.042 | 0.041 | 0.039 | 0.044 |
+| ...the lurker answer's odds | 0.119 | 0.124 | 0.124 | 0.120 | 0.122 |
+
+- The muta side's right bits are the ones the hindsight model learned: muta on, lurker off. Wrong bits there are
+  lurker on, muta off; the lurker side is the mirror.
+- The wrong bits cut P(turret) by 0.018, a sixth, in spire-seen states: the sightings keep the leaf close to its
+  unconditioned odds.
+- In the lurker states the bits move nothing measurable.
+
+### 10.3 Reading
+
+- Even told the game's actual plan, the macro model gains 0.0007 in log-loss: given what the player sees, the pros'
+  next decision hardly depends on the plan beyond what the sightings show. The flips can't reach the bar, because a
+  state where the turret matters is one where the Spire or the Lurker is usually seen already.
+- That is also why a wrong bit is safe: the sightings dominate the decision.
+- So a directive as a soft input can't steer the leaves. It can only nudge them, by +0.02 on the turret against the
+  muta side's 0.05 bar, and not at all on the lurker side.
+- The unconditioned leaves already build the pros' anti-mutalisk ring (§8.1). The gap left is the lurker side's
+  turrets (7 against the pros' 5) and the answer's timing. Those need a decision-level directive (a goal or a cap, the
+  trunk's original form, §5), not an input.
+- For the user's call:
+  - B, §9.4's: keep the lurker side scripted (answers.py's list, or §5.2's turret cut as a STOP-GAP with its entry);
+  - C: stop with the deployed leaves as they are.
+  - The conditioned checkpoints stay in runs/ unused, and the code stays: inputs off by default, the deployed specs
+    without them.
