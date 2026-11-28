@@ -804,3 +804,132 @@ The user's call after §9-10:
   - B: the 48 with the cap as it is;
   - C: the belief's lag first, 0 games: what the belief misses between the Den, the Lurker and its sample, against
     the pros' read by 6:30.
+
+## 12. The plan belief's lag in the told-lurker drills: the audit (2026-11-28; 0 games)
+
+The user's option C (§11.4). In LC311b the trunk read lurkers 2-5 minutes after Lurker Aspect, or not at all. This
+section separates the lag into an input-parity bug, a scouting gap and the model's own response. Read only: no code or
+model was changed.
+
+The method (scratch scripts, outputs in runs/t17/, not in the repository), on LC311b's games:
+- each replay re-simulated through the training pipeline (macro_dataset's `run_resim` and `game_arrays`, then
+  `plan_features`);
+- scored with the pinned belief (runs/plan_belief/TvZ_T_20261123-212915: no sighting inputs, 171 features, 27 maps);
+- compared at every 30-s sample with the odds play recorded (the trunk's plan_belief records), and with the same model
+  on the true view (every Zerg unit: the ceiling).
+
+### 12.1 The timelines (6 lurker-first games; times m:ss, the Zerg's from its commands)
+
+| Game | Lair / Den / Lurker Aspect | Gary first saw the Den / a Hydralisk / a Lurker (re-sim view) | Scans before 10:00 | P(lurker first) in play at 6:01 / 7:01 / 8:01 / 9:01 / 10:01 |
+|---|---|---|---|---|
+| Attitude 4004 | 3:34 / 4:08 / 5:01 | 5:54 / 6:51 / 6:58 | 5:53, 6:57, 7:05 | 0.15 / 0.58 / 0.48 / 0.49 / 0.61 |
+| Attitude 4005 | 3:20 / 4:42 / 5:35 | 6:57 / 6:57 / 7:55 | none | 0.03 / 0.46 / **0.42** / 0.62 / 0.57 |
+| Fighting Spirit 4004 | 3:36 / 4:25 / 5:08 | 5:25 / 5:28 / 10:23 | 5:24 (2), 7:56, 8:03 | 0.30 / 0.29 / 0.16 / 0.48 / 0.42 |
+| Fighting Spirit 4005 | 3:21 / 4:14 / 4:55 | never / 6:03 / 7:52 | none | 0.06 / 0.20 / **0.09** / **0.34** / 0.77 |
+| KnockOut 4004 | 3:49 / 4:55 / 5:34 | 6:12 / 18:08 / 7:48 | 6:11, 7:42, 7:46, 9:38, 9:54 | 0.06 / 0.33 / 0.92 / 0.93 / 0.96 |
+| KnockOut 4005 | 3:53 / 4:03 / 4:58 | 19:46 / 7:43 / 8:53 | none | 0.03 / 0.03 / 0.15 / 0.59 / 0.57 |
+
+Before Gary sees any lurker tech the belief sits at 0.03-0.07, the prior (spire first 0.85-0.96).
+
+### 12.2 (a) Play against training: one parity bug, race-agnostic
+
+- **What matches:** PlanMemory (one look a second, the gaps repeating the last), `plan_features` (EXTRA_TYPES with the
+  Lurker egg 97, the 30/90/180-s and ever windows, the first-seen seconds and FIRST_CAP), and the map category.
+  - In 74 of the 88 samples of the 6 games, play's P(lurker first) equals the re-simulated row's within 0.02.
+  - Every first sight of a building matches within a second (play's "seen" records against the re-simulation: Lair,
+    Den, Spire).
+  - The map: Attitude, Fighting Spirit and KnockOut are among the model's 27 maps in both; Odyssey-RE 2.0 is "other"
+    in both.
+  - With the map read as "other", P(lurker first) would be about 0.1-0.3 higher. It isn't read that way, in play or
+    offline.
+- **What doesn't: burrowed and cloaked units.**
+  - The re-simulator, which makes every dataset, counts an enemy unit as seen when its sprite is in the player's
+    sight (resim/gary_resim.cpp print_snapshot: `visibility_flags` alone).
+  - Play shows a cloaked or burrowed unit only to a player who detects it (env/gary_env.cpp visible_to:
+    `vis &= detected_flags | owner`).
+  - A burrowed Lurker in sight is in the training data's "seen" whether or not anything detects it.
+  - The gaps are where a Lurker was first in sight burrowed:
+    - Fighting Spirit 4005: play 0.09 at 8:01 and 8:31, the re-simulated view 0.86, after a Lurker in sight at 7:52;
+      play reaches 0.78 at 9:31;
+    - Attitude 4005: 0.42 against 0.68 at 8:01, a Lurker at 7:55;
+    - smaller ones in KnockOut 4005 and Fighting Spirit 4004 (0.01-0.04).
+- **What the pros' data holds because of it:** in their lurker-first games at 6:00-7:30, the rows with a Lurker ever
+  seen (2,534, both eras) have one in sight right now in 72%, and in sight for a median 20 s of the last 90
+  (quartiles 9-40). Burrowed lurkers in range count. Play sees a Lurker for the seconds a scan or a detector shows it.
+- **Race-agnostic:** every dataset the re-simulator feeds reads `seen` this way, in every matchup:
+  - the macro model's enemy inputs, the critics', the plan belief's, the sighting states and the placement data's;
+  - burrowed Zerg units (Lurkers, burrowed Drones, Zerglings, Hydralisks), Spider Mines, Dark Templar, Observers,
+    Arbiter-cloaked units, cloaked Wraiths and Ghosts.
+  - Play sees each of them only once detected.
+
+### 12.3 (b) Scouting, against the pros (137 modern lurker-first games; from Lurker Aspect, the Zerg's median 4:33)
+
+| | The pros: seen in, median | Gary (6 games) |
+|---|---|---|
+| Hydralisk Den | 119 of 137, +59 s | 4 of 6 by 10:00: +16, +37, +53, +82 s; the other two only at 19:46 or never |
+| Lair | 116 of 137, +62 s | with the Den in the same 4 |
+| Hydralisk | 113 of 137, +65 s | 6 of 6: +20 to +190 s |
+| A Lurker (counted as the data counts it, burrowed included) | 125 of 137, +115 s | +117, +140, +134, +177, +235, +315 s |
+
+- Where Gary scouted the Den it saw it about when the pros do.
+- In two games (Fighting Spirit 4005, KnockOut 4005) it never saw the Den or the Lair by 10:00: no scan and no look at
+  the main.
+- Its Lurker sightings come later than the pros', and more of them only once a scan reveals one.
+
+### 12.4 (c) The model's own response
+
+- **On the pros' rows** (the pinned model, in-sample: it was fit on every game), P(lurker first) in lurker-first
+  games, median:
+  - with a Den and Lair seen by then: 0.58-0.66 at 6:00-7:30;
+  - with a Lurker or its egg seen: 0.93-0.96;
+  - with none of them: 0.22-0.40.
+- **On Gary's rows** it is lower for the same sightings:
+  - Den and Lair seen: 0.15 (Attitude 4004, 6:01) and 0.30 (Fighting Spirit 4004, 6:02);
+  - a Lurker seen: 0.55-0.59 (Attitude 4004, 7:03-7:31).
+  - Even with a Lurker kept in sight over the last 10, 30 or 60 s, Attitude 4004's row at 7:31 reads 0.59.
+- **What holds it down** (each type removed from Gary's view at the sample):
+
+| Game and sample | P(lurker first) | Removed and P rises | Removed and P falls |
+|---|---|---|---|
+| Attitude 4004, 6:01 | 0.15 | Zergling +0.11, Hatchery +0.08, Overlord +0.06 | Hydralisk Den -0.12, Lair -0.07 |
+| Attitude 4004, 7:31 | 0.55 | Overlord +0.11, Hatchery +0.08, Creep Colony +0.03 | Lurker -0.37, Hydralisk Den -0.12 |
+| Fighting Spirit 4004, 7:31 | 0.21 | Zergling +0.09, Drone +0.05, Overlord +0.03 | Hydralisk Den -0.17, Hydralisk -0.07, Lair -0.06 |
+
+- Gary's thin view (2 Zerglings, 1-2 Hatcheries, 3 Overlords) reads as the spire-first prior. The tech it saw moves
+  the odds less than in the pros' fuller views.
+- Even the true view (every Zerg unit) reaches 0.5 only about 60-120 s after Lurker Aspect. The research is no input;
+  the Den, the Lair, the Hydralisks and the eggs are.
+
+### 12.5 The root cause, and the fix options (for the user's call; none taken)
+
+**Root causes, in order of size:**
+1. **Model and prior (c).** With Gary's thin view the pinned belief stays near the spire-first prior even after the
+   Den, the Lair or a Lurker is seen: 0.15-0.59 where the pros' rows read 0.58-0.96.
+   - Part of that is (a): the pros' training rows show lurkers in sight for long stretches, burrowed ones included,
+     and Gary's view never does.
+2. **The parity bug (a):** cloaked and burrowed units in every dataset, undetected. It explains the two largest
+   play-against-training gaps (0.77 and 0.26 points for 30-90 s after a Lurker is first in sight). It affects every
+   matchup and every model on `seen`.
+3. **Scouting (b):** in 2 of 6 games no Den or Lair was seen by 10:00. Elsewhere Gary saw the Den with the pros
+   (+16 to +82 s, the pros +59 s).
+
+**Fix options:**
+- **A. The parity fix, race-agnostic, 0 games.**
+  - The re-simulator writes a detected view beside its sight view: `seen_detected`, a cloaked or burrowed unit
+    counted only for a player who detects it, as env/gary_env.cpp does. `seen` stays as it is, so the existing
+    datasets and models keep loading.
+  - Then, for TvZ: re-simulate the modern and old games (about 2 h at 8 workers, the cwal pack's 2,600 games in
+    about 15 min), rebuild the macro dataset's seen, the sightings, and refit the plan belief with the detected view.
+    Re-measure this audit's rows: play against training within 0.02 everywhere, and the pros' P(lurker first) with
+    a Den and Lair seen on the detected view.
+  - Then decide per model (macro, critics, placement) whether to rebuild on the detected view. Every matchup has
+    burrow or cloak.
+- **B. The belief's inputs** (after A, and if (c) remains):
+  - the counts of a thin view weighed against the plan's tech: the sighting states (the model with `--sightings`,
+    whose odds built the trunk's tables while play's pinned model has none);
+  - or the Den with a Lair as the tech's own input.
+  - Measured on held-out pros and on these 6 games' rows. 0 games.
+- **C. Scouting:** a look at the main by about 5:00 when none has been made (scansample's scans in the two blind
+  games came at 10:53 and 11:39). This is a play change, measured in games; it is the last of the three to try.
+- **Recommended:** A first. It is a bug in the data every learned layer reads, and it is race-agnostic. Its re-measure
+  tells how much of (c) is left.

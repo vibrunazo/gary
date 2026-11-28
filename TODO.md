@@ -143,6 +143,8 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
     lurker the wrong way; wrong bits safe. An input nudges, not steers; the lurker side's next step is the user's call.
     Step A (§11): PREP_VS_MUTA observed, the trunk's turret cap (trunkcaps); 8 told-lurker drills: turrets 7 with
     and without the cap (pros 5): the lurker plan starts late or never (the belief's lag). The 48 waits on the user.
+    The lag's audit (§12): the re-simulator counts burrowed/cloaked units as seen without detection (every dataset,
+    every matchup); the belief stays near the spire prior on Gary's thin view; 2 of 6 games unscouted. Fix A first.
   - The early G4 check: the same card under the pro and a lower HumanProfile, spec in docs/DIRECTIVES.md §G4.
 - **Phase 3 (open, not started):** first the offline ceiling audit (docs/ARCHITECTURE.md §7.6), then residual concept
   discovery only if that audit calls for it.

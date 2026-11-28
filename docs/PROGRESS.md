@@ -2308,6 +2308,26 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **The plan belief's lag in the told-lurker drills: the audit (2026-11-28; 0 games; docs/DIRECTIVES.md §12).** Read
+  only.
+  - **Method:** LC311b's 6 lurker-first games re-simulated through the training pipeline and scored with the pinned
+    belief, against play's recorded odds at every sample.
+  - **(a) Parity:** play and training agree within 0.02 in 74 of 88 samples. PlanMemory, plan_features, the windows,
+    first-seen and the map category match.
+    - The bug: the re-simulator counts burrowed and cloaked enemy units as seen without detection (sprite visibility
+      only), while play shows them only once detected. After a Lurker is first in sight: Fighting Spirit 4005 play 0.09
+      against 0.86, Attitude 4005 0.42 against 0.68.
+    - Every dataset and every matchup is affected (burrow, mines, Dark Templar, Observers, cloak).
+  - **(b) Scouting:** where Gary scouted, the Den came at +16 to +82 s from Lurker Aspect (the pros +59 s). In 2 of 6
+    games it saw no Den or Lair by 10:00.
+  - **(c) The model:** with a Den and Lair seen it reads 0.15-0.30 on Gary's rows, against the pros' rows' 0.58-0.66;
+    with a Lurker 0.55-0.59 against 0.93-0.96. Gary's thin view (2 Zerglings, 1-2 Hatcheries, 3 Overlords) reads as
+    the spire-first prior.
+  - **Fix options for the user's call:**
+    - A (recommended): the re-simulator's detected view beside its sight view; TvZ rebuilt and the belief refit,
+      0 games;
+    - B: the belief's inputs after A;
+    - C: scouting, with games.
 - **Retiring answers.py, Step A: PREP_VS_MUTA observed, the trunk's unit caps, 8 told-lurker drills (2026-11-28;
   24 games; docs/DIRECTIVES.md §11).**
   - **The code:**
