@@ -2308,6 +2308,28 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **Retiring answers.py, Step A: PREP_VS_MUTA observed, the trunk's unit caps, 8 told-lurker drills (2026-11-28;
+  24 games; docs/DIRECTIVES.md §11).**
+  - **The code:**
+    - the trunk's directives have modes; PREP_VS_MUTA is in observe mode, re-scored every 30 s with no goals and no
+      placement;
+    - table-driven unit caps (option `trunkcaps`, STOP-GAP in AGENTS.md): PREP_VS_LURKER's turrets at the pros' 90th
+      percentile while PREP_VS_MUTA isn't taking;
+    - Coach Q2/Q3 cite the reads and the caps; tests/test_trunk_modes.py.
+  - **The 0-game gate passed:** parity unchanged; smoke, pairs, live, trunk_faithful and all 6 matchups with the
+    default and dev builds.
+  - **Fixed before measuring:** the first arm-A round (LC311a) held the muta read "on" once the ring stood, so the cap
+    never bound (its games are identical to arm B's). An observe read without a moment is now scored one step short
+    of it; replayed as LC311b.
+  - **The drills** (LC311b with the cap, LN311a without, gz1dev told lurkers):
+    - 6 of 8 games lurker-first;
+    - turrets to 10 min after Lurker Aspect, 7 in both arms, game for game (pros 5, 2-8);
+    - the answers identical (Siege Mode +248 s, the pros +174 s);
+    - the cap bound in 2 games, after the window.
+    - The cause: PREP_VS_LURKER starts in 3 of 6 lurker games, at 7:31-9:01. The belief reads lurkers 2-5 minutes
+      after Lurker Aspect (4:55-5:35), or not at all.
+  - **Verdict:** no-go for the 48 as written. Options for the user: the 48 without the cap, the 48 with it, or the
+    belief's lag first (0 games).
 - **The pivot, option A: plan-conditioned (hindsight) labels (2026-11-28; 0 games; docs/DIRECTIVES.md §10).**
   No-go: 3 of 5 bars pass, the flips fail again.
   - **The recipe:** the bits from the game's actual plan from 2:30 on (spire-first: PREP_VS_MUTA; lurker-first:

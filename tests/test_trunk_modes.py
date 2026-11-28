@@ -84,12 +84,16 @@ def test_observe_is_rescored_with_no_goals():
         t.state, out = t.step_state(_belief(0.05, 0.05, 5 * M), t.state, _ctx(5 * M, units), None)
         assert not t.engaged("PREP_VS_MUTA")
         assert [r["transition"] for r in out if r["kind"] == "strategy_state"] == ["observe_off"]
-        # the ring had (2 turrets, 1 base): no moment, the state before holds
+        # the ring had (2 turrets, 1 base): no moment, read one step short of it, so it still follows the belief
         t.state, _ = t.step_state(_belief(0.9, 0.05, 6 * M), t.state, _ctx(6 * M, units), None)
         assert t.engaged("PREP_VS_MUTA")
         had = {**units, "Missile Turret": 2}
+        t.state, out = t.step_state(_belief(0.9, 0.05, 6.5 * M), t.state, _ctx(int(6.5 * M), had), None)
+        sel = next(r for r in out if r["kind"] == "branch_select" and r["branch"] == "PREP_VS_MUTA")
+        assert t.engaged("PREP_VS_MUTA") and sel["own_state_had"] and sel["fields"]["a"] == 2
         t.state, out = t.step_state(_belief(0.05, 0.05, 7 * M), t.state, _ctx(7 * M, had), None)
-        assert t.engaged("PREP_VS_MUTA") and not [r for r in out if r["kind"] == "strategy_state"]
+        assert not t.engaged("PREP_VS_MUTA")
+        assert [r["transition"] for r in out if r["kind"] == "strategy_state"] == ["observe_off"]
         # no goal ever: the observe directive has no items and never joins the active ones
         assert all(d.id != "PREP_VS_MUTA" for d in t.state.active_directives) and T.DIRECTIVES[("T", "Z")]["PREP_VS_MUTA"] == ()
         assert len(LOG.records) > n0

@@ -541,7 +541,9 @@ def q3(g: Game, minute: float) -> Answer:
         c = caps[-1] if caps else None
         a.say(f"The trunk's cap held back {len(held)} choice{'s' if len(held) > 1 else ''} of "
               + listing(sorted({n for d in decs for n, why in (d.get('over') or []) if "the trunk's cap" in why}))
-              + (f": at most {c['cap']} {c['unit']}s by minute {c['minute']}, the pros' {c['q']:.0%} quantile while "
+              + (f": at most {c['cap']} {c['unit']}s by {c['minute']}:00"
+                 + (", the table's last minute, held after" if c["minute"] < int(minute) else "")
+                 + f", the pros' {c['q']:.0%} quantile while "
                  f"{directive(c['directive'])} runs" + (f" and {listing([directive(x) for x in c['unless_active']])} is off"
                                                         if c.get("unless_active") else "") if c else "") + ".",
               *([c] if c else []), *[d for d, _ in held[:3]])

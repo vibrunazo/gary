@@ -141,6 +141,8 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
     The pivot to conditioned leaves (§8-9): Step 2's 0-game gate passed regression, placement and unknown, failed both
     flips (muta +0.021 against 0.050; lurker no effect). Option A, hindsight labels (§10), the same: muta +0.023,
     lurker the wrong way; wrong bits safe. An input nudges, not steers; the lurker side's next step is the user's call.
+    Step A (§11): PREP_VS_MUTA observed, the trunk's turret cap (trunkcaps); 8 told-lurker drills: turrets 7 with
+    and without the cap (pros 5): the lurker plan starts late or never (the belief's lag). The 48 waits on the user.
   - The early G4 check: the same card under the pro and a lower HumanProfile, spec in docs/DIRECTIVES.md §G4.
 - **Phase 3 (open, not started):** first the offline ceiling audit (docs/ARCHITECTURE.md §7.6), then residual concept
   discovery only if that audit calls for it.

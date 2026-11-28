@@ -736,3 +736,71 @@ The user's call after §9-10:
      cap's refusals read cleanly.
 - **Go / no-go for the 48-game replacement round** (noanswers+trunk+scansample+trunkcaps against gt1dev): go if 2 and
   3 hold and 4 reads cleanly; else the cause is found first.
+
+### 11.3 The 0-game gate and the drills' results
+
+**The 0-game gate: pass.**
+- tests/test_trunk_modes.py (4), test_directives (8), test_pro_branch, parity (unchanged, not re-recorded), smoke,
+  pairs, live (test_live_strategy included), trunk_faithful.
+- tests/test_matchups.py in all 6 matchups (TvZ, ZvZ, TvT, PvT, PvZ, PvP), twice:
+  - with the default playing builds;
+  - with `gt1dev+noanswers+trunk+scansample+trunkcaps`, `gz1dev+trunk` and `gp1dev+trunk`, run again after the fix
+    below.
+  - No crash or stall in any. Where there is no table or belief, the trunk says "not enough evidence" and plays on.
+
+**A fix found by the first arm-A round (LC311a), before any measure was read:**
+- In 6 of its 8 games the muta read came on at 2:31 and never went off, so the cap never bound. LC311a's 8 games are
+  identical to arm B's, move for move.
+- The cause: once Gary's ring stood (6:31 in KnockOut's seed-4004 game), the table had no moment. The observe mode
+  held the read's last state, "on", while the belief turned lurker-first (P 0.92 by 8:31).
+- The fix (gary/agent/trunk.py, gary/agent/selector.py `last_moment`): a sample without a moment is read at the cell
+  one step short of it (the ring one turret short), so the read keeps following the belief. The record carries
+  `own_state_had`.
+- Arm A was played again as **LC311b**. Arm B (LN311a) stands: without the cap the read changes nothing in play.
+
+**The drills: LC311b (with the cap) against LN311a (without it), gz1dev told the lurker style.**
+
+| | With the cap (LC311b) | Without (LN311a) | Pros |
+|---|---|---|---|
+| Lurker-first games (the pros' rule) | 6 of 8 (both Odyssey games went hydralisks) | 6 of 8, the same | |
+| Turrets ordered from 4:00 to 10 min after Lurker Aspect, median (each game) | 7 (4, 5, 7, 7, 8, 9) | 7 (4, 5, 7, 7, 8, 9), each game the same | 5 (2-8) |
+| First detection / first ComSat | +44 / +99 s | +44 / +99 s | +34 s |
+| Siege Mode / the first Siege Tank | +248 / +237 s (never in 1 of 6) | the same | +174 / +157 s |
+| The first Science Vessel | +300 s (never in 2 of 6) | the same | +256 s |
+
+- **The cap bound in 2 games**, each after the 10-minute window:
+  - Attitude seed 4004: 17 refusals at 18:49-29:57 (7 turrets, the table's last minute held);
+  - Odyssey seed 4004, a hydralisk game: 1 refusal at 10:31.
+- **Why it didn't act in the window:**
+  - Lurker Aspect came at 4:55-5:35. PREP_VS_LURKER started in only 3 of the 6 lurker-first games, at 7:31, 8:31 and
+    9:01, and never in the other three.
+  - The belief stays low long after the tech: P(lurker first) 0.03-0.07 to 7:00 in Attitude seed 4005, 0.16-0.48 to
+    10:00 in Fighting Spirit seed 4004. In Attitude seed 4004, Gary saw the Hydralisk Den and Lair at 5:54 and a
+    Lurker at 6:57; the belief read 54% lurkers at 7:31.
+  - Gary's turrets come at 6:10-6:52 under the muta read (P_pro 0.96 and 0.73, P(spire first) 0.5-1.0), as the
+    pros' do in that cell.
+- **The answers:** no later with the cap. They are identical in every lurker-first game.
+- **Coach Q3** (Attitude seed 4004 at 6 and 18 minutes, Odyssey seed 4004 at 10, and Q2 at 7:36):
+  - every turret decision cites both reads, with P_pro, n and the cell in words: "the anti-lurker plan not started
+    (... lurkers first rated 0%-20% likely ...); the anti-mutalisk read on (... the pros 96% of 401 games ...)";
+  - the cap's refusal reads "The trunk's cap held back 1 choice of Missile Turret: at most 7 Missile Turrets by 10:00,
+    the table's last minute, held after, the pros' 90% quantile while the anti-lurker plan runs and the anti-mutalisk
+    read is off";
+  - Q2 words the observe read: "Is the anti-mutalisk read on? ... So the read is off".
+  - After the spot check, "by minute 10" was reworded as "by 10:00, the table's last minute, held after".
+
+### 11.4 Verdict
+
+**No-go for the 48 as written: bar 2 is not met.** Turrets are 7 with the cap, not about 5.
+- The cause is found: it isn't the cap. The cap binds and records cleanly, but it can only act once PREP_VS_LURKER is
+  engaged, and the belief reads lurkers 2-5 minutes after the tech, or not at all. By then the turrets stand.
+- Without answers.py, the turrets are 7 (4-9) against the pros' 5 (2-8), inside the pros' quartiles. §3's drills had
+  9-11 under the earlier builds.
+- What is left is the belief's lag after the lurker tech is seen (54% a minute after a Lurker is seen), and the answer
+  that comes late with it (Siege Mode +248 s against the pros' +174 s).
+- **For the user's call:**
+  - A: the 48-game replacement round without the cap (`noanswers+trunk+scansample`, the cap parked: it neither moved
+    nor hurt anything in-window);
+  - B: the 48 with the cap as it is;
+  - C: the belief's lag first, 0 games: what the belief misses between the Den, the Lurker and its sample, against
+    the pros' read by 6:30.

@@ -25,8 +25,10 @@ default):
   goals    started once its table takes, its items asked as the macro's goals, ended when every one is had (above)
   observe  re-scored at every belief sample, taking or not, no latch (docs/DIRECTIVES.md §7); no items, no goals, no
            placement: its state is in the records (branch_select, and strategy_state's observe_on / observe_off), for
-           eval/coach.py and for its siblings' unit caps. A sample without a moment (its table's own state had) keeps
-           the state before, and after 10:00 the last state holds
+           eval/coach.py and for its siblings' unit caps. A sample without a moment (its table's own state had: the
+           ring built) is read at the cell one step short of it (ProFrequencyScorer.last_moment), so the read keeps
+           following the belief (§11.3: held instead, the read stayed on from 2:30 in 6 of 8 lurker drills); after
+           10:00 the last state holds
   PREP_VS_LURKER (T against Z, goals): a Factory, a Machine Shop, Siege Mode, 2 Siege Tanks, a Starport, a Control
   Tower, a Science Facility, 2 Science Vessels (answers.py's lurker answer without Irradiate and its later tanks)
   PREP_VS_MUTA (T against Z, observe): the anti-mutalisk build stays the learned macro's and placement's (§8.1)
@@ -209,7 +211,8 @@ class Trunk:
         cands = [CandidateBranch(n, {}) for n in self.directives
                  if self.modes[n] == "observe" or (n not in active and n not in self.done)]
         for c in cands:
-            s = self.scorer.score(belief, current, ctx, [c])[c.name]
+            obs_mode = self.modes[c.name] == "observe"
+            s = self.scorer.score(belief, current, ctx, [c], at_last=obs_mode)[c.name]
             if isinstance(s, NotEnoughEvidence):
                 if s.why not in self.said:           # (said once: e.g. every chain had, so never offered)
                     self.said.add(s.why)
@@ -219,9 +222,13 @@ class Trunk:
             meta = self.scorer.tables[c.name]["meta"]
             thr = meta["threshold"]
             take = s.take
+            fields = self.scorer.fields(meta, belief, ctx)
+            had = obs_mode and self.scorer.done(meta, fields)
+            if had:                                  # (read one step short of its own state had: last_moment)
+                fields = self.scorer.last_moment(meta, fields)
             r = LOG.trunk(g.hi.side, ctx.frame, "branch_select", parent=belief.record_id, branch=c.name,
                           chosen=c.name if take else "none", p_pro=s.p, interval=[s.lo, s.hi], n=s.n, cell=s.cell,
-                          fields=self.scorer.fields(meta, belief, ctx),      # (the whole state scored: eval/coach.py,
+                          fields=fields, **({"own_state_had": True} if had else {}),   # (the state scored: eval/coach.py,
                           p_tech=round(belief.tech_probs.get(meta["tech"], 0.0), 4),   # tests/test_trunk_faithful.py)
                           backoff=s.level, threshold=thr, contrast_p=s.base_p, contrast_hi=s.base_hi,
                           contrast_cell=s.base_cell,

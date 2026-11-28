@@ -136,7 +136,19 @@ class ProFrequencyScorer:
                 return {**cell, "key": key}
         return None
 
-    def score(self, belief, strategy, ctx, candidates):
+    @staticmethod
+    def last_moment(meta: dict, f: dict) -> dict:
+        """The fields with the own state one step short of had (a ring one unit short; the last chain's last item
+        missing): where an observe directive is read once its table has no moment (gary/agent/trunk.py)."""
+        own = meta.get("own_state") or {}
+        if own.get("kind") == "ring":
+            return {**f, "a": RING_HAD - 1}
+        letters = [l for l, _ in zip("abcdefgh", meta.get("chains", []))]
+        return {**f, letters[-1]: len(meta["chains"][-1]) - 1} if letters else f
+
+    def score(self, belief, strategy, ctx, candidates, at_last: bool = False):
+        """at_last: where the table has no moment, score the cell one step short of it (last_moment) rather than say
+        not enough evidence (an observe directive's read keeps following the belief once its own state is had)."""
         from gary.agent.contracts import BranchScore, NotEnoughEvidence
         out = {}
         for c in candidates:
@@ -146,7 +158,9 @@ class ProFrequencyScorer:
                 continue
             meta, cells = t["meta"], t["cells"]
             f = self.fields(meta, belief, ctx)
-            if self.done(meta, f):
+            if self.done(meta, f) and at_last:
+                f = self.last_moment(meta, f)
+            elif self.done(meta, f):
                 out[c.name] = NotEnoughEvidence("pro_freq_table", f"{c.name}: every chain had, the pros' table has no moment")
                 continue
             for level, keys in enumerate(meta["backoff"]):
