@@ -2312,7 +2312,7 @@ plan and the full log).
   only.
   - **Method:** LC311b's 6 lurker-first games re-simulated through the training pipeline and scored with the pinned
     belief, against play's recorded odds at every sample.
-  - **(a) Parity:** play and training agree within 0.02 in 74 of 88 samples. PlanMemory, plan_features, the windows,
+  - **(a) Parity:** play and training agree within 0.02 in 87 of 96 samples. PlanMemory, plan_features, the windows,
     first-seen and the map category match.
     - The bug: the re-simulator counts burrowed and cloaked enemy units as seen without detection (sprite visibility
       only), while play shows them only once detected. After a Lurker is first in sight: Fighting Spirit 4005 play 0.09

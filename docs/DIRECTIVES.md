@@ -835,7 +835,7 @@ Before Gary sees any lurker tech the belief sits at 0.03-0.07, the prior (spire 
 
 - **What matches:** PlanMemory (one look a second, the gaps repeating the last), `plan_features` (EXTRA_TYPES with the
   Lurker egg 97, the 30/90/180-s and ever windows, the first-seen seconds and FIRST_CAP), and the map category.
-  - In 74 of the 88 samples of the 6 games, play's P(lurker first) equals the re-simulated row's within 0.02.
+  - In 87 of the 96 samples of the 6 games, play's P(lurker first) equals the re-simulated row's within 0.02. The 9 others are all in two games, after a Lurker is first in sight.
   - Every first sight of a building matches within a second (play's "seen" records against the re-simulation: Lair,
     Den, Spire).
   - The map: Attitude, Fighting Spirit and KnockOut are among the model's 27 maps in both; Odyssey-RE 2.0 is "other"
@@ -852,7 +852,6 @@ Before Gary sees any lurker tech the belief sits at 0.03-0.07, the prior (spire 
     - Fighting Spirit 4005: play 0.09 at 8:01 and 8:31, the re-simulated view 0.86, after a Lurker in sight at 7:52;
       play reaches 0.78 at 9:31;
     - Attitude 4005: 0.42 against 0.68 at 8:01, a Lurker at 7:55;
-    - smaller ones in KnockOut 4005 and Fighting Spirit 4004 (0.01-0.04).
 - **What the pros' data holds because of it:** in their lurker-first games at 6:00-7:30, the rows with a Lurker ever
   seen (2,534, both eras) have one in sight right now in 72%, and in sight for a median 20 s of the last 90
   (quartiles 9-40). Burrowed lurkers in range count. Play sees a Lurker for the seconds a scan or a detector shows it.
