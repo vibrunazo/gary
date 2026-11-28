@@ -103,7 +103,9 @@ class ProFrequencyScorer:
         out = {"belief": int(np.searchsorted(meta["buckets"], p, side="right")),
                "looked": int(bool(belief.sightings.looked)) if belief.sightings is not None else 0,
                "minute": int(np.searchsorted(meta["minutes"], ctx.frame / 24, side="right"))}
-        if "chains" in meta:                       # (each chain's items had, in order: "a", "b", ...)
+        if (own := meta.get("own_state")) and own.get("kind") == "ring":
+            out["a"], out["b"] = ring_position(own, ctx.units), 0      # (train/pro_branch.py ring_position, in play)
+        elif "chains" in meta:                       # (each chain's items had, in order: "a", "b", ...)
             for letter, chain in zip("abcdefgh", meta["chains"]):
                 k = 0
                 while k < len(chain) and (ctx.units.get(chain[k], 0) > 0 or chain[k] in ctx.researched):
@@ -115,7 +117,9 @@ class ProFrequencyScorer:
 
     @staticmethod
     def done(meta: dict, f: dict) -> bool:
-        """Every chain had: the table has no moment (the branch is not offered)."""
+        """Every chain had (or the ring): the table has no moment (the branch is not offered)."""
+        if (own := meta.get("own_state")) and own.get("kind") == "ring":
+            return f["a"] == RING_HAD
         return "chains" in meta and all(f[l] == len(c) for l, c in zip("abcdefgh", meta["chains"]))
 
     @staticmethod
@@ -163,6 +167,19 @@ class ProFrequencyScorer:
         return out
 
 
+RING_HAD = 3          # a ring's positions: 0 no first building, 1 fewer units than town halls, 2 fewer than twice, 3 had
+
+
+def ring_position(own: dict, units: dict) -> int:
+    """A ring's position from the player's own counts by name (OwnContext.units: ordered, in production or placed), as
+    train/pro_branch.py ring_position counts the pros' (its town halls: the start and every one ordered since)."""
+    if units.get(own["first"], 0) <= 0:
+        return 0
+    halls = max(1, sum(units.get(n, 0) for n in own["per"]))
+    k = units.get(own["unit"], 0)
+    return 1 if k < halls else 2 if k < 2 * halls else RING_HAD
+
+
 # --- decision faithfulness (docs/REFOCUS.md §3.5 metric 2) ----------------------------------------------------------
 
 def state_of(meta: dict, fields: dict, p_tech: float | None = None):
@@ -176,7 +193,12 @@ def state_of(meta: dict, fields: dict, p_tech: float | None = None):
     mins = [0.0] + [float(x) for x in meta["minutes"]] + [float(meta["minutes"][-1]) + 120.0]
     j = int(fields.get("minute", 0))
     units, research = {}, set()
-    for letter, chain in zip("abcdefgh", meta.get("chains", [])):
+    own = meta.get("own_state") or {}
+    ring = own.get("kind") == "ring"
+    if ring:                                       # (one town hall: the ring's units by position)
+        a = int(fields.get("a", 0))
+        units = {own["per"][0]: 1, **({own["first"]: 1, own["unit"]: a - 1} if a else {})}
+    for letter, chain in zip("abcdefgh", [] if ring else meta.get("chains", [])):
         for item in chain[:int(fields.get(letter, 0))]:
             if item in ("Siege Mode", "Tank Siege Mode"):
                 research.add(item)

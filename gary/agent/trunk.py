@@ -20,9 +20,22 @@ Every race and matchup builds it: where there is no belief model, table or direc
 answer "not enough evidence" (once, in the records) and the trunk does nothing. It draws nothing; its rng (the game's
 seed and the slot) is passed to the providers for the contract's sake.
 
-Directives (race-keyed: (race, enemy race) -> name -> items, by the race's names):
-  PREP_VS_LURKER (T against Z): a Factory, a Machine Shop, Siege Mode, 2 Siege Tanks, a Starport, a Control Tower, a
-  Science Facility, 2 Science Vessels (answers.py's lurker answer without Irradiate and its later tanks)
+Directives (race-keyed: (race, enemy race) -> name -> items, by the race's names), each in a mode (MODES; "goals" by
+default):
+  goals    started once its table takes, its items asked as the macro's goals, ended when every one is had (above)
+  observe  re-scored at every belief sample, taking or not, no latch (docs/DIRECTIVES.md §7); no items, no goals, no
+           placement: its state is in the records (branch_select, and strategy_state's observe_on / observe_off), for
+           eval/coach.py and for its siblings' unit caps. A sample without a moment (its table's own state had) keeps
+           the state before, and after 10:00 the last state holds
+  PREP_VS_LURKER (T against Z, goals): a Factory, a Machine Shop, Siege Mode, 2 Siege Tanks, a Starport, a Control
+  Tower, a Science Facility, 2 Science Vessels (answers.py's lurker answer without Irradiate and its later tanks)
+  PREP_VS_MUTA (T against Z, observe): the anti-mutalisk build stays the learned macro's and placement's (§8.1)
+
+Unit caps (option trunkcaps; STOP-GAP (AGENTS.md) "The trunk's unit caps"): a directive's table may carry unit_caps in
+its meta (train/pro_branch.py --pin: the pros' count of a unit by the minute, by the race's names). While that directive
+is engaged (a goals one started, still active or done; an observe one taking) and none of its unless_active siblings is,
+unit_caps() gives each capped unit's cap for the minute (the last minute's after the table's), and the macro passes over
+a decision of it already at the cap (gary/agent/macro.py plan), the refusal in the records (trunk "unit_cap").
 """
 from __future__ import annotations
 
@@ -41,8 +54,10 @@ TRAIN, BUILD, RESEARCH = 0, 3, 4             # the macro's acts (gary/agent/macr
 DIRECTIVES = {
     ("T", "Z"): {"PREP_VS_LURKER": (("Factory", 1), ("Machine Shop", 1), ("Siege Mode", 1),
                                     ("Siege Tank", 2), ("Starport", 1), ("Control Tower", 1),
-                                    ("Science Facility", 1), ("Science Vessel", 2))},
+                                    ("Science Facility", 1), ("Science Vessel", 2)),
+                 "PREP_VS_MUTA": ()},
 }
+MODES = {("T", "Z"): {"PREP_VS_MUTA": "observe"}}      # a directive's mode where not "goals"
 EXIT = "every item had (started); no withdrawal in this version"
 
 
@@ -136,6 +151,11 @@ class Trunk:
         self.scorer = ProFrequencyScorer(tables)
         enemy = g.enemy.race if getattr(g, "enemy", None) is not None else None
         self.directives = DIRECTIVES.get((g.race.letter, enemy), {})
+        self.modes = {n: MODES.get((g.race.letter, enemy), {}).get(n, "goals") for n in self.directives}
+        self.observing: dict[str, dict] = {}                 # observe mode: name -> its last scored state
+        self.caps_on = bool(cfg.get("caps"))                  # option trunkcaps
+        self.cap_said: dict[tuple[int, int], int] = {}        # (unit, cap) -> its unit_cap record
+        self._caps_at = (None, {})
         self.rng = random.Random(f"trunk/{g.game_seed}/{g.hi.slot}")
         card, card_id = [], None
         cards = cfg.get("cards")
@@ -186,15 +206,16 @@ class Trunk:
         if isinstance(belief, NotEnoughEvidence):
             return current, out
         active = {d.id for d in current.active_directives}
-        cands = [CandidateBranch(n, {}) for n in self.directives if n not in active and n not in self.done]
+        cands = [CandidateBranch(n, {}) for n in self.directives
+                 if self.modes[n] == "observe" or (n not in active and n not in self.done)]
         for c in cands:
             s = self.scorer.score(belief, current, ctx, [c])[c.name]
             if isinstance(s, NotEnoughEvidence):
                 if s.why not in self.said:           # (said once: e.g. every chain had, so never offered)
                     self.said.add(s.why)
                     out.append(LOG.trunk(g.hi.side, ctx.frame, "branch_select", parent=belief.record_id,
-                                         branch=c.name, not_enough=s.why))
-                continue
+                                         branch=c.name, not_enough=s.why, mode=self.modes[c.name]))
+                continue                             # (an observe directive keeps its state before)
             meta = self.scorer.tables[c.name]["meta"]
             thr = meta["threshold"]
             take = s.take
@@ -206,8 +227,11 @@ class Trunk:
                           contrast_cell=s.base_cell,
                           table=self.scorer.tables[c.name]["name"],
                           pro_won_if_taken=s.pro_won_if_taken, pro_won_if_not=s.pro_won_if_not,
-                          note="P_pro decides; the pros' win rates are context only")
+                          note="P_pro decides; the pros' win rates are context only", mode=self.modes[c.name])
             out.append(r)
+            if self.modes[c.name] == "observe":
+                out.extend(self._observe(c.name, take, s, r, ctx.frame))
+                continue
             if not take:
                 continue
             items = self.directives[c.name]
@@ -222,6 +246,67 @@ class Trunk:
             g.say(f"strategy: {c.name} (pros {s.p:.0%} of {s.n} games in {s.cell})")
             out.append(sr)
         return current, out
+
+    def _observe(self, name: str, take: bool, s, r: dict, frame: int) -> list[dict]:
+        """An observe directive's sample: its state now, a strategy_state record where it changed."""
+        prev = self.observing.get(name)
+        out = []
+        same = prev is not None and prev["on"] == bool(take)
+        st = {"on": bool(take), "record": r["id"], "f": frame, "p_pro": s.p, "n": s.n, "cell": s.cell,
+              "since": prev["since"] if same else frame, "state_record": prev["state_record"] if same else None}
+        if not same:
+            sr = LOG.trunk(self.g.hi.side, frame, "strategy_state", parent=r["id"],
+                           transition="observe_on" if take else "observe_off", directive=name, mode="observe",
+                           p_pro=s.p, n=s.n, cell=s.cell)
+            st["state_record"] = sr["id"]
+            out.append(sr)
+        self.observing[name] = st
+        return out
+
+    def engaged(self, name: str) -> bool:
+        """A goals directive started (still active or done), an observe one taking at its last sample."""
+        if self.modes.get(name) == "observe":
+            return bool(self.observing.get(name, {}).get("on"))
+        return name in self.done or any(d.id == name for d in self.state.active_directives)
+
+    def unit_caps(self, frame: int) -> dict[int, tuple[int, dict]]:
+        """{unit id: (cap, why)} of the engaged directives' tables' unit_caps for the frame's minute (none before the
+        table's first minute, the last minute's after its last); {} without option trunkcaps or a cap that applies."""
+        if not self.caps_on:
+            return {}
+        key = (frame // 1440, tuple(sorted(n for n in self.directives if self.engaged(n))))
+        if self._caps_at[0] == key:
+            return self._caps_at[1]
+        minute, out = key[0], {}
+        for name in self.directives:
+            t = self.scorer.tables.get(name)
+            caps = (t or {}).get("meta", {}).get("unit_caps")
+            if not caps or not self.engaged(name) or any(self.engaged(x) for x in caps.get("unless_active", [])):
+                continue
+            for unit, by in caps["units"].items():
+                ms = [int(m) for m in by if int(m) <= minute]
+                item = self._item(unit)
+                if not ms or item is None:
+                    continue
+                m = max(ms)
+                cap = int(by[str(m)])
+                if item[1] not in out or cap < out[item[1]][0]:
+                    out[item[1]] = (cap, {"directive": name, "unit": unit, "minute": m, "q": caps.get("q"),
+                                          "table": t["name"], "unless_active": caps.get("unless_active", [])})
+        self._caps_at = (key, out)
+        return out
+
+    def cap_refused(self, uid: int, cap: tuple, frame: int) -> int:
+        """The macro passed a decision over at its cap: a unit_cap record, once per unit and cap value (its id)."""
+        k = (uid, cap[0])
+        if k not in self.cap_said:
+            why = cap[1]
+            r = LOG.trunk(self.g.hi.side, frame, "unit_cap", parent=self.start_rid.get(why["directive"]),
+                          directive=why["directive"], unit=why["unit"], cap=cap[0], minute=why["minute"], q=why["q"],
+                          table=why["table"], unless_active=why["unless_active"],
+                          note="STOP-GAP (AGENTS.md): the pros' count by the minute while the directive is engaged")
+            self.cap_said[k] = r["id"]
+        return self.cap_said[k]
 
     def step(self, obs: dict, mine: list[dict], me: dict) -> None:
         """Every macro step: the belief's sample when due, the directives scored, ended and their items' fates."""

@@ -1030,6 +1030,10 @@ OPTIONS = {
     # pros' choice frequencies given the plan belief (TRUNK's pinned files) and carried out as the macro's goals; every
     # race and matchup builds it, and where it has no model or table it says so in the records and does nothing
     "trunk": lambda m: m.update(trunk=dict(TRUNK)),
+    # trunkcaps (docs/DIRECTIVES.md §11; STOP-GAP (AGENTS.md) "The trunk's unit caps"): the trunk with its directives'
+    # unit caps on (PREP_VS_LURKER's turrets at the pros' 90th percentile by the minute while PREP_VS_MUTA isn't
+    # taking); the trunk itself if not on yet
+    "trunkcaps": lambda m: m.update(trunk={**(m.get("trunk") or TRUNK), "caps": True}),
     # armb (docs/REFOCUS.md Phase 1 step 8, gary/agent/card_macro.py): Arm B, the style's recipe card held by the macro, its
     # milestones emitted when due with their money reserved in committed(), off-card one-off tech under 10% masked before
     # the card's horizon, after the trunk's directives; strict: the same in drill mode (every off-card one-off masked, a
@@ -1762,7 +1766,10 @@ def manifest_name(name: str) -> str:
 SHADOW = {"plan_belief": "runs/plan_belief/TvZ_T_20261123-212915/model.pkl", "cards": "runs/cards/TvZ_T_20261124.json"}
 # the trunk's (option trunk), by matchup and race: the plan belief, the pros' branch tables (train/pro_branch.py), the cards
 TRUNK = {"plan_belief": {"TvZ_T": SHADOW["plan_belief"]},
-         "tables": {"TvZ_T": {"PREP_VS_LURKER": "runs/selector/TvZ_T_PREP_VS_LURKER_chainA_20261124.json"}},
+         # (pinned 2026-11-28, train/pro_branch.py --pin: the lurker table's cells as chainA_20261124's, with the turret
+         # caps for option trunkcaps; the muta table for its observe mode, with the ring's own state)
+         "tables": {"TvZ_T": {"PREP_VS_LURKER": "runs/selector/TvZ_T_PREP_VS_LURKER_pinned_20261128.json",
+                              "PREP_VS_MUTA": "runs/selector/TvZ_T_PREP_VS_MUTA_pinned_20261128.json"}},
          "cards": SHADOW["cards"]}
 
 

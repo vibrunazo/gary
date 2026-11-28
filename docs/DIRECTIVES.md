@@ -670,3 +670,69 @@ against the control's 0.7069.
   - C: stop with the deployed leaves as they are.
   - The conditioned checkpoints stay in runs/ unused, and the code stays: inputs off by default, the deployed specs
     without them.
+
+## 11. Retiring answers.py, Step A: PREP_VS_MUTA observed, the trunk's unit caps, the told-lurker drills (2026-11-28)
+
+The user's call after §9-10:
+- the anti-mutalisk build stays the unconditioned MacroNet's and PlacementModel's (§8.1: already the pros'), with no
+  scripted ring and no placement helper;
+- the anti-lurker side keeps Phase 1's PREP_VS_LURKER, plus a generic, table-driven unit cap, a STOP-GAP.
+
+### 11.1 The code (race-keyed; the deployed builds untouched)
+
+- **gary/agent/trunk.py:**
+  - **Modes.** A directive has a mode (MODES, "goals" by default). An **observe** directive is re-scored at every
+    belief sample, with no latch:
+    - its branch_select records carry `mode`;
+    - strategy_state `observe_on` / `observe_off` is written where its state changes;
+    - it has no items, asks no goals and touches no placement;
+    - a sample without a moment (its own state had) keeps the state before, and after 10:00 the last state holds.
+  - **PREP_VS_MUTA** is registered for ("T", "Z") in observe mode. PREP_VS_LURKER keeps Phase 1's goals mode.
+  - **`unit_caps(frame)`:** a directive's table's `unit_caps` meta, by the race's names and the minute, applies while
+    that directive is engaged (a goals one started, still active or done; an observe one taking) and none of its
+    `unless_active` siblings is. None applies before the table's first minute; after its last, the last minute's
+    holds. Without the option, or without directives (every other matchup), it gives {}.
+  - `cap_refused()` writes a trunk `unit_cap` record, once per unit and cap value.
+- **gary/agent/selector.py:** a table's `own_state` of kind "ring" (its first building, then its unit against the
+  town halls) is the cell's "a", counted from the player's own units as train/pro_branch.py ring_position counts the
+  pros'. `done()` is true at the ring had, and `state_of` builds it back for re-querying.
+- **gary/agent/macro.py plan:** a decision of a capped unit already at the cap is passed over, "the trunk's cap for
+  this minute (cap, directive)" among the decision's reasons.
+- **Option `trunkcaps`** (gary/agent/manifests.py): the trunk with its caps on (the trunk itself if not on yet).
+  - The STOP-GAP entry "The trunk's unit caps" is in AGENTS.md.
+  - TRUNK's tables are now the pinned files below (train/pro_branch.py `--pin`), in runs/selector like Phase 1's:
+    - TvZ_T_PREP_VS_LURKER_pinned_20261128.json: chainA_20261124's cells, identical, plus `unit_caps`: Missile
+      Turret 1, 4, 5, 6, 7, 7 by 5-10 minutes, the pros' 90th percentile at P(lurker first) of 0.5 or more (§7),
+      `unless_active` PREP_VS_MUTA;
+    - TvZ_T_PREP_VS_MUTA_pinned_20261128.json: §7's table, plus the ring's `own_state`.
+- **eval/coach.py:**
+  - Q2 words an observe directive's sample ("Is the anti-mutalisk read on? ... so the read is on / off").
+  - Q3 adds "the trunk then" to the decisions of the units the tables watch (the ring's building and unit, a capped
+    unit): each directive's latest read, with P_pro, n and the cell in words.
+  - Each cap refusal is worded "held at the pros' K for this minute under the anti-lurker plan", and the minute gets
+    a summary: "The trunk's cap held back N choices of ...", citing the unit_cap record.
+- **Tests:** tests/test_trunk_modes.py:
+  - observe re-scoring, its transitions, no goals, and the state held at the ring had;
+  - the ring in the scorer and back;
+  - the caps inactive, by the minute, held after, under the sibling, without the option and for another matchup;
+  - the refusal's record once;
+  - Q3 citing the reads and the cap.
+
+### 11.2 The told-lurker drills, written before they run
+
+- **The arms** (8 paired games each, side B gz1dev told the lurker style, `gz1dev+told4`):
+  - **A**, with the cap: `gt1dev+noanswers+trunk+scansample+trunkcaps`, round LC311a;
+  - **B**, without it: `gt1dev+noanswers+trunk+scansample`, round LN311a.
+- **The games:** Phase 1's TK293a4 maps (Attitude SE 2.1, Fighting Spirit 1.4, KnockOut 1.4, Odyssey-RE 2.0), all 12
+  of whose seed-4004 games across three rounds went lurker-first. Seeds 4004-4005, 30 minutes, `--gg 0`, paired by map
+  and seed. No extra games if fewer go lurker-first; the counts are reported as they are.
+- **Measures** (eval/answer_time.py; the Zerg's plan by the pros' rule):
+  1. Games lurker-first, out of 8 per arm.
+  2. Turrets ordered within 10 minutes of Lurker Aspect (games running 10 minutes past it). Bar: about 5 with the cap
+     (the pros 5, quartiles 2-8), against 9-11 without (§3: 9 and 11).
+  3. The lurker answer from Lurker Aspect: first detection, Siege Mode, the first Siege Tank, the first Science
+     Vessel. Bar: no later with the cap, median against median, paired where both arms have the game.
+  4. Coach Q3 on 2-3 of arm A's games: the turret decisions cite PREP_VS_LURKER's and PREP_VS_MUTA's reads, and the
+     cap's refusals read cleanly.
+- **Go / no-go for the 48-game replacement round** (noanswers+trunk+scansample+trunkcaps against gt1dev): go if 2 and
+  3 hold and 4 reads cleanly; else the cause is found first.

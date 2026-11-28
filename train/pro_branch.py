@@ -75,6 +75,13 @@ BRANCHES = {"PREP_VS_LURKER": {"tech": "lurker first", "kind": "chains"},
 RING = ("Engineering Bay", "Missile Turret x1 a base", "Missile Turret x2 a base")
 TURRET_CAP_Q = 0.9                        # the pros' turrets by the minute under a lurker belief: this quantile
 TURRET_CAP_BELIEF = 0.5                   # ...at P(lurker first) this high or more
+# --pin (docs/DIRECTIVES.md §11): what a pinned table's meta tells the trunk beyond its cells, by branch, in the race's
+# names. own_state: how the trunk counts the cell's own state (a ring: the first building, then the unit against the
+# town halls; gary/agent/selector.py ProFrequencyScorer.fields). unit_caps: the pros' count of a unit by the minute
+# while the directive is engaged (PREP_VS_LURKER's turret cut, a STOP-GAP in AGENTS.md), none while a sibling is active
+OWN_STATE = {"PREP_VS_MUTA": {"kind": "ring", "first": "Engineering Bay", "unit": "Missile Turret",
+                              "per": ["Command Center"]}}
+UNIT_CAPS = {"PREP_VS_LURKER": {"unit": "Missile Turret", "unless_active": ["PREP_VS_MUTA"]}}
 
 
 def bucket(p: float) -> int:
@@ -127,13 +134,34 @@ def vessels(job):
     return min((c[F] for c in game["cmds"] if c[P] == pid and c[T] == "Train" and c[N] == "Science Vessel"), default=None)
 
 
+def pin(src: Path, out: Path, caps_from: Path | None = None) -> dict:
+    """A table pinned for the trunk: src's cells as they are, its meta with OWN_STATE's and, from caps_from (a table
+    built with --turret-caps), UNIT_CAPS' per-minute caps (the quantile, an int, by the minute as a string)."""
+    t = json.loads(Path(src).read_text(encoding="utf-8"))
+    branch = t["meta"]["branch"]
+    if branch in OWN_STATE:
+        t["meta"]["own_state"] = OWN_STATE[branch]
+    if branch in UNIT_CAPS and caps_from is not None:
+        c = json.loads(Path(caps_from).read_text(encoding="utf-8"))["meta"]["turret_caps"]
+        t["meta"]["unit_caps"] = {"units": {UNIT_CAPS[branch]["unit"]: {m: int(round(v["q"])) for m, v in c["by_minute"].items()}},
+                                  "unless_active": UNIT_CAPS[branch]["unless_active"], "q": c["q"], "belief": c["belief"],
+                                  "games": {m: v["games"] for m, v in c["by_minute"].items()},
+                                  "from": Path(caps_from).name, "after_last": "the last minute's cap holds"}
+    t["meta"]["pinned_from"] = Path(src).name
+    Path(out).write_text(json.dumps(t, indent=1), encoding="utf-8")
+    return t["meta"]
+
+
 def key_of(fields: dict, level: tuple) -> str:
     return "|".join(f"{k}={fields[k]}" for k in level)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--oof", required=True, help="train/plan_belief.py --oof's oof.npz")
+    ap.add_argument("--oof", help="train/plan_belief.py --oof's oof.npz")
+    ap.add_argument("--pin", metavar="TABLE", help="no table built: TABLE pinned for the trunk to --out (its cells as "
+                    "they are, OWN_STATE's and, with --caps-from, UNIT_CAPS' meta added)")
+    ap.add_argument("--caps-from", metavar="TABLE", help="with --pin: a table built with --turret-caps")
     ap.add_argument("--matchup", default="TvZ")
     ap.add_argument("--race", default="T")
     ap.add_argument("--out")
@@ -141,6 +169,10 @@ def main() -> None:
     ap.add_argument("--branch", default=BRANCH, choices=sorted(BRANCHES))
     ap.add_argument("--turret-caps", action="store_true", help="also the pros' turrets by the minute under a lurker belief")
     args = ap.parse_args()
+    if args.pin:
+        meta = pin(Path(args.pin), Path(args.out), Path(args.caps_from) if args.caps_from else None)
+        print(json.dumps({k: meta[k] for k in ("branch", "pinned_from") + tuple(k for k in ("own_state", "unit_caps") if k in meta)}))
+        return
     spec = BRANCHES[args.branch]
     tech = spec["tech"]
     minutes = spec.get("minutes", MINUTES)

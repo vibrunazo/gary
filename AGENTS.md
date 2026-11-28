@@ -323,6 +323,19 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
     macro model alone.
   - Measure: a first producer by 1:30 (the Terran) and by 2:50 (the Zerg) with the rule off, against the pros'. The
     rule's goals after 6:00: none.
+- **The trunk's unit caps** (option `trunkcaps`, dev only; `gary/agent/trunk.py` unit_caps, `macro.py` plan;
+  docs/DIRECTIVES.md §11). A directive's pinned table may carry `unit_caps`: the pros' count of a unit by the minute
+  (train/pro_branch.py `--pin`). While the directive is engaged and none of its `unless_active` siblings is, the macro
+  passes over that unit's decisions already at the minute's cap, each refusal in the records (trunk `unit_cap`).
+  The one cap now: PREP_VS_LURKER's Missile Turrets at the pros' 90th percentile under a lurker belief (1, 4, 5, 6, 7, 7
+  by 5-10 minutes, the last held after), off while PREP_VS_MUTA (observe mode) takes.
+  - Why scripted: against lurkers the unconditioned model builds about twice the pros' turrets (9-11 within 10 minutes
+    of Lurker Aspect, the pros 5). A directive as the model's input doesn't move it: the pros' turrets barely differ
+    with the directive within lurker-first games (§9-10). answers.py's fixed one-a-base cut is what it replaces.
+  - Replace with the macro model fed what it lacks to tell the plans apart late, or a learned cost of turrets against
+    the lurker answer; until then the cap is the pros' own count.
+  - Measure: turrets within 10 minutes of Lurker Aspect with the cap off, against the pros' 5 (quartiles 2-8), and the
+    lurker answer's timings no later with it on (§11's drills).
 - **Older rules, to review** (scripted before 2026-10-20; each needs a full entry when next worked on): Gary-Z's
   alarm and the natural colonies; the v0.16 hunt and base scans; the fight
   layer's other rules (the Zerg roles' retreat when outweighed; RoleAhead's hand rules in contact, gt1's whole fight

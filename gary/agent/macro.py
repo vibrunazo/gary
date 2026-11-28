@@ -848,6 +848,11 @@ class LearnedMacro:
             else None
         if cap is not None and self.count(mine, uid) >= cap:
             return self._no(f"the pros' cap for this minute ({cap})")   # as many as nine pros in ten ever had by now
+        if capped and self.trunk is not None and act in (TRAIN, MORPH, BMORPH, BUILD) and \
+                (tcap := self.trunk.unit_caps(obs["frame"]).get(uid)) is not None and self.count(mine, uid) >= tcap[0]:
+            # STOP-GAP (AGENTS.md) "The trunk's unit caps": option trunkcaps, a directive's table's per-minute cap
+            self.trunk.cap_refused(uid, tcap, obs["frame"])
+            return self._no(f"the trunk's cap for this minute ({tcap[0]}, {tcap[1]['directive']})")
         g.executor.why = None
         plan = g.executor.carry_out(act, uid, obs, mine, done, me)
         if isinstance(plan, dict) and plan is not WAIT and plan.get("cost") and plan["cost"][1] > me["gas"] \

@@ -51,7 +51,10 @@ MAX_LINES = 14             # an answer's decisions listed at most (the rest coun
 TECH_WORDS = {"spire first": "mutalisks first", "lurker first": "lurkers first", "hydralisks": "mass hydralisks",
               "zergling pressure": "zergling pressure", "other": "something else"}
 DIRECTIVE_WORDS = {"PREP_VS_LURKER": ("the anti-lurker plan", "Siege Mode and tanks, then a Starport, a Science "
-                                                              "Facility and Science Vessels to see burrowed lurkers")}
+                                                              "Facility and Science Vessels to see burrowed lurkers"),
+                   "PREP_VS_MUTA": ("the anti-mutalisk read", "watched only: the turrets and anti-air are the build "
+                                                              "model's own")}
+RING_WORDS = ("no {first} yet", "fewer {unit}s than bases", "fewer {unit}s than twice the bases", "the {unit} ring had")
 MILESTONE_WORDS = {"rax1": "first Barracks", "rax2": "second Barracks", "rax3": "third Barracks",
                    "gas1": "first Refinery", "cc2": "natural Command Center", "ebay": "Engineering Bay",
                    "bunker": "first Bunker", "factory": "first Factory", "factory2": "second Factory",
@@ -122,6 +125,9 @@ def coded(s: str) -> str:
 
 def set_aside(why: str) -> str:
     """Why the macro passed an option over, in words (the decision's "over" reasons)."""
+    if "the trunk's cap for this minute (" in why:        # (gary/agent/macro.py plan: option trunkcaps)
+        cap, name = why.split("the trunk's cap for this minute (", 1)[1].rstrip(")").split(", ", 1)
+        return f"held at the pros' {cap} for this minute under {directive(name)}"
     for pre, say in (("also waits: ", "waiting: "), ("waits: ", "waiting: "), ("can't now: ", "not possible: ")):
         if why.startswith(pre):
             return say + why[len(pre):]
@@ -302,15 +308,18 @@ def _cell_words(cell: str | None, meta: dict | None) -> str:
         out.append(f"{tech_words(meta['tech'])} rated {lo:.0%}-{hi:.0%} likely")
         if "looked" in kv:
             out.append("the Zerg main scouted" if kv["looked"] == "1" else "the Zerg main not scouted")
-        for letter, chain in zip("abcdefgh", meta.get("chains", [])):
+        own = meta.get("own_state") or {}
+        if own.get("kind") == "ring" and "a" in kv:          # (the ring's position: train/pro_branch.py ring_position)
+            out.append(RING_WORDS[min(int(kv["a"]), 3)].format(**own))
+        for letter, chain in zip("abcdefgh", [] if own.get("kind") == "ring" else meta.get("chains", [])):
             if letter in kv:
                 k = int(kv[letter])
                 out.append(f"{listing(chain[:k])} built" if k else f"no {chain[0]} yet")
         if "minute" in kv:
-            m = [x / 60 for x in meta["minutes"]]
+            m = [clock(x * 24) for x in meta["minutes"]]
             i = int(kv["minute"])
-            out.append("before %g:00" % m[0] if i == 0 else f"after {m[-1]:g}:00" if i == len(m) else
-                       f"between {m[i - 1]:g}:00 and {m[i]:g}:00")
+            out.append(f"before {m[0]}" if i == 0 else f"after {m[-1]}" if i == len(m) else
+                       f"between {m[i - 1]} and {m[i]}")
     return ", ".join(out) or cell
 
 
@@ -445,6 +454,13 @@ def q2(g: Game, minute: float) -> Answer:
                 line += (f" Pros who rated {tech} only {lo:.0%}-{hi:.0%} likely did so {s['contrast_p']:.0%} of the "
                          f"time, at most {s['contrast_hi']:.0%}.")
             bar = s["threshold"]
+            if s.get("mode") == "observe":                   # (re-scored every 30 s, no goals: gary/agent/trunk.py)
+                line = line.replace(f"Should Gary start {name}", f"Is {name} on", 1).replace("started it within",
+                                                                                              "took that branch within", 1)
+                line += (f" Over Gary's {bar:.0%} bar and above those pros, so the read is on." if took else
+                         " So the read is off.")
+                a.say(line, s)
+                continue
             line += (f" Over Gary's {bar:.0%} bar and well above those pros, so Gary started it." if took else
                      f" Under Gary's {bar:.0%} bar, so it did not start it." if s["p_pro"] < bar else
                      f" Over Gary's {bar:.0%} bar, but not clearly above what pros do without the {tech} read, so "
@@ -468,6 +484,7 @@ def q3(g: Game, minute: float) -> Answer:
     f0, f1 = int(minute * 1440), int((minute + 1) * 1440)
     a = Answer(3, f"Why did you build, tech or expand (or wait) at {clock(f0)}-{clock(f1)}?", f0)
     decs = g.where("decision", f0, f1, layer="macro")
+    watched = _watched_units(g)
     tags = {(t["f"], t.get("item")): t for t in g.where("card", f0, f1) if "item" in t}
     if not decs:
         a.say("Gary's build model chose nothing in this minute.")
@@ -487,6 +504,7 @@ def q3(g: Game, minute: float) -> Answer:
             continue
         listed += 1
         sa = [f"{n} ({set_aside(why)})" for n, why in (d.get("over") or [])[:3]]
+        sa += [f"{n} ({set_aside(why)})" for n, why in (d.get("over") or [])[3:] if "the trunk's cap" in why]
         fates = _fates(g, d, f1 + 40 * 24)
         last = fates[-1] if fates else None
         tag = tags.get((d["f"], _name(d)))
@@ -500,6 +518,10 @@ def q3(g: Game, minute: float) -> Answer:
                   "off_card": "; it is not in the pros' build for this style"}.get(tag["tag"], f"; {late_words(tag['tag'])}")
                  if tag else "") + ".",
               d, last, tag)
+        if _name(d) in watched and not d["by"].startswith("trunk:"):
+            reads = _trunk_reads(g, d["f"])
+            if reads:
+                a.say("   the trunk then: " + "; ".join(t for t, _ in reads), *[r for _, r in reads])
         for anc in _chain(g, d):
             if anc["kind"] == "strategy_state" and anc.get("transition") == "start":
                 a.say(f"   part of {directive(anc['directive'])}, begun at {clock(anc['f'])} ({anc['p_pro']:.0%} of "
@@ -513,6 +535,16 @@ def q3(g: Game, minute: float) -> Answer:
             elif anc["kind"] == "strategy_state" and anc.get("transition") == "card":
                 a.say(f"   the build order it followed ({anc['adherence']}: the pros' style "
                       f"{anc['card_id'].rsplit(' ', 1)[1]})", anc)
+    caps = g.where("unit_cap", 0, f1)
+    held = [(d, why) for d in decs for n, why in (d.get("over") or []) if "the trunk's cap" in why]
+    if held:
+        c = caps[-1] if caps else None
+        a.say(f"The trunk's cap held back {len(held)} choice{'s' if len(held) > 1 else ''} of "
+              + listing(sorted({n for d in decs for n, why in (d.get('over') or []) if "the trunk's cap" in why}))
+              + (f": at most {c['cap']} {c['unit']}s by minute {c['minute']}, the pros' {c['q']:.0%} quantile while "
+                 f"{directive(c['directive'])} runs" + (f" and {listing([directive(x) for x in c['unless_active']])} is off"
+                                                        if c.get("unless_active") else "") if c else "") + ".",
+              *([c] if c else []), *[d for d, _ in held[:3]])
     if units:
         a.say("Units and depots, chosen by Gary's build model: " + ", ".join(f"{n} x{k}" for n, k in sorted(units.items(), key=lambda kv: -kv[1])) + ".")
     delayed = [t for t in g.where("card", f0, f1) if str(t.get("tag", "")).startswith("delayed")]
@@ -528,6 +560,38 @@ def q3(g: Game, minute: float) -> Answer:
               + f" ({len(waits)} time{'s' if len(waits) > 1 else ''}).")
     a.viewer = g.viewer(f0, 3)
     return a
+
+
+def _watched_units(g: Game) -> set[str]:
+    """The units the trunk's tables watch (a ring's building and unit, a capped unit), by the race's names: their
+    decisions cite the trunk's reads."""
+    out = set()
+    for s in g.where("branch_select"):
+        meta = _table(s.get("table")) or {}
+        own = meta.get("own_state") or {}
+        out |= {own[k] for k in ("first", "unit") if k in own}
+        out |= set((meta.get("unit_caps") or {}).get("units", {}))
+    return out
+
+
+def _trunk_reads(g: Game, f: int) -> list[tuple[str, dict]]:
+    """Each directive's latest scored read at or before f (its branch_select), in words, with its record."""
+    last = {}
+    for s in g.where("branch_select", 0, f + 1):
+        if "p_pro" in s:
+            last[s["branch"]] = s
+    out = []
+    for b, s in sorted(last.items()):
+        meta = _table(s.get("table"))
+        on = s["chosen"] != "none"
+        if s.get("mode") == "observe":
+            state = "on" if on else "off"
+        else:
+            started = g.where("strategy_state", 0, f + 1, transition="start", directive=b)
+            state = f"under way since {clock(started[0]['f'])}" if started else "not started"
+        out.append((f"{directive(b)} {state} (at {clock(s['f'])}: the pros {s['p_pro']:.0%} of {s['n']} games, "
+                    f"{_cell_words(s['cell'], meta)})", s))
+    return out
 
 
 # --- Q4 ------------------------------------------------------------------------------------------------------------
