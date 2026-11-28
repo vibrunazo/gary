@@ -199,7 +199,8 @@ def decisions_of(d, i: int, spec: FeatureSpec) -> tuple[np.ndarray, np.ndarray]:
 
 
 def encode_rows(d, i: int, spec: FeatureSpec, ts: np.ndarray, style: int | None = None, map_hash: str | None = None,
-                year: float | None = None, matchup: str | None = None) -> tuple[np.ndarray, np.ndarray]:
+                year: float | None = None, matchup: str | None = None,
+                directives: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
     """The macro model's inputs for player i of a game's arrays (ingest/macro_dataset.py: a row a second) at the rows
     ts, the decisions so far being those up to each row's frame; and the index of each row's next decision. What the
     model trains on, what the critic reads (train/value.py) and what tests/test_inputs.py holds play against."""
@@ -216,16 +217,37 @@ def encode_rows(d, i: int, spec: FeatureSpec, ts: np.ndarray, style: int | None 
     building = building_times(spec, frames, d["units"][:, i])[ts] if spec.coming else None
     x = encode(spec, f, d["eco"][ts, i].astype(np.float32), d["units"][ts, i].astype(np.float32),
                d["seen"][ts, i].astype(np.float32), seen_max, cum[nxt], (f - last) / 24.0, style, map_hash, year, matchup,
-               building)
+               building, directives)
     return x, nxt
+
+
+DIRECTIVE_DROPOUT = 0.2     # --directives: a training sample's known directive states all read unknown this often (the
+                            # model learns the unknown case too: play before the first belief sample, a belief missing)
+
+
+def directive_states(frames_s: np.ndarray, labels: tuple | None, k: int, held: bool, seed: str) -> np.ndarray | None:
+    """(n, k) the directives' states at a player-game's sample times (train/directive_labels.py states_at), a training
+    game's known ones dropped to unknown on DIRECTIVE_DROPOUT of its samples (a draw fixed by the game); None: no
+    directives in the spec."""
+    if not k:
+        return None
+    from gary.policy.macro import DIRECTIVE_UNKNOWN
+    from train.directive_labels import states_at
+    s = states_at(frames_s, *(labels if labels is not None else (None, None)), k).astype(np.int64)
+    if not held and labels is not None:
+        import zlib
+        drop = np.random.default_rng(zlib.crc32(seed.encode())).random(len(s)) < DIRECTIVE_DROPOUT
+        s[drop] = DIRECTIVE_UNKNOWN
+    return s
 
 
 def samples(args: tuple) -> tuple[np.ndarray, ...]:
     """Features and targets for one player-game."""
-    (path, i, style, _, *rest), spec_d = args
+    (path, i, style, held, *rest), spec_d = args
     weight = rest[0] if rest else 1.0                 # the game's weight in the loss (--weight-modern)
     map_hash, year = (rest[1], rest[2]) if len(rest) > 2 else ("", 2011.0)
     matchup = rest[3] if len(rest) > 3 else None
+    labels = rest[4] if len(rest) > 4 else None       # (--directives: the game's directive samples (t, states))
     spec = FeatureSpec(**spec_d)
     d = np.load(path)
     frames = d["frames"]
@@ -239,7 +261,8 @@ def samples(args: tuple) -> tuple[np.ndarray, ...]:
     ts = ts[nxt < len(c)]
     if len(ts) == 0:
         return empty
-    x, nxt = encode_rows(d, i, spec, ts, style, map_hash, year, matchup)
+    x, nxt = encode_rows(d, i, spec, ts, style, map_hash, year, matchup,
+                         directive_states(frames[ts] / 24.0, labels, len(spec.directives), held, f"{path}|{i}"))
     f = frames[ts]
     delay = np.minimum((c[nxt, 0] - f) / 24.0, MAX_DELAY_S).astype(np.float32)
     minute = np.minimum(f // (24 * 60), 30).astype(np.int8)
@@ -327,6 +350,9 @@ def main() -> None:
                     "matchup's own newest model (runs/macro/<matchup>_<race>_*) on that matchup's modern held-out games")
     ap.add_argument("--compare", metavar="RUN_DIR", help="also score this trained model on the same held-out games "
                     "(all, and the modern ones alone)")
+    ap.add_argument("--directives", action="store_true", help="the strategic trunk's directives as inputs (gary/policy/"
+                    "macro.py FeatureSpec.directives; train/directive_labels.py's labels, a matchup without them unknown; "
+                    "DIRECTIVE_DROPOUT of a training game's known states read unknown; docs/DIRECTIVES.md §9)")
     priority.add_argument(ap)
     args = ap.parse_args()
     priority.apply(args.priority)
@@ -363,11 +389,25 @@ def main() -> None:
     # each job: (path, player, style, held out, its weight in the loss, map hash, year)
     jobs = [(p, i, s, h, args.weight_modern if Path(p).stem in modern else 1.0, *game_meta(keep.rows, p), mu_of.get(p))
             for p, i, s, h in jobs]
+    names = []
+    if args.directives:                     # (each job: + its game's directive samples, None where it has none)
+        from train.directive_labels import DIRECTIVES, Labels, directives_for, labels_path
+        names = directives_for(args.race, matchups)
+        files = {m: Labels(labels_path(m, args.race)) for m in matchups if args.race in DIRECTIVES.get(m, {})}
+        def lab(p, m):
+            L = files.get(m)
+            if L is None or Path(p).stem not in L.by:
+                return None
+            t, s = L.by[Path(p).stem]
+            return t, np.stack([s[:, L.names.index(n)] if n in L.names else np.full(len(s), 2, np.int8) for n in names], 1)
+        jobs = [(*j, lab(j[0], j[7])) for j in jobs]
+        print(f"directives {names}: labels for {sum(j[8] is not None for j in jobs)} of {len(jobs)} player-games", flush=True)
     print(f"{len(jobs)} player-games ({sum(j[3] for j in jobs)} held out; {keep.describe()}"
           f"{'; test era ' + args.test_era if args.test_era else ''}{f'; modern x{args.weight_modern:g}' if args.weight_modern != 1.0 else ''})", flush=True)
     spec = build_spec(args.race, jobs, args.workers, not args.no_era_inputs, matchups, args.idle, args.coming)
+    spec.directives = list(names)
     print(f"features {spec.size}, decision classes {len(spec.decisions)}, styles {len(spec.styles)}, maps {len(spec.maps)}, "
-          f"year {spec.year}, matchups {spec.matchups}", flush=True)
+          f"year {spec.year}, matchups {spec.matchups}, directives {spec.directives}", flush=True)
     data = load_split(jobs, spec, args.workers)
     xtr, ytr, dtr, mtr, wtr, _, gtr = data["train"]
     print(f"samples: train {len(ytr):,}, test {len(data['test'][1]):,}  ({time.time() - t0:.0f} s)", flush=True)
@@ -451,7 +491,7 @@ def main() -> None:
               "epochs": args.epochs, "minutes": round((time.time() - t0) / 60, 1), "test": res,
               "test_era": args.test_era, "weight_modern": args.weight_modern, "train_games": int(sum(1 for j in jobs if not j[3])),
               "test_modern": res_modern, "maps": len(spec.maps), "year": spec.year, "compared": compared,
-              "matchups": spec.matchups, "per_matchup": per_matchup}
+              "matchups": spec.matchups, "per_matchup": per_matchup, "directives": spec.directives}
     (out / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
     print(f"saved {out / 'model.pt'}")

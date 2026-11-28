@@ -338,6 +338,10 @@ def main() -> None:
     ap.add_argument("--oof", action="store_true",
                     help="also write oof.npz: every modern sample's cross-fitted odds (the model's, by a fold that never "
                          "saw the game; the inputs of train/pro_branch.py's tables), skipping the ceiling")
+    ap.add_argument("--oof-all", action="store_true",
+                    help="with --oof: the folds over every game of both eras (not the modern ones alone, the old era then "
+                         "training only), so every game's samples have cross-fitted odds; oof.npz holds them all "
+                         "(docs/DIRECTIVES.md §9: the directives' labels for the old era). Scoring stays the modern games'")
     ap.add_argument("--out")
     ap.add_argument("--gary", nargs="+", metavar="ROUND",
                     help="no training: score the model in --model on these league rounds (Gary's own games)")
@@ -394,6 +398,9 @@ def main() -> None:
     rel_of = np.array([jobs[g][2] for g in A["g"]])
     modern_rels = np.unique(rel_of[A["modern"]])
     fold_of = dict(zip(rng.permutation(modern_rels), np.arange(len(modern_rels)) % FOLDS))
+    if args.oof_all:                    # (the old era's games folded too, by their own draw: the modern folds unchanged)
+        old_rels = np.unique(rel_of[~A["modern"]])
+        fold_of.update(zip(np.random.default_rng(1).permutation(old_rels), np.arange(len(old_rels)) % FOLDS))
     fold = np.array([fold_of.get(r, -1) for r in rel_of])           # (-1: an old-era game, training only)
     w = np.where(A["modern"], MODERN_WEIGHT, 1.0)
     def cat(X):                                                     # (the map, a category: the last column of each)
@@ -418,6 +425,8 @@ def main() -> None:
             preds[key][te] = P
             if key == "model" and oof is not None:
                 every = fold == f
+                # (no leakage: no game scored here was in this fold's training)
+                assert not set(rel_of[every].tolist()) & set(rel_of[tr].tolist()), "a fold scored a game it trained on"
                 Q = np.zeros((every.sum(), K))
                 Q[:, clf.classes_] = clf.predict_proba(X[every])
                 oof[every] = Q
@@ -483,10 +492,11 @@ def main() -> None:
                     open(out / "model.pkl", "wb"))
     (out / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     if oof is not None:
-        m = A["modern"]
+        m = A["modern"] | (fold >= 0) if args.oof_all else A["modern"]
+        assert not np.isnan(oof[m]).any(), "a saved sample without cross-fitted odds"
         np.savez_compressed(out / "oof.npz", rel_path=rel_of[m], slot=np.array([jobs[g][5] for g in A["g"][m]]),
                             t=A["t"][m], odds=oof[m].astype(np.float32), y=A["y"][m],
-                            names=np.array([names[k] for k in range(K)]))
+                            names=np.array([names[k] for k in range(K)]), modern=A["modern"][m], fold=fold[m])
     for minute, res in report["minutes"].items():
         print(f"{minute}:00  {res['samples']} modern samples (other left out), no Zerg tech building seen yet in {res['no_tech_seen_share']:.0%}")
         for part in ("joint", "opening", "hatcheries", "tech"):

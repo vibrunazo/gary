@@ -95,21 +95,30 @@ def enemy_types(matchup: str, race: str) -> list[int]:
 
 
 def encode(bases: np.ndarray, glob: np.ndarray, kind: np.ndarray, style: np.ndarray, seen: np.ndarray,
-           seen_max: np.ndarray, types: list[int]) -> np.ndarray:
+           seen_max: np.ndarray, types: list[int], directives: np.ndarray | None = None,
+           n_directives: int = 0) -> np.ndarray:
     """(n, features): the per-base features flat, the minute, the type's count started, the bases held, the type's
     index and the style (categories, last two columns of the head; no style its own category, 254), then log1p of the
-    seen counts."""
+    seen counts; then, for a model with n_directives trunk directives (docs/DIRECTIVES.md §9), each one's state, a
+    category (gary/policy/macro.py's DIRECTIVE_OFF, _ON, _UNKNOWN; directives (n, k) or (k,), None: all unknown)."""
     n = len(glob)
     style = np.where(np.asarray(style) < 0, 254, style).reshape(n, 1).astype(np.float32)
     head = np.concatenate([bases.reshape(n, -1), glob[:, :3], glob[:, 3:4], style], 1)
-    return np.concatenate([head, np.log1p(seen[:, types].astype(np.float32)),
-                           np.log1p(seen_max[:, types].astype(np.float32))], 1).astype(np.float32)
+    parts = [head, np.log1p(seen[:, types].astype(np.float32)), np.log1p(seen_max[:, types].astype(np.float32))]
+    if n_directives:
+        from gary.policy.macro import DIRECTIVE_OFF, DIRECTIVE_ON, DIRECTIVE_UNKNOWN
+        s = np.full((n, n_directives), DIRECTIVE_UNKNOWN) if directives is None else \
+            np.broadcast_to(np.asarray(directives).reshape(-1, n_directives), (n, n_directives))
+        parts.append(np.where((s >= DIRECTIVE_OFF) & (s <= DIRECTIVE_ON), s, DIRECTIVE_UNKNOWN).astype(np.float32))
+    return np.concatenate(parts, 1).astype(np.float32)
 
 
-def categorical(bases_features: int) -> list[int]:
-    """The columns encode() gives as categories: the type's index and the style."""
+def categorical(bases_features: int, n_types: int = 0, n_directives: int = 0) -> list[int]:
+    """The columns encode() gives as categories: the type's index and the style; with directives (n_types: the seen
+    types' count), their states, the last columns."""
     head = 3 * bases_features + 3
-    return [head, head + 1]
+    first = head + 2 + 2 * n_types
+    return [head, head + 1] + list(range(first, first + n_directives))
 
 
 class PlacementModel:
@@ -119,6 +128,7 @@ class PlacementModel:
         with open(path, "rb") as f:
             d = pickle.load(f)
         self.clf, self.types, self.styles, self.path = d["model"], d["types"], d["styles"], str(path)
+        self.directives = list(d.get("directives", []))   # (the trunk directives it reads; none for the older models)
 
     def odds(self, X: np.ndarray) -> np.ndarray:
         """(n, 6): the six classes' odds (a class the training never saw: 0)."""

@@ -32,8 +32,16 @@ from train.macro import is_test  # noqa: E402
 AIR = (43, 141, 137)            # Mutalisk, Spire, Greater Spire
 
 
-def load(matchup: str, race: str) -> dict:
-    """Every player-game's samples of the matchup's race, concatenated, with its game's split."""
+def load(matchup: str, race: str, directives: list[str] | None = None) -> dict:
+    """Every player-game's samples of the matchup's race, concatenated, with its game's split; with directives (their
+    names), each sample's states at its frame (train/directive_labels.py; a game without labels unknown), a training
+    game's known ones dropped to unknown on train/macro.py's DIRECTIVE_DROPOUT of its samples, and "known": the states
+    before the drop."""
+    labels = None
+    if directives:
+        from train.directive_labels import Labels, labels_path
+        p = labels_path(matchup, race)
+        labels = Labels(p) if p.exists() else None
     parts = []
     for line in open(out_dir() / "index.jsonl", encoding="utf-8"):
         r = json.loads(line)
@@ -46,7 +54,19 @@ def load(matchup: str, race: str) -> dict:
                 parts.append({"bases": z[f"p{k}_bases"], "glob": z[f"p{k}_glob"], "type": z[f"p{k}_type"],
                               "seen": z[f"p{k}_seen"], "seen_max": z[f"p{k}_seen_max"], "base": z[f"p{k}_base"],
                               "side": z[f"p{k}_side"], "style": np.full(n, p["style"], np.int16),
-                              "test": np.full(n, is_test(r["sha1"])), "game": np.full(n, len(parts))})
+                              "test": np.full(n, is_test(r["sha1"])), "game": np.full(n, len(parts)),
+                              "frame": z[f"p{k}_frame"]})
+                if directives:
+                    import zlib
+                    from gary.policy.macro import DIRECTIVE_UNKNOWN
+                    from train.macro import DIRECTIVE_DROPOUT
+                    known = labels.at(r["sha1"], z[f"p{k}_frame"] / 24.0, directives) if labels is not None else \
+                        np.full((n, len(directives)), DIRECTIVE_UNKNOWN, np.int8)
+                    s = known.copy()
+                    if not is_test(r["sha1"]):
+                        drop = np.random.default_rng(zlib.crc32(f"{r['sha1']}|{k}".encode())).random(n) < DIRECTIVE_DROPOUT
+                        s[drop] = DIRECTIVE_UNKNOWN
+                    parts[-1].update(directives=s, known=known)
     return {k: np.concatenate([p[k] for p in parts]) for k in parts[0]}
 
 
@@ -59,17 +79,23 @@ def main() -> None:
     ap.add_argument("--matchup", default="PvZ")
     ap.add_argument("--race", default="P")
     ap.add_argument("--out", default="runs/placement")
+    ap.add_argument("--directives", action="store_true", help="the strategic trunk's directives as inputs (train/"
+                    "directive_labels.py; docs/DIRECTIVES.md §9)")
+    ap.add_argument("--name", help="the run folder's name (default <matchup>_<race>_<time>)")
     args = ap.parse_args()
     from sklearn.ensemble import HistGradientBoostingClassifier
-    d = load(args.matchup, args.race)
+    from train.directive_labels import directives_for
+    names = directives_for(args.race, [args.matchup]) if args.directives else []
+    d = load(args.matchup, args.race, names)
     types = enemy_types(args.matchup, args.race)
-    X = encode(d["bases"], d["glob"], d["type"], d["style"], d["seen"], d["seen_max"], types)
+    X = encode(d["bases"], d["glob"], d["type"], d["style"], d["seen"], d["seen_max"], types,
+               d.get("directives"), len(names))
     y = (d["base"].astype(int) * 2 + d["side"].astype(int))
     test = d["test"]
     print(f"{len(y)} samples from {len(set(d['game']))} player-games, test {test.sum()}; classes",
           {f"{b}/{s}": f"{(y == k).mean():.0%}" for k, (b, s) in enumerate(CLASSES)})
     cat = np.zeros(X.shape[1], bool)
-    cat[categorical(len(BASE_FEATURES))] = True
+    cat[categorical(len(BASE_FEATURES), len(types), len(names))] = True
     clf = HistGradientBoostingClassifier(max_iter=150, learning_rate=0.06, max_leaf_nodes=31, l2_regularization=1.0,
                                          categorical_features=cat, early_stopping=False,
                                          random_state=0)
@@ -98,10 +124,12 @@ def main() -> None:
                         "model": float(p[m][:, 1::2].sum(1).mean())}
         report["cannons_by_the_minerals"] = rows
     print(json.dumps(report, indent=1))
-    out = Path(args.out) / f"{args.matchup}_{args.race}_{time.strftime('%Y%m%d-%H%M%S')}"
+    report["directives"] = names
+    out = Path(args.out) / (args.name or f"{args.matchup}_{args.race}_{time.strftime('%Y%m%d-%H%M%S')}")
     out.mkdir(parents=True, exist_ok=True)
     with open(out / "model.pkl", "wb") as f:
-        pickle.dump({"model": clf, "types": types, "styles": sorted({int(s) for s in d["style"]})}, f)
+        pickle.dump({"model": clf, "types": types, "styles": sorted({int(s) for s in d["style"]}),
+                     **({"directives": names} if names else {})}, f)
     (out / "report.json").write_text(json.dumps(report, indent=1))
     print(f"saved {out}")
 

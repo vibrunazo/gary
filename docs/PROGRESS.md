@@ -2308,6 +2308,33 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **The pivot, Step 2: the conditioned leaves and their 0-game gate (2026-11-28; 0 games; docs/DIRECTIVES.md §9).**
+  No-go for Step 3 as written: 3 of the 5 bars pass, the two flips fail.
+  - **Rebuilt:**
+    - the TvZ Terran sightings for both eras (16,483 games);
+    - the belief's cross-fitted odds for both eras (train/plan_belief.py `--oof-all`: 16,475 games, no game scored by a
+      fold that saw it);
+    - TvT's old games re-simulated, the TvT and PvT macro data (PvT 2,151; TvT 2,150 + 2,488 old);
+    - the TvZ Terran placement data (2,258 games, 80,078 samples).
+  - **The labels** (train/directive_labels.py): §7's rule re-scored every 30 s, with the modern tables rebuilt from the
+    same odds (within 0.016 a cell of the pinned ones). Old-era lurker-first games: 2,709.
+  - **The inputs:** FeatureSpec.directives (off / on / unknown) and the placement model's categories. 20% of a training
+    game's known states read unknown. The old checkpoints load and encode as before. tests/test_directives.py (7);
+    parity, smoke, value, matchups and trunk_faithful pass; tests/test_inputs.py fails as before (#67).
+  - **The gate**, held out:
+    - 1, no regression: pass. All top-1 0.4749 against the control's 0.4747; log-loss 1.5802 against 1.5797; every
+      matchup within 0.005.
+    - 2, PREP_VS_MUTA: P(turret) rises in 79.9% of the spire-first states, but by +0.021 against the bar's 0.050. The
+      mech style moves its Armory, Valkyries and Goliaths too.
+    - 3, PREP_VS_LURKER: no effect. P(turret) falls in 51% of states, the answer rises in 35%; on 263 old-era games
+      45% and 47%.
+    - 4, placement: pass, +0.028 by the minerals.
+    - 5, unknown: pass. Within 0.003 in a class's mean probability, as two unconditioned trainings differ.
+  - **Why:** the bit is a function of what the player saw, which the leaves already read. Within lurker-first games the
+    pros build turrets and the answer at the same rate whether the table takes or not (turrets 0.031 / 0.042, the
+    answer 0.113 / 0.116), so there is nothing for imitation to learn.
+  - **Options for the user's call:** plan-conditioned (hindsight) labels, 0 games; the lurker side kept scripted; or
+    stop. Nothing wired to play, the manifests unchanged.
 - **The pivot to conditioned leaves, Step 1's audit (2026-11-28; 0 games; docs/DIRECTIVES.md §8).**
   - With answers.py off (G4299a, 96 games), the unconditioned MacroNet already makes the pros' anti-mutalisk build:
     a turret at +75 s from the Spire (pros +96 s), 9 by +300 s (8). 82% of the settled mineral lines are covered at

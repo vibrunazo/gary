@@ -138,6 +138,8 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
 - **Phase 2's remaining deliverables** (docs/REFOCUS.md §4.3):
   - The mid-game directives: `PREP_VS_MUTA`, and `PREP_VS_LURKER`'s turret cut, so answers.py can retire and Q3 is
     explained by the trunk. The design and the 0-game counts are in docs/DIRECTIVES.md.
+    The pivot to conditioned leaves (§8-9): Step 2's 0-game gate passed regression, placement and unknown, failed both
+    flips (muta +0.021 against 0.050; lurker no effect). The next step is the user's call (§9.4).
   - The early G4 check: the same card under the pro and a lower HumanProfile, spec in docs/DIRECTIVES.md §G4.
 - **Phase 3 (open, not started):** first the offline ceiling audit (docs/ARCHITECTURE.md §7.6), then residual concept
   discovery only if that audit calls for it.

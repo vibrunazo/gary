@@ -55,18 +55,23 @@ class FeatureSpec:
     matchups: list[str] = field(default_factory=list)  # one model for the race's matchups: which one (one-hot)
     idle: list = field(default_factory=list)          # [building, [the units it makes]]: its idle count an input
     coming: list = field(default_factory=list)        # buildings whose longest-building unfinished one's time an input
+    # the strategic trunk's directives (gary/agent/trunk.py DIRECTIVES' names for the race's matchups with them), each
+    # three slots: off, on, unknown (unknown: a matchup without it, before its first belief sample, a game without its
+    # belief; docs/DIRECTIVES.md §9). Empty for the models before them: their layout unchanged
+    directives: list = field(default_factory=list)
 
     def __post_init__(self):
         self.decisions = [tuple(d) for d in self.decisions]
         self.idle = [[int(b), [int(u) for u in us]] for b, us in self.idle]
         self.coming = [int(b) for b in self.coming]
+        self.directives = [str(n) for n in self.directives]
         self._index = {d: i for i, d in enumerate(self.decisions)}
 
     @property
     def size(self) -> int:
         return (7 + 2 * len(self.own_types) + 2 * len(self.seen_types) + len(self.decisions)
                 + len(self.styles) + 1 + (len(self.maps) + 1 if self.maps else 0) + (1 if self.year else 0)
-                + len(self.matchups) + len(self.idle) + len(self.coming))
+                + len(self.matchups) + len(self.idle) + len(self.coming) + 3 * len(self.directives))
 
     def decision_index(self, act: int, uid: int) -> int:
         return self._index.get((act, uid), self._index[OTHER])
@@ -81,11 +86,13 @@ def encode(spec: FeatureSpec, frame: np.ndarray, eco: np.ndarray, units: np.ndar
            seen_now: np.ndarray, seen_max: np.ndarray, decided: np.ndarray,
            since_last_s: np.ndarray, style: int | None, map_hash: str | None = None,
            year: float | np.ndarray | None = None, matchup: str | None = None,
-           building_s: np.ndarray | None = None) -> np.ndarray:
+           building_s: np.ndarray | None = None, directives: np.ndarray | None = None) -> np.ndarray:
     """Features for n moments of one player. Shapes: frame (n,), eco (n, 4) [minerals, gas,
     supply used x2, supply max x2], units (n, 228, 2), seen_now / seen_max (n, 228),
     decided (n, len(spec.decisions)) counts so far, since_last_s (n,); building_s (n, len(spec.coming)): how long the
-    longest-building unfinished one of each has been building, in seconds (0: none)."""
+    longest-building unfinished one of each has been building, in seconds (0: none); directives (n, len(spec.directives))
+    or (len(spec.directives),): each directive's state, DIRECTIVE_OFF, DIRECTIVE_ON or DIRECTIVE_UNKNOWN (None: all
+    unknown)."""
     n = len(frame)
     used, cap = eco[:, 2] / 400.0, eco[:, 3] / 400.0
     style_onehot = np.zeros((n, len(spec.styles) + 1), dtype=np.float32)
@@ -118,9 +125,24 @@ def encode(spec: FeatureSpec, frame: np.ndarray, eco: np.ndarray, units: np.ndar
                                         for b, us in spec.idle], axis=1)))
     if spec.coming:                                 # (a Stargate 40 s into its 44: the pros' next decision is the Corsair)
         parts.append(np.minimum((np.zeros((n, len(spec.coming))) if building_s is None else building_s) / 60.0, 2))
+    if spec.directives:
+        parts.append(directive_onehot(directives, n, len(spec.directives)))
     x = np.concatenate([p.astype(np.float32) for p in parts], axis=1)
     assert x.shape[1] == spec.size, (x.shape, spec.size)
     return x
+
+
+DIRECTIVE_OFF, DIRECTIVE_ON, DIRECTIVE_UNKNOWN = 0, 1, 2   # a directive's state; its slots in this order
+
+
+def directive_onehot(states: np.ndarray | None, n: int, k: int) -> np.ndarray:
+    """(n, 3 k): each of k directives' state one-hot (off, on, unknown); None: every one unknown."""
+    s = np.full((n, k), DIRECTIVE_UNKNOWN, np.int64) if states is None else \
+        np.broadcast_to(np.asarray(states, np.int64).reshape(-1, k), (n, k))
+    s = np.where((s >= DIRECTIVE_OFF) & (s <= DIRECTIVE_ON), s, DIRECTIVE_UNKNOWN)
+    out = np.zeros((n, k, 3), np.float32)
+    np.put_along_axis(out, s[:, :, None], 1.0, axis=2)
+    return out.reshape(n, 3 * k)
 
 
 def idle_table(letter: str) -> list:
@@ -339,6 +361,9 @@ class MacroTracker:
         # walks and waits for its money after the decision; in that state the model gave a second Stargate 0.11 to 0.28
         # (0.005 with the first among its own), and Gary-P built two in half its games (the pros one)
         self.pending_own = False
+        # the trunk's directives' states (spec.directives' order; None: all unknown). Only a model with directives in its
+        # spec reads them; nothing sets them yet (docs/DIRECTIVES.md §9: Step 3 wires play)
+        self.directive_states: np.ndarray | None = None
 
     def look(self, obs: dict) -> None:
         """What is in sight now, between the model's queries: the most of each enemy type seen at once, and the
@@ -494,4 +519,4 @@ class MacroTracker:
                 decided[self.own_keys] = self.decided[self.own_keys]
         return encode(self.spec, frame, eco, units, seen[None], self.seen_max[None], decided[None],
                       np.array([(obs["frame"] - self.last_decision_frame) / 24.0], dtype=np.float32), self.style,
-                      self.map_hash, None, self.matchup, building)
+                      self.map_hash, None, self.matchup, building, self.directive_states)
