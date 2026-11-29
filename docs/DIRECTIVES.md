@@ -1055,3 +1055,61 @@ On the pros' own data the detected view changes almost nothing: their lurkers ar
   - **c.** Pin V2 with a or b.
 - **Recommended:** a, with V2 pinned (a 0-game change, its 8 drills to confirm nothing moves); b as the next lever
   for the lurker answer's timing.
+
+## 14. Retiring answers.py from gt1dev: V2 pinned, the 48-game replacement round (2026-11-28)
+
+The user's option 1 after §13: V2 is pinned as the trunk's belief and the cap stays off (`trunkcaps` stays in the code,
+off by default). Then §6's whole-replacement round runs. gt1, gz1, gp1 and the default gt1dev are unchanged; the fold
+into gt0.57dev waits on these results.
+
+### 14.1 The pin (0 games)
+
+- **gary/agent/manifests.py TRUNK:** the TvZ Terran belief is runs/plan_belief/TvZ_T_V2detsight_20261128/model.pkl.
+  The shadow option keeps Phase 1's TvZ_T_20261123-212915.
+- **gary/agent/trunk.py BeliefProvider.update** now passes the sighting states to a model fit with them:
+  `odds(row, map, feats if model.sightings else None)`. These are SightingState's features at the sample,
+  scansample's state with its scans, as ingest/sighting_dataset.py built them for training.
+  - Before, the pinned model had none, and a model with them would have read NaN for all 14.
+  - tests/test_trunk_modes.py `test_belief_passes_the_sighting_states`.
+- **Play against training, one check game** (eval.match: `gt1dev+noanswers+trunk+scansample` against
+  `gz1dev+told4`, Attitude SE 2.1, seed 4004, 12 minutes; runs/t20/check):
+  - V2 in play against V2 offline on the same replay (the detected view through plan_features, the sighting states
+    from sighting_dataset's job): within 0.02 in 11 of 16 samples, the largest gap 0.054;
+  - the plan_features half matched in 96 of 96 (§13);
+  - the rest is the sighting state: after Gary's 6:00 scan of the main, play's state recorded its last look's cover
+    as 0.0, the replay's as 0.66 (its scans inferred from the Comsat's energy).
+  - That is a play-against-replay difference in the sighting states, left for a later look. The belief moves the
+    same way in both.
+- **The tables are kept:** rebuilt on V2's odds, the lurker table's cells with 25 games or more differ from the pinned
+  ones by a mean 0.012 (84% within 0.02, at most 0.12), the muta table's by 0.018 (63%, at most 0.15). That is the
+  size of §9's table refresh. The trunk keeps the pinned tables the drills ran on.
+
+### 14.2 The round, written before it runs
+
+- **Arms** (paired by map and seed; against gz1; the 8 ladder maps × seeds 4004-4009 = 48 games each; 30 minutes;
+  `--gg 0`):
+  - **A**, the replacement: `gt1dev+noanswers+trunk+scansample` (answers.py off, the trunk with V2, no cap), round
+    RA314a;
+  - **B**, the control: `gt1dev` on today's code, round RB314a.
+- **Measures**, A against B, with the modern pros where they have one:
+  1. **The paired score** (eval/paired.py `--grade all`: supply, critic, critics; the 90% interval) and W/L/time.
+     Bar: not measurably worse, the interval's floor above -0.08 (48 games' MDE about ±0.08).
+  2. **Against the Spire** (spire-first games, eval/answer_time.py and §8.1's mineral-line count, from the Spire's
+     order):
+     - an Engineering Bay by +150 s: at least 90%;
+     - the first turret's median: within 30 s of the pros' +96 s;
+     - turrets by +300 s: 6-10;
+     - settled mineral lines with a turret by +150 s: not below B's;
+     - turrets by a mineral line: reported;
+     - SCVs lost at 6-12 minutes (a replay pass: the re-simulated SCV count's drops): not measurably more than B's.
+  3. **Against lurkers** (any lurker-first games): turrets within 10 minutes of Lurker Aspect; first detection, Siege
+     Mode, the first Siege Tank, the first Science Vessel. Reported against B and the pros; few games expected (gz1
+     goes lurker-first in about 10%).
+  4. **Guardrails:**
+     - eval/gap_windows.py (`--group all`, `macro`, `fight`): the paired gap no worse beyond its interval;
+     - eval/alone.py: fighters dying alone and attacks' late arrivals, no worse.
+  5. **Coach Q2 and Q3** on 4 of A's games at 6, 8 and 10 minutes (runs/t20/q3_review.txt):
+     - no decision "chosen by a fixed rule" of answers.py;
+     - the trunk's reads cited with the belief, P_pro and n.
+- **Go / no-go for the fold** (noanswers+trunk+scansample into gt1dev, gt0.57dev): go if 1 and 2's bars hold and 4
+  shows no regression; 3 and 5 are reported. The fold itself waits on the user.

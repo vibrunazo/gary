@@ -1765,7 +1765,9 @@ def manifest_name(name: str) -> str:
 # and the recipe cards (eval/style_adherence.py --write-cards); a matchup without them logs nothing
 SHADOW = {"plan_belief": "runs/plan_belief/TvZ_T_20261123-212915/model.pkl", "cards": "runs/cards/TvZ_T_20261124.json"}
 # the trunk's (option trunk), by matchup and race: the plan belief, the pros' branch tables (train/pro_branch.py), the cards
-TRUNK = {"plan_belief": {"TvZ_T": SHADOW["plan_belief"]},
+# (2026-11-28, docs/DIRECTIVES.md §13-14: the belief refit on the re-simulator's detected view with the sighting states,
+# V2; the shadow keeps Phase 1's)
+TRUNK = {"plan_belief": {"TvZ_T": "runs/plan_belief/TvZ_T_V2detsight_20261128/model.pkl"},
          # (pinned 2026-11-28, train/pro_branch.py --pin: the lurker table's cells as chainA_20261124's, with the turret
          # caps for option trunkcaps; the muta table for its observe mode, with the ring's own state)
          "tables": {"TvZ_T": {"PREP_VS_LURKER": "runs/selector/TvZ_T_PREP_VS_LURKER_pinned_20261128.json",

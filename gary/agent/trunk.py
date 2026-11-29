@@ -120,11 +120,13 @@ class BeliefProvider:
         if row is None:
             return None
         from gary.policy.plan_belief import is_looked, tech_of
-        odds = self.model.odds(row, self.map_name)
+        feats = st.features(f)
+        # (a model fit with the sighting states, train/plan_belief.py --sightings, reads them as its training did: the
+        # same SightingState features at the sample; without them it took NaN for all 14, docs/DIRECTIVES.md §14)
+        odds = self.model.odds(row, self.map_name, feats if self.model.sightings else None)
         tech = {}
         for k, p in odds.items():
             tech[tech_of(k)] = tech.get(tech_of(k), 0.0) + p
-        feats = st.features(f)
         main = st.main.main
         mreg = st._region(g.map.base_near(main)) if main is not None else None
         view = SightingView(st.seen, st.confirmed_absent, st.unscouted,

@@ -171,6 +171,37 @@ def test_coach_q3_cites_the_trunk():
         C._table = old
 
 
+def test_belief_passes_the_sighting_states():
+    """A belief fit with the sighting states (V2, --sightings) gets play's SightingState features at the sample, the
+    ones its training read (ingest/sighting_dataset.py); one without them gets none (docs/DIRECTIVES.md §14)."""
+    import numpy as np
+    from gary.policy.sightings import N
+    feats = np.arange(N, dtype=np.float32) / 100.0
+
+    class Model:
+        def __init__(self, sightings):
+            self.sightings, self.path, self.got = sightings, "runs/plan_belief/x/model.pkl", []
+
+        def odds(self, row, map_name, sightings=None):
+            self.got.append(sightings)
+            return {"hatchery first, 3 hatcheries, lurker first": 0.6, "hatchery first, 3 hatcheries, spire first": 0.4}
+
+    class Region:
+        frame, cover = 100, 0.5
+
+    st = NS(features=lambda f: feats, main=NS(main=None), seen={}, confirmed_absent={}, unscouted=frozenset(),
+            regions={}, plan_first=None, look=lambda *a: None)
+    for sightings in (True, False):
+        bp = T.BeliefProvider.__new__(T.BeliefProvider)
+        bp.g = NS(hi=NS(side="T"), slot=0, map=None, macro=NS(scouting=NS(state=st)))
+        bp.model, bp.map_name, bp.next_s, bp.own_state, bp.next_look = Model(sightings), "m", 150, None, 0
+        bp.memory = NS(look=lambda *a: None, rows=[0] * 200, features=lambda: np.zeros(3, np.float32))
+        b = bp.update({"frame": 151 * 24, "units": []}, _ctx(151 * 24, {}))
+        assert b is not None and abs(b.tech_probs["lurker first"] - 0.6) < 1e-9
+        got = bp.model.got[0]
+        assert (got is feats) if sightings else (got is None), sightings
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
