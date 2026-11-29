@@ -1113,3 +1113,100 @@ into gt0.57dev waits on these results.
      - the trunk's reads cited with the belief, P_pro and n.
 - **Go / no-go for the fold** (noanswers+trunk+scansample into gt1dev, gt0.57dev): go if 1 and 2's bars hold and 4
   shows no regression; 3 and 5 are reported. The fold itself waits on the user.
+
+### 14.3 The gate and the round's results
+
+**The 0-game gate passed:**
+- test_resim_detection, test_trunk_modes (with the belief's sighting states), test_trunk_faithful, test_directives,
+  test_pro_branch, smoke, pairs and live (test_live_strategy included);
+- parity, unchanged (not re-recorded);
+- tests/test_matchups.py in all 6 matchups with the default builds and with `gt1dev+noanswers+trunk+scansample`,
+  `gz1dev+trunk` and `gp1dev+trunk`.
+
+**The round:** RA314a (A, the replacement) against RB314a (B, gt1dev), 48 paired games each against gz1.
+
+**1. The paired score** (eval/paired.py, B's rounds as the baseline; RA314a minus RB314a, 90% interval):
+
+| Grade | B (gt1dev) | A (replacement) | A - B |
+|---|---|---|---|
+| supply | 0.438 | 0.448 | +0.010 [-0.057, +0.078] |
+| critic | 0.370 | 0.473 | +0.103 [+0.005, +0.206] |
+| critics | 0.285 | 0.359 | +0.074 [-0.009, +0.163] |
+
+- eval/paired.py prints the difference as baseline minus candidate. Its supply line, "B - A -0.010 [-0.078, +0.057]",
+  is the same result.
+- W / L / time: A 0 / 9 / 39 (at time: T ahead 16, even 13, Z ahead 10); B 2 / 8 / 38 (T ahead 12, even 16, Z ahead
+  10).
+- Bar (not measurably worse): **holds**. Supply is even, and the critics put A ahead.
+
+**2. Against the Spire** (A 38 spire-first games, B 39; times from the Spire's order; the pros: §8.1's modern games):
+
+| Measure | A | B | Pros | Bar | Holds |
+|---|---|---|---|---|---|
+| An Engineering Bay by +150 s | 100% | 100% | 98% | at least 90% | yes |
+| The first turret, median | +69 s | +69 s | +96 s | within 30 s of the pros' | yes (27 s) |
+| A turret by +150 s | 89% | 95% | 94% | | |
+| Turrets by +300 s, median (quartiles) | 10 (8-13) | 10 (7-12) | 8 (6-10) | 6-10 | yes (at the edge) |
+| Settled bases with a turret by their minerals at +150 s | **74%** (43 of 58) | 85% (50 of 59) | 88% | not below B's | **no** |
+| Turrets by a mineral line / of those on a workers' lane | 49% / 37% | 61% / 25% | 44% / 43% | reported | |
+| By the minerals before / after seeing a Spire or Mutalisk | 54% / 47% | 59% / 62% | 47% / 45% | reported | |
+| SCVs lost at 6-12 minutes (re-simulated SCV count's drops), mean | 4.5 | 3.8 | | not measurably more | yes: +0.8 [-1.0, +2.8] |
+
+- The miss is the ring's coverage. B's 85% is answers.py's ring, its scripted turret by each mineral line, which A
+  retires. A's turrets stand as the pros' do (49% by a line against the pros' 44%; B 61%), and fewer of the settled
+  lines have one by +150 s.
+- The difference is 11 points on about 58 bases a side, about 1.5 standard errors.
+- The outcome the coverage guards, SCVs lost to the mutalisks at 6-12 minutes, isn't measurably different.
+
+**3. Against lurkers** (4 lurker-first games a side, too few to judge):
+
+| | A | B | Pros |
+|---|---|---|---|
+| Turrets within 10 min of Lurker Aspect, median | 7 (n 4: 7, 7, 7, 10) | 6 (n 3: 3, 6, 6) | 5 |
+| First detection / first ComSat | +130 / +210 s | +143 / +200 s | +34 s |
+| Siege Mode / the first Siege Tank | +196 / +156 s | +196 / +138 s | +174 / +157 s |
+| The first Science Vessel | +286 s (never in 1 of 4) | +282 s | +256 s |
+
+**4. The guardrails:**
+
+| Measure | A - B, 90% interval |
+|---|---|
+| Paired gap, all (eval/gap_windows.py; lower is nearer the pros) | -0.015 [-0.056, +0.025] |
+| Paired gap, macro | -0.021 [-0.084, +0.037] |
+| Paired gap, fight | -0.007 [-0.038, +0.031] |
+
+- No window is worse beyond its interval: the largest is 20-25 minutes, +0.025 all and +0.024 macro, both inside it.
+- eval/alone.py: fighter deaths alone 15% (A) and 16% (B); fighter samples alone at 5-20 min 0.046 and 0.042; late
+  arrivals per attack 0.10 and 0.11.
+- No regression.
+
+**5. Coach Q2 and Q3** (runs/t20/q3_review.txt: A's seed-4004 games on Attitude, Colorless Fate, KnockOut and Radeon
+at 6, 8 and 10 minutes, 207 lines):
+- no decision "chosen by a fixed rule": B's Q3 on two of the same games at 6 and 8 minutes has 3, answers.py's;
+- 56 decisions on the trunk's watched units cite its reads: the lurker plan and the muta read, each with P_pro, n and
+  the cell in words.
+- Every build decision of A's is the build model's.
+- Q2 words the muta read, e.g. "Is the anti-mutalisk read on? In 706 pro games in the same spot (mutalisks first
+  rated 80%-100% likely, the Zerg main scouted, fewer Missile Turrets than bases, between 5:30 and 6:30) ... so the
+  read is on".
+
+### 14.4 Verdict
+
+**As written, one bar misses:** the settled mineral lines with a turret by +150 s, 74% against gt1dev's 85%. Every
+other bar holds:
+- the paired score, even by supply and better by the critics;
+- the Engineering Bay, the first turret, turrets by +300 s;
+- SCVs lost, not measurably more;
+- the gap windows and eval/alone.py with no regression;
+- Q3 with no fixed-rule decisions and the trunk cited.
+
+The missed bar compares against answers.py's scripted ring, the thing retired. The pros cover 88% with fewer of
+their turrets by the lines, and the SCVs it protects are unchanged.
+
+**For the user's call:**
+- **a.** Fold as is (gt0.57dev). The coverage bar is read as answers.py's own artifact, and the outcome is held.
+- **b.** The coverage first, 0 games: why A's lines go uncovered at +150 s. The placement model's mineral side in
+  spire-first games, and whether the macro's turrets come in the bases settled late. Then fold.
+- **c.** A second 48 (seeds 4010-4015) for the coverage measure alone. At 74% against 85% on about 58 bases, a
+  second 48 would tell whether the miss is real.
+- **Recommended:** b. It is 0 games, and it tells whether a or c follows.

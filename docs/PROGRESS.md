@@ -2308,6 +2308,26 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **Retiring answers.py from gt1dev: V2 pinned, the 48-game replacement round (2026-11-28/29; 96 games;
+  docs/DIRECTIVES.md §14).**
+  - **The pin:** TRUNK's belief is V2 (the detected view with the sighting states). BeliefProvider now passes the
+    sighting states to it (tests/test_trunk_modes.py). In one check game play matches offline within 0.02 in 11 of 16
+    samples (largest 0.054, the sighting state's cover after a scan). The tables were kept (V2's rebuilt cells within
+    0.012/0.018). The cap stays off.
+  - **The gate passed:** all tests, parity unchanged, and all 6 matchups with the default and dev builds.
+  - **RA314a** (`gt1dev+noanswers+trunk+scansample`) against **RB314a** (gt1dev), 48 paired games against gz1:
+    - **The paired score:** supply +0.010 [-0.057, +0.078]; critic +0.103 [+0.005, +0.206]; critics +0.074
+      [-0.009, +0.163]. W/L/time 0/9/39 against 2/8/38.
+    - **Against the Spire:** the Engineering Bay by +150 s 100% / 100%; the first turret +69 s / +69 s (pros +96);
+      turrets by +300 s 10 / 10. Settled lines covered by +150 s **74% against 85%** (pros 88%): the bar
+      (not below gt1dev's) misses. Turrets by a line 49% / 61% (pros 44%). SCVs lost at 6-12 min +0.8
+      [-1.0, +2.8].
+    - **Guardrails:** the gap all -0.015, macro -0.021, fight -0.007 (A nearer the pros, inside the intervals);
+      deaths alone 15% / 16%.
+    - **Coach Q3:** 0 fixed-rule decisions in A's 12 answers (B's 4 sampled had 3), 56 citing the trunk.
+    - **Against lurkers** (4 games a side): turrets 7 / 6 (pros 5), Siege Mode +196 s in both.
+  - **Verdict:** one bar misses, the coverage, which compares against answers.py's scripted ring. Options for the
+    user: fold; the coverage looked at first (0 games); or a second 48.
 - **Fix A + B: the re-simulator's detected view, the belief refitted, the re-audit (2026-11-28; 0 games;
   docs/DIRECTIVES.md §13).**
   - **A:** resim/gary_resim.cpp writes `seen_detected` beside `seen` (a cloaked or burrowed unit only once detected,
