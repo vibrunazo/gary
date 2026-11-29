@@ -2308,6 +2308,19 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **gt0.57dev: answers.py retired from gt1dev; the sighting states' scan cover fixed (2026-11-29; 3 check games;
+  docs/DIRECTIVES.md §15.1-15.3).**
+  - **The scan cover:** play read the sighting states about 20 frames after the sample, the data at it; a scan's eye
+    ends 168 frames after its order while the game shows the sweep about 208, so play's read landed on a zero-cover
+    look (the main 0.0 against 0.66). And play's state knew only scansample's scans, the data's every scan. Fixed: the
+    features kept as of the sample's frame, and every scan Gary orders (the motor's list) in both sighting states.
+    On the Attitude check game play's lurker odds match offline's within 0.02 in 15 of 16 samples (11 before), the
+    largest gap 0.031 (0.054).
+  - **The 15 uncovered lines** (RA314a, Spire+150 s): 9 in 4 games with no turret yet (4 behind a Command Center
+    ordered after the Spire), 6 with turrets 11-29 tiles away. All 9 of gt1dev's are among them; A's 6 more: 2 just late
+    (+153, +170 s), 1 late Command Center, 3 placed off the line. Placement and seconds, not fewer turrets.
+  - **The fold:** gt1dev `+noanswers+trunk+scansample` (gt0.57dev), the caps off; the options idempotent; gt1, gz1, gp1,
+    gz1dev and gp1dev unchanged. The gate passed with parity unchanged and all 6 matchups (playing and dev builds).
 - **Retiring answers.py from gt1dev: V2 pinned, the 48-game replacement round (2026-11-28/29; 96 games;
   docs/DIRECTIVES.md §14).**
   - **The pin:** TRUNK's belief is V2 (the detected view with the sighting states). BeliefProvider now passes the

@@ -178,6 +178,19 @@ class SightingState:
         self.regions: dict[int, Region] = {}           # region -> its last look
         self._seen: dict[int, tuple[int, int]] = {}    # enemy type -> (most in sight at once, last frame)
         self.plan_first: int | None = None             # frame the plan's tech was first seen
+        self.keep_frames: list[int] = []               # sample frames whose features are kept as of then (keep_at)
+        self.kept_feats: dict[int, np.ndarray] = {}
+
+    def keep_at(self, frames) -> None:
+        """Keep the features as of each of these frames: the state after every look at or before it, as the data's
+        job reads them (ingest/sighting_dataset.py looks at the sample's frame, then reads). Play reads its sample
+        later, when its row is in (a look or more on): read after a scan's sight ended, the main's 0.66 cover read 0.0
+        (docs/DIRECTIVES.md §15)."""
+        self.keep_frames = sorted(set(self.keep_frames) | {int(f) for f in frames if f not in self.kept_feats})
+
+    def features_at(self, frame: int) -> np.ndarray:
+        """The features as of frame: kept by keep_at if a look has passed it, else now's (no look since)."""
+        return self.kept_feats[frame] if frame in self.kept_feats else self.features(frame)
 
     # §4.2's three states
     @property
@@ -199,6 +212,9 @@ class SightingState:
     def look(self, units: list[dict], frame: int, scans: tuple = ()) -> None:
         """One look: units, the player's view (its own units and the enemy units it sees); scans, the points of the
         player's scans showing now."""
+        while self.keep_frames and frame > self.keep_frames[0]:   # (a kept frame passed: its features before this look)
+            t = self.keep_frames.pop(0)
+            self.kept_feats[t] = self.features(t)
         mine = [u for u in units if u["owner"] == self.slot]
         enemy = [u for u in units if u["owner"] not in (self.slot, 11)]
         pos = np.array([(u["x"], u["y"]) for u in mine] or [(-1e9, -1e9)], np.float64)

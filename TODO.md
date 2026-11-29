@@ -148,7 +148,9 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
     Fix A + B (§13): seen_detected in the re-simulator (parity 96/96), the belief refitted (V2 not pinned): the cap
     still can't bind before Gary's 6-7 min turrets. The user's call: the 48 without the cap, V2, or scouting.
     The 48 (§14, V2 pinned, no cap): score even/better, guardrails held, Q3 clean; one bar misses (lines covered
-    by +150 s 74% against gt1dev's 85%, SCVs lost unchanged). The fold waits on the user.
+    by +150 s 74% against gt1dev's 85%, SCVs lost unchanged). **Folded (gt0.57dev, 2026-11-29, §15)**: answers.py
+    retired from gt1dev (gt1 keeps it until a promotion); the sighting states' scan cover fixed (play within 0.031 of
+    the data on the check game). Follow-up: the sighting data with the sweep's real length (208 frames), and a refit.
   - The early G4 check: the same card under the pro and a lower HumanProfile, spec in docs/DIRECTIVES.md §G4.
 - **Phase 3 (open, not started):** first the offline ceiling audit (docs/ARCHITECTURE.md §7.6), then residual concept
   discovery only if that audit calls for it.

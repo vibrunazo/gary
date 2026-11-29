@@ -189,17 +189,80 @@ def test_belief_passes_the_sighting_states():
     class Region:
         frame, cover = 100, 0.5
 
-    st = NS(features=lambda f: feats, main=NS(main=None), seen={}, confirmed_absent={}, unscouted=frozenset(),
-            regions={}, plan_first=None, look=lambda *a: None)
+    asked, keep = [], []
+    st = NS(features=lambda f: None, features_at=lambda f: asked.append(f) or feats, keep_at=lambda fs: keep.extend(fs),
+            main=NS(main=None), seen={}, confirmed_absent={}, unscouted=frozenset(), regions={}, plan_first=None,
+            look=lambda *a: None)
     for sightings in (True, False):
         bp = T.BeliefProvider.__new__(T.BeliefProvider)
         bp.g = NS(hi=NS(side="T"), slot=0, map=None, macro=NS(scouting=NS(state=st)))
         bp.model, bp.map_name, bp.next_s, bp.own_state, bp.next_look = Model(sightings), "m", 150, None, 0
+        bp.kept_on = None
         bp.memory = NS(look=lambda *a: None, rows=[0] * 200, features=lambda: np.zeros(3, np.float32))
         b = bp.update({"frame": 151 * 24, "units": []}, _ctx(151 * 24, {}))
         assert b is not None and abs(b.tech_probs["lurker first"] - 0.6) < 1e-9
         got = bp.model.got[0]
         assert (got is feats) if sightings else (got is None), sightings
+    # (read as of the sample's frame, 150 s, not the frame its row came in on; every sample's frame kept: §15)
+    assert asked == [150 * 24, 150 * 24] and keep[:2] == [150 * 24, 180 * 24] and 600 * 24 in keep
+
+
+def test_sighting_features_kept_as_of_the_sample():
+    """A scan's look at the enemy's main just before a sample, then a look after its sight ended with the buildings
+    still in view (the sweep shows longer than SCAN_LASTS): the features as of the sample keep the scan's cover, as the
+    data's job reads them (it looks at the sample's frame, then reads); read later they say 0.0 (docs/DIRECTIVES.md §15,
+    the Attitude check game's 6:00 scan)."""
+    from gary.policy.sightings import SightingState
+
+    class Base:
+        def __init__(self, x, y, start):
+            self.center, self.start, self.tile = (x, y), start, (x // 32, y // 32)
+
+    own, nat, enemy = Base(200, 200, True), Base(700, 200, False), Base(3000, 3000, True)
+
+    class Map:
+        bases, size = [own, nat, enemy], (4096, 4096)
+
+        def natural_of(self, b):
+            return nat if b is own else None
+
+        def base_near(self, p):
+            return min(self.bases, key=lambda b: (b.center[0] - p[0]) ** 2 + (b.center[1] - p[1]) ** 2)
+
+    st = SightingState(Map(), 0, own.center, "Z", lambda t: t in (131, 132, 141))
+    st.keep_at([360 * 24])
+    hall = {"owner": 1, "type": 132, "x": 3000, "y": 3000, "tag": 9}
+    cc = {"owner": 0, "type": 106, "x": 200, "y": 200, "tag": 1}
+    st.look([cc, hall], 360 * 24 - 20, scans=((3000, 3000),))      # the scan's sight on the main
+    st.look([cc, hall], 360 * 24 + 4, scans=())                     # its sight over, the hall still in view
+    k = st.bases.index(enemy)
+    assert st.regions[k].cover == 0.0                               # (the later look's record: unchanged semantics)
+    assert st.features_at(360 * 24)[2] > 0.3                        # the main's cover as of the sample: the scan's
+    assert st.features(360 * 24)[2] == 0.0
+    assert st.features_at(390 * 24)[2] == 0.0                       # (a frame not kept: now's)
+
+
+
+def test_sighting_states_get_every_scan_gary_ordered():
+    """scansample's state and the trunk's own get every scan the motor ordered (the detection rule's too), while its
+    point shows (SCAN_LASTS), as the data's job gets every scan command of the replay; scansample's own only left a
+    lurker scan's look at the natural out of play's state (docs/DIRECTIVES.md §15)."""
+    import numpy as np
+    from gary.agent.scouting import ScanSampler
+    got = []
+    st = NS(look=lambda units, f, scans=(): got.append(scans), features=lambda f: np.zeros(14, np.float32),
+            features_at=lambda f: np.zeros(14, np.float32), keep_at=lambda fs: None)
+    motor = NS(scans=[(10, (1, 1)), (100, (5, 5)), (300, (9, 9))])
+    sc = ScanSampler.__new__(ScanSampler)
+    sc.g, sc.state, sc.next_look, sc.lurkers, sc.scans = NS(hi=NS(frame=200), slot=0, motor=motor), st, 0, False, []
+    sc.look({"units": []})
+    assert got[-1] == ((5, 5),)                                     # (190 frames old: gone; 300: not yet ordered)
+    bp = T.BeliefProvider.__new__(T.BeliefProvider)
+    bp.g = NS(hi=NS(side="T"), slot=0, map=None, macro=NS(scouting=None), motor=motor)
+    bp.model, bp.map_name, bp.next_s, bp.own_state, bp.next_look, bp.kept_on = NS(), "m", 150, st, 0, None
+    bp.memory = NS(look=lambda *a: None, rows=[], features=lambda: None)
+    bp.update({"frame": 200, "units": []}, _ctx(200, {}))
+    assert got[-1] == ((5, 5),)
 
 
 if __name__ == "__main__":

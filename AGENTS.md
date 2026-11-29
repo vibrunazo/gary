@@ -224,7 +224,7 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
   the favorite (almost always a unit) never let a few-percent tech building come (a Factory by 8:00 in 4% of
   games against the pros' 62%). Measure: their decisions' timings against the pros' (build orders), and an option
   without them once the decoder draws (dice) everywhere.
-- **Answers to the enemy's plan** (`answers.py`, in gt1). Lurkers or mutalisks read from what Gary saw force Siege
+- **Answers to the enemy's plan** (`answers.py`, in gt1 only: retired from gt1dev at gt0.57dev). Lurkers or mutalisks read from what Gary saw force Siege
   Mode, tanks, vessels, Irradiate and turrets (443 forced decisions in 48 games) and veto turrets beyond one a base
   (387). Scripted because the macro model didn't answer what it had seen (human games 1-2). Replace with the seen
   enemy units as macro-model inputs (they are: the `seen` counts) and measure whether the model answers alone. In
@@ -244,14 +244,20 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
     in 22% of games (RD285a 56%, the pros 48%) and a bunker in 38% (53%; the pros 61%). The ComSat comes on the model's
     clock without the answers.
   - The mutalisk answers and the turret veto have no successor yet, so the entry stays, and gt1 keeps the answers.
-- **The tech scan** (in gt1 and gt1dev, with the answers; `answers.py` tech_scan). With no plan read by 6:30 (and again by
+  - **Retired from gt1dev at gt0.57dev** (2026-11-29, the user's call; docs/DIRECTIVES.md §14-15): noanswers, the
+    trunk (`PREP_VS_LURKER` goals, `PREP_VS_MUTA` observed, the V2 belief; its caps off) and scansample folded in after
+    48 paired games RA314a against RB314a (the paired score by supply +0.010 [-0.057, +0.078]; the Engineering Bay, the
+    first turret and turrets by +300 s held; settled mineral lines with a turret by Spire+150 s 74% against 85%, the
+    pros 88%; SCVs lost at 6-12 minutes not measurably more). `answers.py` stays in gt1, untouched, until a promotion
+    judges gt1dev; this entry and the tech scan's close then.
+- **The tech scan** (in gt1 with the answers; out of gt1dev since gt0.57dev, scansample in its place; `answers.py` tech_scan). With no plan read by 6:30 (and again by
   8:30) and a Comsat with 50 energy, a scan of the enemy's main. Scripted because no model decides scans. Until
   2026-11-23 it could fire only on a map with one enemy start (the main was known only under option `watch`: all 20
   scans of RD285a were on two maps of eight); since then the main is known in one shared place (`g.enemy_main`,
   `gary/policy/sightings.py` EnemyMain). Replace with the learned scan model (the pros' scans as events, docs/REFOCUS.md
   §6 row 8). Measure: the scouting measure (docs/REFOCUS.md §4.3: Spire or Den seen by 5-8 minutes given that it stood,
   scans a minute and their targets) against the pros', with it and with the model.
-- **The scan sampler** (option `scansample`, on trial in gt1dev; `gary/agent/scouting.py`). While a Comsat has a
+- **The scan sampler** (option `scansample`, in gt1dev since gt0.57dev; `gary/agent/scouting.py`). While a Comsat has a
   scan's energy (two once lurkers were seen, one kept for the Detect rule), a scan at the pros' rate of scouting scans
   per ready-Comsat minute for the game minute, aimed at the enemy's main, natural or another base by the pros' shares
   at that minute; a region half in sight in the last minute (`gary/policy/sightings.py`) is passed over. In place of

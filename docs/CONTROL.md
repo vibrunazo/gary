@@ -39,8 +39,8 @@ provider per layer.
 
 | Layer | Timescale | Decides | Output (contract) | Providers today → planned |
 |---|---|---|---|---|
-| **L1 Posture** | minutes | The plan's mode and its constraints: normal, early-pool defense, ... | `Posture` | v0.9's rules → `supervisor_branch` slot: rules, stats table (§6.8), learned |
-| **L2 Macro decisions** | seconds | What to build, train, research next | macro goal | learned macro model (v0.2+); scripted build per posture (v0.9's rush build) |
+| **L1 Posture** | minutes | The plan's mode and its constraints: normal, early-pool defense, ... | `Posture` | v0.9's rules → `supervisor_branch` slot: rules, stats table (§6.8), learned; in gt1dev since gt0.57dev the strategic trunk (`gary/agent/trunk.py`): its directives started by the pros' choice frequencies given the plan belief and carried out as the macro's goals, in place of answers.py (docs/DIRECTIVES.md) |
+| **L2 Macro decisions** | seconds | What to build, train, research next | macro goal | learned macro model (v0.2+); scripted build per posture (v0.9's rush build); answers.py's forced answers and turret veto in gt1 only (retired from gt1dev at gt0.57dev, the trunk's goals in their place), scans at the pros' rate (scansample) |
 | **L2b Macro executor** | seconds | Placement, workers, gas, production clicks | candidate actions | scripted (v0.1+) |
 | **L3 Army** | seconds | Where each group goes, attack or move, whether to take a fight | army orders (as intents) | learned army model (v0.3+), posture constraints (v0.9's hold); in gt1dev since gt0.55dev (TvZ), the tactical intent over it, and since gt0.56dev every army order of 4+ supply counted as a commitment, as the data counts it (`gary/agent/tactical.py`: the army's intent and its defence detachments, learned from the pros' ticks; the commit model reads the intent, docs/TACTICAL_INTENT.md) |
 | **L4 Fight** | ~0.5 s | What each engaged group does: focus, kite, hold, load, repair, screen, pull, retreat | `Intent`s, or commands directly (see "two ways to fight") | rules (v0.7: pull, load, repair; v0.9: reinforce), command model (imitation + RL, v0.5+) → intent model |

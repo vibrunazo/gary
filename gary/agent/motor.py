@@ -122,6 +122,9 @@ class DirectMotor:
         self.plan: dict[int, set[int]] = {}      # key -> the units the provider wants on it
         self.tried: dict[int, int] = {}          # key -> when Gary last set out to put units on it
         self.set_at: dict[int, int] = {}         # key -> when it was last assigned
+        # every Comsat scan Gary ordered, whoever asked (frame, (x, y)): the sighting states' scans, as the data's are the
+        # replay's every scan command (ingest/sighting_dataset.py Scans; docs/DIRECTIVES.md §15)
+        self.scans: list[tuple[int, tuple[int, int]]] = []
         for kind, run in (("fight_cmd", self._run_command), ("pull", self._run_pull), ("unpull", self._run_pull),
                           ("load", self._run_load), ("unload", self._run_unload), ("scan", self._run_scan), ("repair", self._run_repair), ("reinforce", self._run_reinforce),
                           ("army_order", self._run_army_order), ("scout", self._run_scout),
@@ -738,6 +741,7 @@ class DirectMotor:
             return
         if obs["selection"] == [d["comsat"]]:
             hi.minimap_command(C.ORDER_SCANNER_SWEEP, d["x"], d["y"])
+            self.scans.append((int(hi.frame), (int(d["x"]), int(d["y"]))))
             g.say(f"scans ({d['x']}, {d['y']})")
             g.task = None
             return

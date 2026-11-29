@@ -67,7 +67,11 @@ class ScanSampler:
                  or "visible_to" not in u or (u["visible_to"] >> g.slot) & 1]
         if not self.lurkers and any(u["type"] in LURKERS and u["owner"] not in (g.slot, 11) for u in units):
             self.lurkers = True
-        self.state.look(units, f, tuple(p for t, p in self.scans if f - t <= SCAN_LASTS))
+        # (every scan Gary ordered, the detection rule's too, from the motor: the data's are every scan command of the
+        # replay; only scansample's own until 2026-11-29 left a lurker scan's look at the natural out, §15)
+        made = getattr(getattr(g, "motor", None), "scans", None)
+        made = self.scans if made is None else made
+        self.state.look(units, f, tuple(p for t, p in made if 0 <= f - t <= SCAN_LASTS))
 
     def _recent(self, base) -> bool:
         r = self.state._region(base)

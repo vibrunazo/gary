@@ -1210,3 +1210,82 @@ their turrets by the lines, and the SCVs it protects are unchanged.
 - **c.** A second 48 (seeds 4010-4015) for the coverage measure alone. At 74% against 85% on about 58 bases, a
   second 48 would tell whether the miss is real.
 - **Recommended:** b. It is 0 games, and it tells whether a or c follows.
+
+## 15. Closing Phase 2: the fold (gt0.57dev), the scan-cover fix, the early G4 check (2026-11-29)
+
+The user's call after §14: fold noanswers, the trunk (V2 pinned) and scansample into gt1dev as gt0.57dev; fix the
+sighting states' scan-cover residual (§14.1); a short read of the 15 uncovered mineral lines (§14.3); then the early
+G4 check (§G4, 24 games). gt1, gz1, gp1, gz1dev and gp1dev are unchanged, and parity was not re-recorded.
+
+### 15.1 The scan-cover residual: two causes, both fixed (1 check game, replayed)
+
+§14.1's play-against-replay gap was the sighting states' main cover after Gary's 6:00 scan: 0.0 in play against 0.66
+offline. A trace of both on the check game (Attitude SE 2.1, seed 4004) found two causes:
+- **When the sample is read.** The offline job (ingest/sighting_dataset.py) looks at the sample's own frame, then
+  reads the features. Play read them when the belief's row for that second came in, about 20 frames later.
+  - A scan's point is an eye for SCAN_LASTS (168 frames) after its order, but the game shows the sweep about 208
+    frames (measured on the replay: the main's buildings in sight +2 to +208 frames).
+  - So a look at +168 to +208 frames finds the buildings with no eye: cover 0.0, and that record replaces the scan's.
+    Both sides do it; play's later read landed past the cut (8,660 against the scan's 8,480), the data's 8,640
+    didn't.
+  - **Fix:** SightingState keeps the features as of each sample's frame (keep_at, features_at: the state after every
+    look at or before it), and the trunk reads those (gary/policy/sightings.py, gary/agent/trunk.py).
+- **Which scans.** Play's state had only scansample's own scans; the data's has every scan command of the replay. The
+  detection rule's two lurker scans at 6:57 and 7:05 looked at the natural in the data (cover 0.49) and not in play
+  (0.0, the same overwrite).
+  - **Fix:** the motor records every scan it orders (motor.py `scans`), and both sighting states (scansample's and the
+    trunk's own) read that list.
+- **Not changed:** the data's semantics (SCAN_LASTS, the overwrite by a zero-cover look) are what V2 was trained on, so
+  they stay; a rebuild with the sweep's real length would mean a new sighting dataset and a refit (a follow-up).
+- **Tests:** tests/test_trunk_modes.py `test_sighting_features_kept_as_of_the_sample`,
+  `test_sighting_states_get_every_scan_gary_ordered`, and `test_belief_passes_the_sighting_states` (reads at the
+  sample's frame).
+- **The check game, replayed** (the same seed; the plan_belief record now carries its 14 sighting features and
+  sample_f):
+
+| | Before (§14.1) | The read at the sample | Plus every scan |
+|---|---|---|---|
+| Play's lurker odds within 0.02 of offline's (16 samples) | 11 | 12 | **15** |
+| The largest gap | 0.054 | 0.054 | **0.031** |
+| The main's cover at the 6:00 sample, play / offline | 0.0 / 0.66 | 0.69 / 0.66 | 0.69 / 0.66 |
+| The natural's cover from 7:30, play / offline | 0.0 / 0.49 | 0.0 / 0.49 | 0.34 / 0.49 |
+
+- What is left: the scan's point (Gary's target against the replay's minimap-rounded one, about 45 px apart) and the
+  look cadence (play every 12 frames, the data every 48: the last glancing look of the scouting SCV wins in play,
+  main cover 0.03 against 0.13 at 2:30-5:30). The largest belief gap left is 0.031, at 6:00.
+
+### 15.2 Why 15 of RA314a's 58 settled lines had no turret by Spire+150 s (0 games)
+
+A replay read of every settled base in RA314a's and RB314a's spire-first games
+(runs/t21/uncovered.py, not in the repository: the base, its Command Center's order against the Spire's, the turrets by +150 s and the nearest
+one's distance from the minerals, and when the line got its first turret):
+
+| Cause | RA314a (A, 15) | RB314a (B, gt1dev, 9) |
+|---|---|---|
+| No turret anywhere by +150 s (the game's first came later) | 9 (in 4 games) | 5 (in 2 games) |
+| of them, a Command Center ordered after the Spire, not finished by +150 s | 4 | 3 |
+| Turrets by +150 s, none within 10 tiles of these minerals (nearest 11-29 tiles) | 6 | 4 |
+| By base: main / natural / other | 9 / 5 / 1 | 6 / 2 / 1 |
+
+- Every one of B's 9 uncovered lines is also uncovered in A. A's 6 more are: 2 lines whose game's first turret came at
+  +153 and +170 s (just late), 1 natural behind a late Command Center, and 3 lines with turrets elsewhere, one 11.2
+  tiles from the minerals (just outside the measure's 10).
+- 11 of A's 15 lines got their first turret later, a median of about +190 s after the Spire.
+- So the gap is mostly placement away from the line and a few seconds' lateness, not fewer turrets: A's turrets by
+  +300 s are B's 10. That fits §14.3: A places by the lines as the pros do (49% against 44%), where B's ring put one
+  by every line.
+
+### 15.3 The fold: gt0.57dev
+
+- **gary/agent/manifests.py:** gt1dev gains `+noanswers+trunk+scansample` (version gt0.57dev). The trunk's caps stay
+  off (`trunkcaps` stays an option). SHADOW and TRUNK now stand before the options, which gt1dev's manifest needs.
+- **Idempotent:** `trunk` keeps a trunk already on (its caps too), so `gt1dev+noanswers`, `+trunk`, `+scansample` and
+  all three equal gt1dev; `+trunkcaps` only turns the caps on.
+- **Checked:** gt1, gz1, gp1, gz1dev and gp1dev's manifests are identical to before; gt1dev equals the old
+  `gt1dev+noanswers+trunk+scansample` but for its version.
+- **answers.py** stays in gt1 only, untouched, until a promotion judges gt1dev (AGENTS.md "Answers to the enemy's plan",
+  "The tech scan", "The scan sampler"; docs/RACES.md; docs/CONTROL.md).
+- **The gate on gt0.57dev passed** (runs/t21/suite.log): test_resim_detection, test_trunk_modes, test_trunk_faithful,
+  test_directives, test_pro_branch, test_intent_pipe, smoke, pairs, live (test_live_strategy included), parity
+  (unchanged, not re-recorded), and tests/test_matchups.py in all 6 matchups with the playing builds and with gt1dev,
+  gz1dev and gp1dev.

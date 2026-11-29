@@ -52,6 +52,7 @@ REPO = Path(__file__).resolve().parents[2]
 FIRST_S, LAST_S, EVERY_S = 150, 600, 30      # the belief's samples (s), as train/plan_belief.py's
 ASK_AGAIN = 30 * 24                          # a directive's item not carried out is asked again after this
 LOOK_EVERY = 48                              # frames between the trunk's own sighting looks (without scansample's)
+SCAN_LASTS = 7 * 24                          # frames a scan's point is an eye (ingest/sighting_dataset.py's)
 TRAIN, BUILD, RESEARCH = 0, 3, 4             # the macro's acts (gary/agent/macro.py)
 DIRECTIVES = {
     ("T", "Z"): {"PREP_VS_LURKER": (("Factory", 1), ("Machine Shop", 1), ("Siege Mode", 1),
@@ -87,6 +88,7 @@ class BeliefProvider:
         self.next_s = FIRST_S
         self.next_look = 0
         self.own_state = None
+        self.kept_on = None
 
     def _sightings(self):
         sc = getattr(self.g.macro, "scouting", None)
@@ -107,22 +109,28 @@ class BeliefProvider:
             return NotEnoughEvidence("plan_belief", f"no plan belief model for {ctx.matchup} {ctx.race}")
         g, f = self.g, obs["frame"]
         st = self._sightings()
+        if st is not self.kept_on:           # (the samples' features kept as of their frames, as the data's: §15)
+            self.kept_on = st
+            st.keep_at(s * 24 for s in range(FIRST_S, LAST_S + 1, EVERY_S))
         if st is self.own_state and f >= self.next_look:
             self.next_look = f + LOOK_EVERY
             units = [u for u in obs["units"] if u["owner"] in (g.slot, 11)
                      or "visible_to" not in u or (u["visible_to"] >> g.slot) & 1]
-            st.look(units, f)                # (no scans: the trunk's own state knows none)
+            made = getattr(getattr(g, "motor", None), "scans", None) or []   # (every scan Gary ordered: §15)
+            st.look(units, f, tuple(p for t, p in made if 0 <= f - t <= SCAN_LASTS))
         self.memory.look(f, obs["units"], g.slot)
         if len(self.memory.rows) <= self.next_s or self.next_s > LAST_S:
             return None
+        sample_f = self.next_s * 24
         self.next_s += EVERY_S
         row = self.memory.features()
         if row is None:
             return None
         from gary.policy.plan_belief import is_looked, tech_of
-        feats = st.features(f)
+        feats = st.features_at(sample_f)
         # (a model fit with the sighting states, train/plan_belief.py --sightings, reads them as its training did: the
-        # same SightingState features at the sample; without them it took NaN for all 14, docs/DIRECTIVES.md §14)
+        # same SightingState features as of the sample's frame, not the later frame its row came in on; without them
+        # it took NaN for all 14, docs/DIRECTIVES.md §14-15)
         odds = self.model.odds(row, self.map_name, feats if self.model.sightings else None)
         tech = {}
         for k, p in odds.items():
@@ -135,7 +143,8 @@ class BeliefProvider:
         evidence = {"obs_f": int(f), "plan_tech_first_f": st.plan_first,
                     "main_known": main is not None, "main_look_f": mreg.frame if mreg else None,
                     "main_cover": round(mreg.cover, 2) if mreg else None,
-                    "sightings": "scansample's" if st is not self.own_state else "the trunk's own (no scans)"}
+                    "sightings": "scansample's" if st is not self.own_state else "the trunk's own",
+                    "sample_f": sample_f, "sight": [round(float(x), 3) for x in feats]}
         top = sorted(odds.items(), key=lambda kv: -kv[1])[:5]
         r = LOG.trunk(g.hi.side, f, "plan_belief", odds=[[k, round(p, 3)] for k, p in top],
                       tech={k: round(v, 3) for k, v in tech.items()}, looked=view.looked, evidence=evidence,

@@ -567,6 +567,21 @@ def _mirror_roles(m: dict) -> None:
     m["fight"]["roles_data"] = {**(old if isinstance(old, dict) else {"*": old}), f"{race}v{race}": data}
 
 
+# the shadow's pinned files (option shadow; here, before the options and the manifests built with them: gt1dev has the
+# trunk since gt0.57dev), by the repository's root: the plan belief (train/plan_belief.py --save)
+# and the recipe cards (eval/style_adherence.py --write-cards); a matchup without them logs nothing
+SHADOW = {"plan_belief": "runs/plan_belief/TvZ_T_20261123-212915/model.pkl", "cards": "runs/cards/TvZ_T_20261124.json"}
+# the trunk's (option trunk), by matchup and race: the plan belief, the pros' branch tables (train/pro_branch.py), the cards
+# (2026-11-28, docs/DIRECTIVES.md §13-14: the belief refit on the re-simulator's detected view with the sighting states,
+# V2; the shadow keeps Phase 1's)
+TRUNK = {"plan_belief": {"TvZ_T": "runs/plan_belief/TvZ_T_V2detsight_20261128/model.pkl"},
+         # (pinned 2026-11-28, train/pro_branch.py --pin: the lurker table's cells as chainA_20261124's, with the turret
+         # caps for option trunkcaps; the muta table for its observe mode, with the ring's own state)
+         "tables": {"TvZ_T": {"PREP_VS_LURKER": "runs/selector/TvZ_T_PREP_VS_LURKER_pinned_20261128.json",
+                              "PREP_VS_MUTA": "runs/selector/TvZ_T_PREP_VS_MUTA_pinned_20261128.json"}},
+         "cards": SHADOW["cards"]}
+
+
 # options to try on top of a manifest, "v010+post+suspend" (docs/CONTROL.md: every layer swappable);
 # home defenses (114; [239]: the 239 of all held-out games), reactive Zerg, 8 draws, vs v0.10 (+ is
 # better, ± 1 s.e.), and immediate 9-pools lost of 16 (v0.10: 0 of these 16, but 4 of 48: a
@@ -1018,18 +1033,20 @@ OPTIONS = {
     # retreathold (docs/REFOCUS.md §3.4, Phase 1): a retreat held for a stretch drawn from the pros' (roles.py
     # RETREAT_STRETCH), a decoder: the unit's other draws meanwhile kept, not ordered
     # scansample (docs/REFOCUS.md Phase 1 step 5; a STOP-GAP, AGENTS.md): scans at the pros' timings and targets
-    # (gary/agent/scouting.py), in place of answers.py's tech scan
+    # (gary/agent/scouting.py), in place of answers.py's tech scan; in gt1dev since gt0.57dev
     "scansample": lambda m: m["macro"].update(scan_sample=True),
     # noanswers (docs/REFOCUS.md Phase 1 step 7a): answers.py off (its goals, vetoes and tech scan), to learn whether the
-    # macro model answers mutalisks and lurkers alone once Gary scouts (AGENTS.md "Answers to the enemy's plan")
+    # macro model answers mutalisks and lurkers alone once Gary scouts (AGENTS.md "Answers to the enemy's plan"); in
+    # gt1dev since gt0.57dev (answers.py retired there; gt1 keeps it until a promotion)
     "noanswers": lambda m: m["macro"].update(answers=False),
     # shadow (docs/REFOCUS.md Phase 1 step 6, log-only: gary/agent/shadow.py): the plan belief's odds and the recipe
     # card's tags in the records, from pinned files (SHADOW); play unchanged (the parity hashes with it on)
     "shadow": lambda m: m.update(shadow=dict(SHADOW)),
     # trunk (docs/REFOCUS.md Phase 1 step 7b, gary/agent/trunk.py): the strategic trunk, its directives started by the
     # pros' choice frequencies given the plan belief (TRUNK's pinned files) and carried out as the macro's goals; every
-    # race and matchup builds it, and where it has no model or table it says so in the records and does nothing
-    "trunk": lambda m: m.update(trunk=dict(TRUNK)),
+    # race and matchup builds it, and where it has no model or table it says so in the records and does nothing; in gt1dev
+    # since gt0.57dev (again: unchanged, its caps kept)
+    "trunk": lambda m: m.update(trunk=m.get("trunk") or dict(TRUNK)),
     # trunkcaps (docs/DIRECTIVES.md §11; STOP-GAP (AGENTS.md) "The trunk's unit caps"): the trunk with its directives'
     # unit caps on (PREP_VS_LURKER's turrets at the pros' 90th percentile by the minute while PREP_VS_MUTA isn't
     # taking); the trunk itself if not on yet
@@ -1504,12 +1521,19 @@ MANIFESTS["gt1dev"] = {**manifest_of("gt1+again+refresh+incontact+batch+grouping
 # sent 2+ cells a commitment, as ingest/army_dataset.py counts the pros'; docs/TACTICAL_INTENT.md §20: 48 paired games
 # IN307a against IB306a, gz1, gg 0: the paired score by supply -0.021 [-0.094, +0.047], not measurably worse; play's
 # count equals the data's on the same replays, 34% and 33% none at 2,615 switches). intentage stays an option, off
-                                     "+ordercommit"),
+                                     "+ordercommit"
+# gt0.57dev (2026-11-29, the user's call): answers.py retired (noanswers), the strategic trunk with the V2 plan belief
+# (trunk, TRUNK; its unit caps off: trunkcaps stays an option) and the pros' scans (scansample) folded in
+# (docs/DIRECTIVES.md §14-15: 48 paired games RA314a against RB314a, gz1, gg 0: the paired score by supply +0.010
+# [-0.057, +0.078], by the critic +0.103 [+0.005, +0.206]; the Engineering Bay, the first turret and turrets by +300 s
+# held; settled mineral lines with a turret by Spire+150 s 74% against 85% (pros 88%), SCVs lost at 6-12 minutes +0.8
+# [-1.0, +2.8]; the gap per window not apart). answers.py stays in gt1 until a promotion
+                                     "+noanswers+trunk+scansample"),
 # gt0.54dev (2026-11-25; the card held by the macro, gary/agent/card_macro.py, so only with strict, armb or a strategy):
 # strict masks only the off-card one-offs a style's card covers (a live strict game had no Comsat from 4:35 to 11:02);
 # a milestone met once is never reopened, and nothing is emitted or reserved past the card's horizon (its natural lost
 # at 10:21, it dropped a Science Vessel for "Command Center #1 due at 2:42" and held its money to 14:40)
-                       "version": "gt0.56dev"}
+                       "version": "gt0.57dev"}
 
 # gz0.2dev: gz1 without the stop-gaps over its learned layers (unscripted): the Zerg side of TvZ self-play;
 # gz0.3dev: the overlord's history its own (ownsupply: the pros' history in its inputs held their 9-supply overlord,
@@ -1759,20 +1783,6 @@ def manifest_name(name: str) -> str:
                                                       for o in options):
         raise ValueError(name)
     return name
-
-
-# the shadow's pinned files (option shadow), by the repository's root: the plan belief (train/plan_belief.py --save)
-# and the recipe cards (eval/style_adherence.py --write-cards); a matchup without them logs nothing
-SHADOW = {"plan_belief": "runs/plan_belief/TvZ_T_20261123-212915/model.pkl", "cards": "runs/cards/TvZ_T_20261124.json"}
-# the trunk's (option trunk), by matchup and race: the plan belief, the pros' branch tables (train/pro_branch.py), the cards
-# (2026-11-28, docs/DIRECTIVES.md §13-14: the belief refit on the re-simulator's detected view with the sighting states,
-# V2; the shadow keeps Phase 1's)
-TRUNK = {"plan_belief": {"TvZ_T": "runs/plan_belief/TvZ_T_V2detsight_20261128/model.pkl"},
-         # (pinned 2026-11-28, train/pro_branch.py --pin: the lurker table's cells as chainA_20261124's, with the turret
-         # caps for option trunkcaps; the muta table for its observe mode, with the ring's own state)
-         "tables": {"TvZ_T": {"PREP_VS_LURKER": "runs/selector/TvZ_T_PREP_VS_LURKER_pinned_20261128.json",
-                              "PREP_VS_MUTA": "runs/selector/TvZ_T_PREP_VS_MUTA_pinned_20261128.json"}},
-         "cards": SHADOW["cards"]}
 
 
 def build_gary(hi, mapinfo, manifest: str | dict, style: int | str | None = None, verbose: bool = True,
