@@ -1,4 +1,4 @@
-# Phase 2's mid-game directives and the early G4 check (design, 0 games; 2026-11-28)
+# Phase 2's mid-game directives and the early G4 check (design 2026-11-28; results to §15, 2026-11-29)
 
 docs/REFOCUS.md §4.3 leaves two Phase 2 items besides the intent layer:
 - the mid-game directives, `PREP_VS_MUTA` and `PREP_VS_LURKER`'s turret cut, so `gary/agent/answers.py` can retire
@@ -168,7 +168,7 @@ not measurably worse (about +-0.08), with each screen's fidelity measures held.
   - eval/match.py's headless game reads a manifest's `hands` key, defaulting to `pro`. No option sets it yet, and
     `Match` (the tools' replays) always uses `pro`.
   - The drills grade a strict card against its milestones (eval/drills.py, the Phase 1 gate 2 tolerance).
-- **Needed (one small option, later):** `hands_b` and `hands_c`, setting the manifest's `hands`.
+- **Needed (one small option, later):** `hands_b` and `hands_c`, setting the manifest's `hands` (built 2026-11-29, §15.4).
 - **The test:** the same opening card, strict (gt1dev+strict+told1, the standard bio card), against gz1dev told 1.
   Under `pro`, then under `b_rank` and `c_rank`: 4 maps × 2 seeds each, 8 games a profile (24 games), the same seeds.
 - **Read:**
@@ -1289,3 +1289,111 @@ one's distance from the minerals, and when the line got its first turret):
   test_directives, test_pro_branch, test_intent_pipe, smoke, pairs, live (test_live_strategy included), parity
   (unchanged, not re-recorded), and tests/test_matchups.py in all 6 matchups with the playing builds and with gt1dev,
   gz1dev and gp1dev.
+
+### 15.4 The early G4 check, written before it runs (§G4; 24 games)
+
+- **The options:** `hands_b` and `hands_c` set the manifest's `hands` to `b_rank` or `c_rank` (gary/interface.py
+  PROFILES; eval/match.py's game reads it). Every build's default stays `pro`. They are race-agnostic:
+  tests/test_matchups.py passes all 6 matchups with `gt1dev+hands_b`, `gz1dev+hands_b` and `gp1dev+hands_b`, and
+  again with `hands_c`.
+
+| Profile | Actions a second (burst) | Reaction | Mouse (Fitts a, b) | Scatter |
+|---|---|---|---|---|
+| pro | 7.0 (20) | 200 ms | 20, 28 ms | 3 px |
+| b_rank | 3.5 (10) | 300 ms | 90, 110 ms | 3 px |
+| c_rank | 2.2 (7) | 400 ms | 90, 110 ms | 4 px |
+
+- **Arms:** side A `gt1dev+strict+told1` (gt0.57dev, the standard bio card, strict) under `pro` (round HP315p),
+  `+hands_b` (HP315b) and `+hands_c` (HP315c); side B `gz1dev+told1`. The drills' 4 maps (Attitude SE 2.1, Fighting
+  Spirit 1.4, KnockOut 1.4, Odyssey-RE 2.0) × seeds 4004-4005, 8 games a profile, the same starts; the drills' 11
+  minutes; `--gg 0`.
+  - Side B is gz1dev told 1 with its army, as §G4 and the task say, where Phase 1's drills played `+noarmy`; so a
+    milestone can be lost to harassment, in every profile alike.
+- **Read** (pro against b_rank against c_rank):
+  1. The card's milestones met (eval/drills.py, Phase 1 gate 2's tolerance: within max(the card's tol, 15 s)), drills
+     passed, and each milestone's lateness (median and spread of its delta).
+  2. The macro's supply gap to the pros per window (eval/gap_windows.py `--group macro`, its 5-minute windows 0-5 and
+     5-10), b_rank and c_rank each against pro, paired by map and seed.
+  3. The hands: actions a minute (screp's APM and EAPM over the game), reaction to an own unit hit (eval/reaction.py
+     `--race T`), camera moves a minute (the pov logs: a run of camera changes counted once).
+- **Expected** (§G4): milestones held under b_rank (the macro decides what, the hands only when), later and wider
+  under c_rank; actions and camera moves a minute falling and reaction rising from pro to b_rank to c_rank. A collapse
+  of milestones under b_rank (less than half of pro's met) would mean the build leans on pro hands.
+- 8 games a profile is a sanity check of the profiles, not a strength test: no win rates are judged, and differences
+  in milestone shares under about 15 points are within 8 games' noise.
+
+### 15.5 The early G4 check's results (HP315p, HP315b, HP315c; 24 games)
+
+All 24 games ran 11 minutes to time (runs/t21: drills.txt, gap.txt, gap_features.txt, reaction.txt).
+
+**1. The card's milestones** (eval/drills.py, the same tolerance):
+
+| | pro | b_rank | c_rank |
+|---|---|---|---|
+| Drills passed | 7 of 8 | 8 of 8 | 8 of 8 |
+| Milestones met | 95 of 96 | 96 of 96 | 96 of 96 |
+| Delta, median (quartiles) | -1.5 s (-9.0 / +3.2) | +3.0 s (-7.0 / +11.0) | +3.0 s (-8.0 / +11.0) |
+| Spread (interquartile range) | 12.2 s | 18.0 s | 19.0 s |
+| The Starport's delta, median | +19 s | +36 s | +49 s |
+| The Barracks' delta, median | +1 s | +11 s | +10 s |
+
+- pro's one miss: U-238 Shells 165 s late on Odyssey-RE (tolerance 64 s).
+- As expected: the milestones hold under b_rank and c_rank; they come later and spread wider; the last items (the
+  Starport) drift most.
+
+**2. The macro's gap to the pros per window** (eval/gap_windows.py, paired with pro; lower is nearer the pros):
+
+| Window | pro | b_rank (difference, 90% interval) | c_rank (difference, 90% interval) |
+|---|---|---|---|
+| 0-5 min, macro | 0.168 | 0.371 (+0.204 [+0.149, +0.232]) | 0.451 (+0.283 [+0.194, +0.339]) |
+| 5-10 min, macro | 0.296 | 0.451 (+0.155 [+0.075, +0.188]) | 0.491 (+0.195 [+0.113, +0.223]) |
+| 0-5 min, all features | 0.201 | 0.379 (+0.178) | 0.436 (+0.235) |
+| 5-10 min, all features | 0.309 | 0.458 (+0.149) | 0.502 (+0.193) |
+
+The cause is the workers, not the card (`--features`):
+
+| Feature (mean) | pro | b_rank | c_rank | The pros |
+|---|---|---|---|---|
+| Workers idle, 0-5 min | 1% | 5% | 7% | 1% |
+| Workers off minerals 3 s+, 0-5 min | 6% | 16% | 18% | 3% |
+| Workers, 5-10 min | 26.1 | 20.6 | 17.6 | 31.1 |
+| Supply used, 5-10 min | 41.3 | 31.7 | 28.5 | 52.5 |
+| Minerals banked, 5-10 min | 323 | 428 | 510 | 200 |
+
+- The macro decides what and when; the slower hands keep the one-off builds on the card but lose the continuous
+  upkeep: SCVs left idle, trained later, the bank grows.
+
+**3. The hands:**
+
+| | pro | b_rank | c_rank |
+|---|---|---|---|
+| APM, median (range) | 104 (77-123) | 64 (54-82) | 60 (47-73) |
+| EAPM, median | 93 | 62 | 56 |
+| Camera moves a minute, median (range) | 27.4 (15.2-42.6) | 16.8 (12.9-21.2) | 15.3 (9.5-20.5) |
+| Own unit hit: answered within 3 s (the control) | 26 of 126 (25) | 30 of 154 (18) | 12 of 155 (14) |
+
+- APM and camera moves fall in order. b_rank and c_rank are close: both share the slower mouse (Fitts 90 + 110 ms),
+  which binds before either's action rate (210 and 132 a minute).
+- eval/reaction.py doesn't resolve on 8 games: Gary's answers to a hit barely exceed the control in any profile (1-12
+  events over it), so its percentiles are noise. The profiles' observation delay is set (200, 300 and 400 ms), and the
+  measure would need a reaction event Gary answers often (a fight's hit units) or far more games.
+- Win rates not judged (all 24 at time).
+
+**Verdict:** the profiles behave as §G4 expected. The card's milestones hold under b_rank and c_rank (96 of 96 each),
+later and wider; actions and camera moves fall; G4 is one system across the bands for the build. The economy's upkeep
+is what slower hands cost: idle and late SCVs, at 5-10 minutes 5.5 and 8.5 workers behind pro's, the gap 0.15-0.28 further from the
+pros. The hit-reaction measure stays unresolved.
+
+### 15.6 Phase 2, where it stands (for the user's call on closing it)
+
+Phase 2's deliverables (docs/REFOCUS.md §4.3), each in gt1dev now:
+- **The tactical intent** (gt0.55dev, docs/TACTICAL_INTENT.md §13): the army's share at attacks 0.289 to 0.340.
+- **Every army order a commitment** (ordercommit, gt0.56dev, §20).
+- **The mid-game directives and answers.py retired** (gt0.57dev, §8-15): `PREP_VS_LURKER` as goals, `PREP_VS_MUTA`
+  observed, the V2 belief on the detected view (the re-simulator's parity bug fixed for every dataset), Coach Q3
+  explained by the trunk with no fixed-rule decisions; the 48 even by supply and ahead by the critic.
+- **The early G4 check** (§15.4-15.5): milestones held under b_rank and c_rank.
+
+Left open, none blocking: the sighting data with the sweep's real length and a refit (§15.1); the hit-reaction measure
+(§15.5); the economy's upkeep under slower hands (§15.5); the trunk's caps (off, §11-13); the lurker leaves as inputs
+(§9-10). Next, on the user's call: Phase 3's 0-game offline ceiling audit (docs/ARCHITECTURE.md §7.6).

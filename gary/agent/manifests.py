@@ -1051,6 +1051,11 @@ OPTIONS = {
     # unit caps on (PREP_VS_LURKER's turrets at the pros' 90th percentile by the minute while PREP_VS_MUTA isn't
     # taking); the trunk itself if not on yet
     "trunkcaps": lambda m: m.update(trunk={**(m.get("trunk") or TRUNK), "caps": True}),
+    # hands_b, hands_c (docs/DIRECTIVES.md §G4, the early G4 check): the manifest's hands (gary/interface.py PROFILES,
+    # read by eval/match.py's game; every build's default "pro") at b_rank (3.5 actions a second, reaction 300 ms,
+    # slower mouse) or c_rank (2.2 a second, 400 ms, wider scatter); every race alike
+    "hands_b": lambda m: m.update(hands="b_rank"),
+    "hands_c": lambda m: m.update(hands="c_rank"),
     # armb (docs/REFOCUS.md Phase 1 step 8, gary/agent/card_macro.py): Arm B, the style's recipe card held by the macro, its
     # milestones emitted when due with their money reserved in committed(), off-card one-off tech under 10% masked before
     # the card's horizon, after the trunk's directives; strict: the same in drill mode (every off-card one-off masked, a

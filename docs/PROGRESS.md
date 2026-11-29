@@ -2308,6 +2308,19 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **The early G4 check: the card holds under b_rank and c_rank hands; the economy's upkeep is what they cost
+  (2026-11-29; 24 games; docs/DIRECTIVES.md §15.4-15.6).** Options `hands_b` and `hands_c` (the manifest's `hands`;
+  every build's default stays `pro`; all 6 matchups pass under each). `gt1dev+strict+told1` (gt0.57dev) against
+  `gz1dev+told1`, the drills' 4 maps × 2 seeds, 11 minutes, under pro, b_rank and c_rank (HP315p/b/c):
+  - **Milestones:** 95/96, 96/96, 96/96 met (drills 7/8, 8/8, 8/8); later and wider: the median delta -1.5, +3.0,
+    +3.0 s, the interquartile range 12, 18, 19 s, the Starport +19, +36, +49 s.
+  - **The macro gap to the pros**, against pro: 0-5 min +0.204 (b) and +0.283 (c), 5-10 min +0.155 and +0.195, every
+    interval above 0. The workers: idle 1%, 5%, 7% at 0-5 min (pros 1%); 26.1, 20.6, 17.6 at 5-10 (pros 31.1); the
+    bank 323, 428, 510.
+  - **The hands:** APM 104, 64, 60; camera moves a minute 27.4, 16.8, 15.3. eval/reaction.py doesn't resolve on 8
+    games (answers to a hit barely over the control in every profile).
+  - **Phase 2's deliverables are all in gt1dev** (intent, ordercommit, the directives with answers.py retired, this
+    check); closing it and opening Phase 3 is the user's call.
 - **gt0.57dev: answers.py retired from gt1dev; the sighting states' scan cover fixed (2026-11-29; 3 check games;
   docs/DIRECTIVES.md §15.1-15.3).**
   - **The scan cover:** play read the sighting states about 20 frames after the sample, the data at it; a scan's eye

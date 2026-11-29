@@ -151,7 +151,10 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
     by +150 s 74% against gt1dev's 85%, SCVs lost unchanged). **Folded (gt0.57dev, 2026-11-29, §15)**: answers.py
     retired from gt1dev (gt1 keeps it until a promotion); the sighting states' scan cover fixed (play within 0.031 of
     the data on the check game). Follow-up: the sighting data with the sweep's real length (208 frames), and a refit.
-  - The early G4 check: the same card under the pro and a lower HumanProfile, spec in docs/DIRECTIVES.md §G4.
+  - The early G4 check: **done (2026-11-29, §15.4-15.5, 24 games):** the card's milestones held under b_rank and
+    c_rank (96/96 each, later and wider); the macro gap +0.15 to +0.28 from idle and late SCVs; APM 104, 64, 60.
+    Open: the hit-reaction measure (unresolved on 8 games), the economy's upkeep under slower hands.
+  - **Phase 2's deliverables are in gt1dev (§15.6); closing it and opening Phase 3 waits on the user.**
 - **Phase 3 (open, not started):** first the offline ceiling audit (docs/ARCHITECTURE.md §7.6), then residual concept
   discovery only if that audit calls for it.
 - **The army (narrowed in round two):** no hold on the commit model's commitments (measured as not missing); the retreat
