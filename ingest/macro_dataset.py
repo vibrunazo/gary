@@ -227,6 +227,10 @@ def game_arrays(lines: list[dict]) -> dict | None:
     eco = np.zeros((T, 2, 4), dtype=np.int32)
     units = np.zeros((T, 2, N_TYPES, 2), dtype=np.uint16)
     seen = np.zeros((T, 2, N_TYPES), dtype=np.uint16)
+    # seen_detected (gary_resim since 2026-11-28): a cloaked or burrowed unit only once detected, as play sees it
+    # (docs/DIRECTIVES.md §13); kept beside seen, which counts it whenever it is in sight
+    detected = any("seen_detected" in p for p in snaps[0]["players"]) if snaps else False
+    seen_det = np.zeros((T, 2, N_TYPES), dtype=np.uint16) if detected else None
     for t, s in enumerate(snaps):
         for p in s["players"]:
             i = pidx.get(p["slot"])
@@ -237,8 +241,14 @@ def game_arrays(lines: list[dict]) -> dict | None:
                 units[t, i, int(k)] = (n_all, n_done)
             for k, n in p.get("seen", {}).items():
                 seen[t, i, int(k)] = n
+            if seen_det is not None:
+                for k, n in p.get("seen_detected", {}).items():
+                    seen_det[t, i, int(k)] = n
     cmds = np.array(production_decisions(lines, pidx), dtype=np.int32).reshape(-1, 6)
-    return {"slots": slots, "frames": frames, "eco": eco, "units": units, "seen": seen, "cmds": cmds}
+    out = {"slots": slots, "frames": frames, "eco": eco, "units": units, "seen": seen, "cmds": cmds}
+    if seen_det is not None:
+        out["seen_detected"] = seen_det
+    return out
 
 
 def build_game(rec: dict, styles: dict[str, int]) -> dict:

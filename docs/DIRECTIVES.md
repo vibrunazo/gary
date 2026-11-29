@@ -932,3 +932,126 @@ Before Gary sees any lurker tech the belief sits at 0.03-0.07, the prior (spire 
   games came at 10:53 and 11:39). This is a play change, measured in games; it is the last of the three to try.
 - **Recommended:** A first. It is a bug in the data every learned layer reads, and it is race-agnostic. Its re-measure
   tells how much of (c) is left.
+
+## 13. Fix A + B: the detected view, the belief refitted, the re-audit (2026-11-28; 0 games)
+
+The user's go on §12.5's A and B, strictly 0 games. The deployed builds, TRUNK's pinned belief and parity are
+untouched.
+
+### 13.1 Fix A: the re-simulator's detected view (race-agnostic)
+
+- **resim/gary_resim.cpp** print_snapshot writes `seen_detected` beside `seen`: a cloaked or burrowed enemy unit is
+  counted only for a player who detects it, the rule of env/gary_env.cpp's visible_to
+  (`vis &= detected_flags | owner` when `u_cloaked || u_requires_detector`). `seen` is unchanged.
+- The binary was rebuilt (resim/build.bat). On a modern TvZ game its `seen`, units and commands are identical to the
+  stored dataset's; `seen_detected` differs in Lurkers alone, in 21 of 718 rows.
+- **ingest/macro_dataset.py** game_arrays keeps `seen_detected` in a game's arrays when the simulator writes it.
+- **train/plan_belief.py** has `--view sight|detected` (default sight, the old behavior): `seen_of()` reads the
+  chosen array and leaves out a game whose dataset lacks the detected view (counted and printed). The saved model and
+  the report record their view; `--gary` scoring reads the model's.
+- **The sightings needed no rebuild:** ingest/sighting_dataset.py re-plays through gary.env (`Game.scenario`) and
+  filters by visible_to (ingest/response_dataset.py `Seen`), so its states were already the detected view. The
+  all-era data/interim/sightings/TvZ_T.npz was reused.
+- **tests/test_resim_detection.py:** one modern replay of each of the 6 matchups and LC311b's Fighting Spirit 4005,
+  every 30 s from 4:00 to 12:00, for each player:
+  - `seen_detected` <= `seen` type by type;
+  - `seen_detected` equals play's view (gary.env's units visible_to the player) type by type, the turret subunits
+    aside (#50);
+  - only cloakable or burrowing types ever differ.
+  - Passes in all 7. Player-frames with an undetected unit in sight: TvT 9, PvT 10, PvP 8, TvZ 1, ZvZ 0, PvZ 0. The
+    drill has its two burrowed Lurkers at 8:00, seen 2, detected 0.
+- **The rebuild:** TvZ's macro dataset, both eras, 16,553 games, 0 failed, 40 min at 12 workers
+  (`python ingest/macro_dataset.py --matchup TvZ --force`).
+
+### 13.2 Fix B: the belief refitted on the detected view, in two variants
+
+Both are cross-fitted over both eras (`--oof --oof-all`) and saved (`--save`). They are not pinned.
+- **V1**, the detected view without sighting inputs: runs/plan_belief/TvZ_T_V1det_20261128.
+- **V2**, the detected view with them (`--sightings`, the features play's SightingState computes):
+  runs/plan_belief/TvZ_T_V2detsight_20261128.
+
+**Gate 1's guardrails** (held-out modern samples; the tech part, "other" left out, as plan_belief reports it):
+
+| | 4:00 Brier / ECE | 6:00 | 8:00 | Model - floor, tech, at 6:00 / 8:00 |
+|---|---|---|---|---|
+| Before (the sight view + sightings, TvZ_T_oofall_20261128) | 0.121 / 0.022 | 0.069 / 0.012 | 0.036 / 0.006 | -0.046 / -0.072 |
+| V1 | 0.123 / 0.024 | 0.071 / 0.011 | 0.036 / 0.008 | -0.045 / -0.072 |
+| V2 | 0.121 / 0.021 | 0.068 / 0.012 | 0.036 / 0.006 | -0.046 / -0.072 |
+
+- At 4:00 every variant is at the floor (+0.002, its interval over 0), as before: nothing tells the tech that early.
+- **Unlooked, the base rate:** with the main not looked at, mean P(lurker first) against the lurker-first share is:
+  - 0.064 / 0.059 (4:00), 0.064 / 0.060 (6:00) and 0.037 / 0.038 (8:00) for V1;
+  - 0.062 / 0.059, 0.061 / 0.059 and 0.035 / 0.039 for V2.
+  - No variant reads lurkers from an unlooked view.
+- **PREP_VS_LURKER's starts on the pros** (the pinned table, latched, each variant's cross-fitted odds;
+  train/directive_labels.py):
+
+| | False starts in modern spire-first games | Starts in lurker-first games, from Lurker Aspect |
+|---|---|---|
+| Before | 31 of 2,204 (1.4%) | 96 of 137 (70%), median +118 s |
+| V1 | 39 (1.8%) | 95 (69%), +115 s |
+| V2 | 37 (1.7%) | 97 (71%), +117 s |
+
+On the pros' own data the detected view changes almost nothing: their lurkers are mostly seen detected or for long.
+
+### 13.3 The re-audit on LC311b's 6 lurker-first games
+
+**Parity:**
+- The pinned model on the re-simulated **detected** view equals play's recorded P(lurker first) within 0.02 in **96
+  of 96** samples (largest gap 0.018). On the sight view it is 87 of 96.
+- §12's gaps were the sight view's: Fighting Spirit 4005 at 8:01 reads 0.86 on it and 0.08 detected (play 0.09);
+  Attitude 4005 0.68 and 0.43 (play 0.42).
+
+**P(lurker first) at 6:00 / 7:00 / 8:00 / 9:00 / 10:00** (play, the pinned model / V1 / V2 on the detected view):
+
+| Game (Lurker Aspect) | 6:00 | 7:00 | 8:00 | 9:00 | 10:00 |
+|---|---|---|---|---|---|
+| Attitude 4004 (5:01) | 0.15 / 0.15 / 0.17 | 0.58 / 0.64 / 0.71 | 0.48 / 0.56 / 0.65 | 0.49 / 0.61 / 0.64 | 0.61 / 0.70 / 0.76 |
+| Attitude 4005 (5:35) | 0.03 / 0.05 / 0.04 | 0.46 / 0.40 / 0.38 | 0.42 / 0.41 / 0.34 | 0.62 / 0.68 / 0.62 | 0.57 / 0.66 / 0.62 |
+| Fighting Spirit 4004 (5:08) | 0.30 / 0.34 / 0.50 | 0.29 / 0.32 / 0.41 | 0.16 / 0.23 / 0.31 | 0.48 / 0.83 / 0.80 | 0.42 / 0.54 / 0.55 |
+| Fighting Spirit 4005 (4:55) | 0.06 / 0.08 / 0.07 | 0.20 / 0.18 / 0.21 | 0.09 / 0.07 / 0.11 | 0.34 / 0.29 / 0.31 | 0.77 / 0.83 / 0.86 |
+| KnockOut 4004 (5:34) | 0.06 / 0.07 / 0.06 | 0.33 / 0.31 / 0.42 | 0.92 / 0.92 / 0.90 | 0.93 / 0.93 / 0.90 | 0.96 / 0.98 / 0.95 |
+| KnockOut 4005 (4:58) | 0.03 / 0.03 / 0.03 | 0.03 / 0.03 / 0.04 | 0.15 / 0.17 / 0.18 | 0.59 / 0.68 / 0.68 | 0.57 / 0.68 / 0.66 |
+
+**The trunk, re-played on these odds** (the pinned tables; the own state and the looked split as play recorded them):
+
+| | PREP_VS_LURKER starts | The cap could bind from | Turret orders it would refuse |
+|---|---|---|---|
+| The pinned model (play) | 3 of 6: 7:31, 8:31, 9:01 | 7:31, 8:31, 9:01 | 0 |
+| V1 | 4 of 6: the same, and Fighting Spirit 4004 at 7:31 | 7:31-9:03 | 0 |
+| V2 | 4 of 6: the same as V1 | 7:31-9:03 | 0 |
+
+- Gary's turrets in the window come at 6:01-7:00 in five of the games, before any start: Attitude 4004 6:07-6:59,
+  Fighting Spirit 4004 6:01-6:58, KnockOut 4005 6:44-6:48. No variant lets the cap bind before them.
+- **The Den-and-Lair input** isn't called for. Both are inputs already; with them seen V2 reads 0.17-0.50 where the
+  pinned model read 0.15-0.32. What holds the odds down is how little else of the Zerg Gary sees (§12.4), and that
+  is the same in every variant.
+
+### 13.4 Verdict
+
+- **Fix A: keep it.**
+  - It is a real, race-agnostic bug, now closed at the source, with its test. Play and training agree in 96 of 96
+    samples.
+  - The binary, the TvZ dataset with `seen_detected`, and `--view` are ready. Other matchups get the view as their
+    datasets are rebuilt.
+  - Which models move to the detected view (the macro model's seen inputs, the critics, placement) is a per-model
+    call, each with its own check.
+- **Fix B: a small, honest gain, not the fix for the lurker lag.**
+  - V2 is calibrated as before, its unlooked reads at the base rate, its false starts on the pros 1.7% (1.4% before).
+  - On the drills it reads lurkers 0.05-0.32 higher after 7:00 in 4 of 6 games. It adds one start (4 of 6) and moves
+    no turret.
+  - Pinning V2 into TRUNK is the user's call; this section recommends it only together with the next step, since
+    alone it doesn't change the drills' measure.
+- **Why the cap still can't act in the window:**
+  - Even on the pros' own data, the latched PREP_VS_LURKER starts a median +115-118 s after Lurker Aspect.
+  - Gary's turrets in these games come at +51 to +118 s.
+  - A belief-gated cap is too late even at the pros' speed. The turrets are the macro model's answer to the spire
+    prior (P(spire first) 0.85-0.96 to 6:00).
+- **Options for the user's call:**
+  - **a.** Accept the turret count: 7 against the pros' 5 (2-8), within their quartiles. Run the 48 without the cap,
+    §11.4's option A.
+  - **b.** Scouting (§12.5 C, games): a look at the main by about 5:00. The unscouted games (Fighting Spirit 4005,
+    KnockOut 4005) saw no Den or Lair by 10:00.
+  - **c.** Pin V2 with a or b.
+- **Recommended:** a, with V2 pinned (a 0-game change, its 8 drills to confirm nothing moves); b as the next lever
+  for the lurker answer's timing.

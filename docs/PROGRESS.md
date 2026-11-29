@@ -2308,6 +2308,25 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **Fix A + B: the re-simulator's detected view, the belief refitted, the re-audit (2026-11-28; 0 games;
+  docs/DIRECTIVES.md §13).**
+  - **A:** resim/gary_resim.cpp writes `seen_detected` beside `seen` (a cloaked or burrowed unit only once detected,
+    as gary_env's visible_to); the binary was rebuilt.
+    - tests/test_resim_detection.py: equal to play's view in one game of every matchup plus the drill.
+    - TvZ's macro dataset rebuilt for both eras (16,553 games, 40 min); train/plan_belief.py `--view detected`.
+    - The sightings were already the detected view (gary.env), so they were reused.
+  - **B:** the belief refitted on the detected view without (V1) and with sighting inputs (V2). Held-out tech Brier as
+    before (V2 0.121 / 0.068 / 0.036 at 4/6/8 min); unlooked at the base rate; false PREP_VS_LURKER starts in
+    spire-first pro games 1.8% and 1.7% (1.4% before). Not pinned.
+  - **The re-audit on LC311b:**
+    - parity 96 of 96 within 0.02 on the detected view (87 on the old view);
+    - V2 reads lurkers 0.05-0.32 higher after 7:00 in 4 of 6 games;
+    - PREP_VS_LURKER starts in 4 of 6, not 3, but the cap binds no earlier than 7:31, after Gary's 6:01-7:00
+      turrets.
+    - Even on the pros' data the start is +115 s after Lurker Aspect: a belief-gated cap can't act in the window.
+  - Tests: resim detection, trunk_modes, directives, trunk_faithful, pro_branch, smoke and parity (unchanged).
+  - **Options for the user's call:** keep A; pin V2 alongside a decision on the turret count (the 48 without the cap)
+    or scouting.
 - **The plan belief's lag in the told-lurker drills: the audit (2026-11-28; 0 games; docs/DIRECTIVES.md §12).** Read
   only.
   - **Method:** LC311b's 6 lurker-first games re-simulated through the training pipeline and scored with the pinned

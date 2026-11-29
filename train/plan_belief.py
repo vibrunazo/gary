@@ -98,9 +98,22 @@ def answers_read(seen_ever: np.ndarray) -> str:
     return "none"
 
 
+VIEWS = {"sight": "seen", "detected": "seen_detected"}   # --view: the dataset's array of what the player saw
+
+
+def seen_of(d, i: int, view: str):
+    """Player i's view of the enemy in a game's arrays: "sight" (seen: a unit in sight, burrowed or cloaked ones
+    included) or "detected" (seen_detected: those only once detected, as play sees them; docs/DIRECTIVES.md §13).
+    None where the dataset has no detected view (built before it)."""
+    key = VIEWS[view]
+    files = d.files if hasattr(d, "files") else d.keys()
+    return d[key][:, i] if key in files else None
+
+
 def load(job: tuple):
     """One game: (X seen, X true, times, read per sample, game end second) or None."""
-    path, i, enemy, own = job
+    path, i, enemy, own, *rest = job
+    view = rest[0] if rest else "sight"
     try:
         d = np.load(path)
     except Exception:
@@ -109,7 +122,9 @@ def load(job: tuple):
     n = len(frames)
     if n <= FIRST:
         return None
-    seen = d["seen"][:, i]
+    seen = seen_of(d, i, view)
+    if seen is None:                  # (no detected view in this game's arrays: left out, counted by the caller)
+        return None
     true = d["units"][:, 1 - i, :, 0]
     Xs = plan_features(seen, frames, enemy)
     Xt = plan_features(true, frames, enemy)
@@ -152,7 +167,8 @@ def gary_game(job: tuple):
     mirror Gary's side is A, the lower slot (eval/style_adherence.py). (Xs, idx, reads, tech_seen, plan, map, Gary's
     slot) or None."""
     from macro_dataset import RACES, game_arrays, run_resim
-    replay, race, enemy, map_name, matchup = job
+    replay, race, enemy, map_name, matchup, *rest = job
+    view = rest[0] if rest else "sight"
     try:
         lines = run_resim(str(Path(replay).resolve()))
     except Exception:  # noqa: BLE001 - one bad replay must not stop the batch
@@ -169,7 +185,9 @@ def gary_game(job: tuple):
     frames, n = d["frames"], len(d["frames"])
     if n <= FIRST:
         return None
-    seen = d["seen"][:, i]
+    seen = seen_of(d, i, view)
+    if seen is None:
+        return None
     Xs = plan_features(seen, frames, enemy)
     idx = np.arange(FIRST, min(n, LAST + 1), SAMPLE)
     ever = np.maximum.accumulate(seen.astype(np.int32), axis=0)
@@ -211,7 +229,7 @@ def score_gary(model_dir: Path, rounds: list[str], race: str, matchup: str, work
     clf, maps, names, floors, pro_tech = saved["model"], saved["maps"], saved["names"], saved["floors"], saved["tech_seen"]
     enemy = enemy_of(matchup, race)
     ids = {v: k for k, v in names.items()}
-    jobs = [(str(p), race, enemy, p.parent.name, matchup) for r in rounds
+    jobs = [(str(p), race, enemy, p.parent.name, matchup, saved.get("view", "sight")) for r in rounds
             for p in sorted((REPO / "runs" / "league" / r).rglob("*.rep"))]
     with ProcessPoolExecutor(workers) as pool:
         games = list(monitor.track(pool.map(gary_game, jobs), len(jobs), "Gary's games"))
@@ -342,6 +360,9 @@ def main() -> None:
                     help="with --oof: the folds over every game of both eras (not the modern ones alone, the old era then "
                          "training only), so every game's samples have cross-fitted odds; oof.npz holds them all "
                          "(docs/DIRECTIVES.md §9: the directives' labels for the old era). Scoring stays the modern games'")
+    ap.add_argument("--view", choices=sorted(VIEWS), default="sight",
+                    help="the player's view of the enemy: sight (the datasets' seen, burrowed and cloaked units in sight "
+                         "included) or detected (seen_detected: as play sees them; docs/DIRECTIVES.md §13)")
     ap.add_argument("--out")
     ap.add_argument("--gary", nargs="+", metavar="ROUND",
                     help="no training: score the model in --model on these league rounds (Gary's own games)")
@@ -361,7 +382,8 @@ def main() -> None:
     K = len(names)
     other = next((c for c, n in names.items() if n == "other"), None)
     with ProcessPoolExecutor(args.workers) as pool:
-        loaded = list(monitor.track(pool.map(load, [j[0] for j in jobs], chunksize=8), len(jobs), "games"))
+        loaded = list(monitor.track(pool.map(load, [(*j[0], args.view) for j in jobs], chunksize=8), len(jobs), "games"))
+    print(f"view {args.view}: {sum(1 for x in loaded if x is not None)} of {len(jobs)} games read", flush=True)
     counts = Counter(clean_name(j[3]) for j in jobs)        # (a map with MAP_MIN games its own category, the rest one:
     sights = None
     if args.sightings:                 # (gary/policy/sightings.py: where the player looked)
@@ -447,7 +469,8 @@ def main() -> None:
                 read_tech[te & at & (A["read"] == rd)] = share / share.sum()
     if oof is not None:
         preds.pop("ceiling")                                        # (not fitted with --oof)
-    report = {"games": int(len(games)), "modern_games": int(len(modern_games)), "names": names, "minutes": {}}
+    report = {"games": int(len(games)), "modern_games": int(len(modern_games)), "names": names, "minutes": {},
+              "view": args.view, "sightings": bool(args.sightings)}
     keep = scored & (A["y"] != other) if other is not None else scored
     for minute in MINUTES:
         sel = keep & (A["t"] == minute * 60)
@@ -488,7 +511,7 @@ def main() -> None:
                 c = np.bincount(tech_of[at & (A["read"] == rd)], minlength=len(tech_vals)) + 0.5
                 read_saved[str(minute)][rd] = (c / c.sum()).tolist()
         pickle.dump({"model": clf, "maps": maps, "names": names, "floors": floors, "tech_seen": tech,
-                     "read_tech": read_saved, "sightings": bool(args.sightings)},
+                     "read_tech": read_saved, "sightings": bool(args.sightings), "view": args.view},
                     open(out / "model.pkl", "wb"))
     (out / "report.json").write_text(json.dumps(report, indent=1), encoding="utf-8")
     if oof is not None:

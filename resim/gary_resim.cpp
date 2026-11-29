@@ -487,13 +487,20 @@ bool is_player(const state& st, int i) {
 constexpr int GRID = 16, GRID_CELLS = GRID * GRID, GRID_CHANNELS = 7;
 
 void print_snapshot(const state& st, const replay_state& rst, counting_replay_functions& f) {
-	// What each player can see of everyone else's units right now (fog of war).
-	std::map<int, int> seen[8];
+	// What each player can see of everyone else's units right now (fog of war). seen: the players whose sight covers
+	// the unit (the sprite's visibility alone: a burrowed lurker counts for anyone near); seen_detected: as play sees it
+	// (env/gary_env.cpp visible_to), a cloaked or burrowed unit only for the players who detect it (docs/DIRECTIVES.md
+	// §12-13: the datasets' seen counted undetected burrowed and cloaked units, which play never shows)
+	std::map<int, int> seen[8], seen_detected[8];
 	for (int o = 0; o != 8; ++o) {
 		for (const unit_t* u : ptr(st.player_units[o])) {
 			if (!u->sprite || f.us_hidden(u)) continue;
+			int vis = u->sprite->visibility_flags;
+			int det = vis;
+			if (f.u_cloaked(u) || f.u_requires_detector(u)) det &= (int)(u->detected_flags & 0xff) | (1 << o);
 			for (int p = 0; p != 8; ++p) {
-				if (p != o && (u->sprite->visibility_flags & (1 << p))) ++seen[p][(int)u->unit_type->id];
+				if (p != o && (vis & (1 << p))) ++seen[p][(int)u->unit_type->id];
+				if (p != o && (det & (1 << p))) ++seen_detected[p][(int)u->unit_type->id];
 			}
 		}
 	}
@@ -559,6 +566,13 @@ void print_snapshot(const state& st, const replay_state& rst, counting_replay_fu
 		out += "],\"seen\":{";
 		bool first_seen = true;
 		for (auto& kv : seen[p]) {
+			if (!first_seen) out += ',';
+			first_seen = false;
+			out += "\"" + std::to_string(kv.first) + "\":" + std::to_string(kv.second);
+		}
+		out += "},\"seen_detected\":{";
+		first_seen = true;
+		for (auto& kv : seen_detected[p]) {
 			if (!first_seen) out += ',';
 			first_seen = false;
 			out += "\"" + std::to_string(kv.first) + "\":" + std::to_string(kv.second);
