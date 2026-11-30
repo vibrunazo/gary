@@ -2308,6 +2308,20 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **Phase 3 step 2 and closure: the own-state fields tried, none adopted (2026-11-30; 0 games; docs/PHASE3_AUDIT.md
+  §5).** eval/table_fields.py on the audit's folds and on Gary's own games (RA314a, LC311b, HP315p/b/c).
+  - **Held out**, log-loss v1 / + own style (v2a) / + style and coarse economy (v2b): `PREP_VS_LURKER` 0.561 / 0.514 /
+    0.485 (AUC 0.749 / 0.794 / 0.825), spire-first false starts 2.3% / 2.1% / 2.0%; `PREP_VS_MUTA` 0.477 / 0.450 /
+    0.421 (AUC 0.775 / 0.809 / 0.843), its false "on" in lurker-first games 100% / 96% / 89%. Every gain's interval
+    above 0.
+  - **Gary's games:** lurker v2a loses LC311b's style-3 lurker start (9:00 to never); v2b with b_rank's and c_rank's SCV
+    shortfall 4/6 to 3/6 starts, 45 s later; muta v2a delays a style-3 spire-first read 2:30 to 4:30, v2b never on.
+    HP315b/c: no suppression (the muta read on more). Every difference is style 3, where the pros' answers come on their
+    plan's clock, not the belief's.
+  - **The decision (the rule as written):** none adopted; TRUNK keeps v1, play and parity unchanged. In, optional and
+    versioned: `train/pro_branch.py --fields` (v1 rebuilt identically), the scorer's fields where a table names them,
+    `OwnContext.style`, `ProFrequencyScorer.read`, `feature_set` in every branch_select, Coach's words for a v2 cell;
+    tests/test_table_fields.py. Phase 3 closed, no discovery loop.
 - **Phase 2 closed; Phase 3 step 1, the offline ceiling audit (2026-11-29/30; 0 games; docs/PHASE3_AUDIT.md).**
   eval/ceiling_audit.py (race- and matchup-parameterized; tests/test_ceiling_audit.py) on 2,422 held-out modern TvZ
   games, 36,998 moments, the V2 belief's own game-level folds; the decision rule written first.

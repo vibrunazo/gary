@@ -154,3 +154,109 @@ sighting cover, map and spawn distance. They are ranked by a depth-3 tree on the
 
 **Not done here:** value.py's critic on these folds; SHAP-style attribution on the ceiling (the trees answered); other
 matchups. Each needs an out-of-fold belief and a sighting dataset first.
+
+## 5. Step 2: the own-state fields, held out and on Gary's games (2026-11-30; 0 games)
+
+The user's call: option 1 above. Own style, and a coarse own economy, are each tried as a table field. A field is
+adopted only if:
+- it improves held-out log-loss and Brier meaningfully; and
+- it doesn't suppress or delay a directive on Gary's own games (b_rank and c_rank included), nor inflate spire-first
+  false starts.
+
+`eval/table_fields.py` (runs/ceiling/fields_TvZ_T_20261130.json, runs/table_fields_TvZ_T.log; about 140 s).
+
+**The feature sets** (train/pro_branch.py FIELD_SETS; the backoff tries the new fields first and ends on v1's levels,
+so a moment without them reads exactly v1's cells):
+- **v1:** belief, looked, own chain or ring position, minute (the pinned tables' fields);
+- **v2a:** + own style (taxonomy v2's id; in play the macro tracker's style);
+- **v2b:** + own style and a coarse own economy: bases for `PREP_VS_MUTA` (Command Centers: 1, 2, 3+), SCVs for
+  `PREP_VS_LURKER` (under 20, 20-29, 30+).
+
+### 5.1 Held out (the audit's moments and folds; the trunk's own read: the finest cell with 25 games, the take against the low-belief contrast)
+
+| Branch | Set | Log-loss | Brier | AUC | Read with the new field | Gain vs v1 (90% interval) | Taken in lurker-first games (137) | Taken in spire-first games (2,204) |
+|---|---|---|---|---|---|---|---|---|
+| `PREP_VS_LURKER` | v1 | 0.561 | 0.189 | 0.749 | — | — | 72.3% | 2.3% (false starts) |
+| | v2a | 0.514 | 0.169 | 0.794 | 99% | 0.047 [0.043, 0.051] | 71.5% | 2.1% |
+| | v2b | 0.485 | 0.158 | 0.825 | 99% | 0.076 [0.070, 0.081] | 73.7% | 2.0% |
+| `PREP_VS_MUTA` | v1 | 0.477 | 0.158 | 0.775 | — | — | 100% (false on) | 100% |
+| | v2a | 0.450 | 0.147 | 0.809 | 98% | 0.027 [0.020, 0.032] | 95.6% | 99.2% |
+| | v2b | 0.421 | 0.137 | 0.843 | 98% | 0.056 [0.047, 0.064] | 89.1% | 97.5% |
+
+- Held out, both fields pass: every gain's interval is well above 0, and false starts don't rise (lurker 2.3% to
+  2.0-2.1%; the muta read's false "on" falls).
+- The muta read is on at the first sample (2:30) in nearly every pro game under every set: as an observe read it is
+  close to always on.
+
+### 5.2 On Gary's own games (each set's table on every modern game, read at Gary's belief samples)
+
+The inputs: play's plan_belief records; own style from the game's first chat; chains and ring from the replay's build
+items; Command Centers and SCVs from the re-simulated replay. Each cell below is the games where the branch is taken,
+then the median first take.
+
+| Round (games; the enemy's plans) | `PREP_VS_LURKER` v1 / v2a / v2b | `PREP_VS_MUTA` v1 / v2a / v2b (by 8:00) |
+|---|---|---|
+| RA314a (48; 38 spire-first, 4 lurker-first) | spire-first 4/38 in all three; lurker-first 1/4 @8:30 in all | spire-first 38/38, 38/38, **37/38**; lurker-first 4/4 @2:30, 4/4 @4:30, 2/4 |
+| LC311b (8; 6 lurker-first) | lurker-first 4/6 @8:00, **3/6** @7:30, 4/6 @7:15 | lurker-first 6/6, 6/6, 4/6 |
+| HP315p (8 spire-first, pro hands) | 0/8 in all | 8/8 in all (samples on 0.92 / 0.96 / 0.93) |
+| HP315b (8, b_rank) | 0/8 in all | 8/8 in all (0.94 / 0.97 / 1.00) |
+| HP315c (8, c_rank) | 0/8 in all | 8/8 in all (0.93 / 0.99 / 1.00) |
+
+**The slower hands' economy, counterfactually.** HP315 has no lurker-first game, so the lurker branch's SCV field was
+also read on every round with Gary's SCVs scaled to G4's 5-10 minute shortfall (×0.79 for b_rank, ×0.67 for c_rank):
+- LC311b's lurker-first starts fall from 4/6 (@7:15) to **3/6 (@8:00)** under both;
+- RA314a's spire-first false starts fall from 4/38 to 3/38 and 0/38.
+- So the SCV field gates the lurker branch on Gary's economy: with fewer SCVs it starts less and later.
+
+**Game by game, where the sets differ** (eval/table_fields.py's per-game read):
+- **Lurker, v2a:** the game lost is LC311b's KnockOut seed 4005, style 3 (Factory and Starport): v1 started at 9:00,
+  v2a never. Style-1 games keep or advance their starts (8:30 to 8:00 on KnockOut 4004).
+- **Muta, v2a:** RA314a's Radeon seed 4005 (style 3, spire-first) comes on at 4:30 in place of 2:30.
+  - Within style 3, the pros' Engineering Bay and turrets come about as often at a high spire belief as at a low one
+    (v2b's style-3 one-base cells: P_pro 0.20 to 0.70 from 2:30 to 6:00, against their contrast's interval top 0.57),
+    so the matched contrast holds the read back.
+  - With v2b (bases), the same game never comes on.
+- Every difference is style 3. In that style the pros build these items on their own plan's clock, whatever they
+  believe of the Zerg, so the matched contrast finds no belief effect and the trunk passes. That is faithful to the
+  pros, and it is a suppression on Gary's games.
+
+### 5.3 The decision (the rule above, applied as written)
+
+| Field | Held out | Gary's games | Decision |
+|---|---|---|---|
+| `PREP_VS_LURKER` + own style (v2a) | +0.047 nats, AUC +0.045, false starts 2.3% to 2.1% | one lurker-first start lost (LC311b, style 3: 9:00 to never) | **rejected:** it suppresses |
+| `PREP_VS_LURKER` + style + SCVs (v2b) | +0.076, AUC +0.076 | as v1 with pro hands (4/6, earlier); with b_rank's and c_rank's SCVs 3/6 and 45 s later | **rejected:** it suppresses under the slower hands |
+| `PREP_VS_MUTA` + own style (v2a) | +0.027, AUC +0.034, fewer false "on" | one spire-first game's read delayed 2:30 to 4:30 (style 3); none under b_rank or c_rank (on more) | **rejected:** it delays (the read is observe-only and the caps are off, so play itself wouldn't change) |
+| `PREP_VS_MUTA` + style + bases (v2b) | +0.056, AUC +0.068 | one spire-first game never on (RA314a, style 3) | **rejected:** it suppresses |
+
+**Nothing is pinned.**
+- TRUNK keeps the v1 tables; gt1dev plays exactly as gt0.57dev, and parity is unchanged.
+- The machinery is in, optional and versioned, for a later call:
+  - `train/pro_branch.py --fields v1|v2a|v2b` (v1 rebuilt identically: all 162 cells of the pinned muta table match);
+  - `FIELD_SETS`, `backoff_with`, `build_cells`, `ECO` (race-keyed counts);
+  - the scorer's fields read only where a table's meta names them (`fields_extra`, `eco`), "?" where unknown, falling
+    back to v1's levels;
+  - `OwnContext.style`;
+  - `ProFrequencyScorer.read` (one read for play and the offline checks);
+  - `state_of` round-trips the fields for tests/test_trunk_faithful.py;
+  - every branch_select record carries `feature_set` (now "v1"; docs/ARCHITECTURE.md §7.6 step 5);
+  - Coach words a v2 cell ("playing standard bio", "on 2 bases", "20-29 SCVs");
+  - tests/test_table_fields.py.
+
+**What it means.** The residual the ceiling found is real and nameable (§3-4), but closing it means following the
+pros' own-tempo conditioning. In style 3 the pros' answers come on their plan's clock, not their belief's. For Gary
+that would switch off the trunk's answer exactly where its macro model is least likely to give it alone. The trunk's
+job (an answer to what the belief says) and the pros' frequencies part company there; the fields stay out until that
+is settled.
+- One way to settle it would be an own-style field in the scorer only (P_pro) with the contrast kept style-blind. That
+  changes the take rule's meaning, so it is the user's call, not adopted here.
+
+### 5.4 Phase 3 closed
+
+- Step 1 (the ceiling audit) found an own-state residual and no unexplained enemy-side concept.
+- Step 2 tested the two nameable fields that close it, and the safety rule kept both out.
+- No out-of-distribution concept-discovery loop was triggered. Phase 3 is closed with the audit's tools
+  (eval/ceiling_audit.py, eval/table_fields.py) and the field machinery in place, off.
+- Next, on the user's call: the proven trunk in a second matchup (PvZ or ZvT: its plan belief's out-of-fold run and
+  sighting dataset first, then this audit with `--matchup`/`--race`), or live SC:R human play-testing against
+  gt0.57dev.

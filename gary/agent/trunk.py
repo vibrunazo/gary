@@ -194,7 +194,8 @@ class Trunk:
         res = frozenset(g.race.tech_names.get(t, str(t)) for t in g.researched)
         return OwnContext(obs["frame"], g.race.letter, g.enemy.race if getattr(g, "enemy", None) is not None else None, g.matchup,
                           self.belief.map_name, dict(units), res, int(me.get("minerals", 0)), int(me.get("gas", 0)),
-                          int(me.get("supply_used", 0)), int(me.get("supply_max", 0)))
+                          int(me.get("supply_used", 0)), int(me.get("supply_max", 0)),
+                          getattr(getattr(g.macro, "tracker", None), "style", None) if g.macro is not None else None)
 
     def _item(self, name: str) -> tuple[int, int] | None:
         """(act, id) of an item by the race's names."""
@@ -244,6 +245,7 @@ class Trunk:
                           backoff=s.level, threshold=thr, contrast_p=s.base_p, contrast_hi=s.base_hi,
                           contrast_cell=s.base_cell,
                           table=self.scorer.tables[c.name]["name"],
+                          feature_set=meta.get("feature_set", "v1"),      # (docs/ARCHITECTURE.md §7.6 step 5)
                           pro_won_if_taken=s.pro_won_if_taken, pro_won_if_not=s.pro_won_if_not,
                           note="P_pro decides; the pros' win rates are context only", mode=self.modes[c.name])
             out.append(r)

@@ -113,6 +113,16 @@ class ProFrequencyScorer:
                 out[letter] = k
         else:                                      # (step 7b's table: one chain, by stage)
             out["stage"] = 2 if ctx.units.get("Machine Shop", 0) else 1 if ctx.units.get("Factory", 0) else 0
+        # a v2 table's own-state fields (train/pro_branch.py FIELD_SETS, docs/PHASE3_AUDIT.md §5), only where its meta
+        # names them: own style, and a coarse own economy counted by the race's names; "?" where unknown (no cell has
+        # it: the backoff reads v1's levels)
+        for name in meta.get("fields_extra", ()):
+            if name == "style":
+                st = getattr(ctx, "style", None)
+                out["style"] = st if st is not None else "?"
+            elif name == "eco" and (spec := meta.get("eco")):
+                n = sum(ctx.units.get(x, 0) for x in spec["count"])
+                out["eco"] = int(np.searchsorted(spec["buckets"], n, side="right"))
         return out
 
     @staticmethod
@@ -127,10 +137,10 @@ class ProFrequencyScorer:
         """The contrast cell: at the scored cell's level ("same"), or the most specific with min_n games ("finest")."""
         c = {**f, **meta.get("contrast", {})}
         if meta.get("contrast_level", "same") == "same":
-            key = "|".join(f"{k}={c[k]}" for k in meta["backoff"][level])
+            key = "|".join(f"{k}={c.get(k, '?')}" for k in meta["backoff"][level])
             return {**cells[key], "key": key} if key in cells else None
         for keys in meta["backoff"]:
-            key = "|".join(f"{k}={c[k]}" for k in keys)
+            key = "|".join(f"{k}={c.get(k, '?')}" for k in keys)
             cell = cells.get(key)
             if cell is not None and cell["games"] >= meta["min_n"]:
                 return {**cell, "key": key}
@@ -145,6 +155,19 @@ class ProFrequencyScorer:
             return {**f, "a": RING_HAD - 1}
         letters = [l for l, _ in zip("abcdefgh", meta.get("chains", []))]
         return {**f, letters[-1]: len(meta["chains"][-1]) - 1} if letters else f
+
+    @staticmethod
+    def read(meta: dict, cells: dict, f: dict):
+        """A moment's cell from its fields: the finest backoff level whose cell has min_n games, its contrast, and the
+        take ((key, level, cell, contrast, take), or None: not enough evidence at the root). The same read for play
+        and for the offline checks (eval/table_fields.py)."""
+        for level, keys in enumerate(meta["backoff"]):
+            key = "|".join(f"{k}={f.get(k, '?')}" for k in keys)
+            cell = cells.get(key)
+            if cell is not None and cell["games"] >= meta["min_n"]:
+                base = ProFrequencyScorer.contrast(meta, cells, f, level)
+                return key, level, cell, base, cell["p"] >= meta["threshold"] and base is not None and cell["lo"] > base["hi"]
+        return None
 
     def score(self, belief, strategy, ctx, candidates, at_last: bool = False):
         """at_last: where the table has no moment, score the cell one step short of it (last_moment) rather than say
@@ -163,19 +186,15 @@ class ProFrequencyScorer:
             elif self.done(meta, f):
                 out[c.name] = NotEnoughEvidence("pro_freq_table", f"{c.name}: every chain had, the pros' table has no moment")
                 continue
-            for level, keys in enumerate(meta["backoff"]):
-                key = "|".join(f"{k}={f[k]}" for k in keys)
-                cell = cells.get(key)
-                if cell is not None and cell["games"] >= meta["min_n"]:
-                    base = self.contrast(meta, cells, f, level)
-                    out[c.name] = BranchScore(cell["p"], cell["lo"], cell["hi"], cell["games"], key, level,
-                                              cell["pro_won_if_taken"], cell["pro_won_if_not"],
-                                              base["p"] if base else None, base["hi"] if base else None,
-                                              cell["p"] >= meta["threshold"] and base is not None and cell["lo"] > base["hi"],
-                                              base["key"] if base else None)
-                    break
+            read = self.read(meta, cells, f)
+            if read is not None:
+                key, level, cell, base, take = read
+                out[c.name] = BranchScore(cell["p"], cell["lo"], cell["hi"], cell["games"], key, level,
+                                          cell["pro_won_if_taken"], cell["pro_won_if_not"],
+                                          base["p"] if base else None, base["hi"] if base else None, take,
+                                          base["key"] if base else None)
             else:
-                root = cells.get("|".join(f"{k}={f[k]}" for k in meta["backoff"][-1]))
+                root = cells.get("|".join(f"{k}={f.get(k, '?')}" for k in meta["backoff"][-1]))
                 out[c.name] = NotEnoughEvidence("pro_freq_table", f"{c.name}: n {root['games'] if root else 0} under "
                                                                   f"{meta['min_n']} at the root cell")
         return out
@@ -209,9 +228,16 @@ def state_of(meta: dict, fields: dict, p_tech: float | None = None):
     units, research = {}, set()
     own = meta.get("own_state") or {}
     ring = own.get("kind") == "ring"
-    if ring:                                       # (one town hall: the ring's units by position)
+    eco = meta.get("eco") if "eco" in fields and fields["eco"] != "?" else None
+    n_eco = None
+    if eco is not None:                            # (the bucket's floor; its first bucket's top)
+        e = int(fields["eco"])
+        n_eco = eco["buckets"][e - 1] if e > 0 else max(1, eco["buckets"][0] - 1)
+        units.update({eco["count"][0]: n_eco})
+    if ring:                                       # (the ring's units by position against its town halls)
         a = int(fields.get("a", 0))
-        units = {own["per"][0]: 1, **({own["first"]: 1, own["unit"]: a - 1} if a else {})}
+        halls = n_eco if eco is not None and eco["count"][0] in own["per"] else 1
+        units.update({own["per"][0]: halls, **({own["first"]: 1, own["unit"]: halls * (a - 1)} if a else {})})
     for letter, chain in zip("abcdefgh", [] if ring else meta.get("chains", [])):
         for item in chain[:int(fields.get(letter, 0))]:
             if item in ("Siege Mode", "Tank Siege Mode"):
@@ -219,7 +245,9 @@ def state_of(meta: dict, fields: dict, p_tech: float | None = None):
             else:
                 units[item] = 1
     belief = NS(tech_probs={meta["tech"]: p}, sightings=NS(looked=bool(int(fields.get("looked", 0)))))
-    ctx = NS(frame=int((mins[j] + mins[j + 1]) / 2 * 24), units=units, researched=frozenset(research))
+    style = fields.get("style")
+    ctx = NS(frame=int((mins[j] + mins[j + 1]) / 2 * 24), units=units, researched=frozenset(research),
+             style=None if style in (None, "?") else int(style))
     return belief, ctx
 
 

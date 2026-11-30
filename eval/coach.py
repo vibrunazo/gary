@@ -294,6 +294,30 @@ def _table(name: str | None) -> dict | None:
     return json.loads(p.read_text(encoding="utf-8"))["meta"] if p.exists() else None
 
 
+def _style_name(meta: dict, style: str) -> str:
+    """An own style by its name in the matchup's catalogue (gary/styles.py), else by its number."""
+    try:
+        from gary.styles import catalog
+        c = catalog(meta.get("matchup", ""), meta.get("race", ""))
+        return c["names"][int(style)] if c and int(style) in c["names"] else f"style {style}"
+    except Exception:  # noqa: BLE001 - words only
+        return f"style {style}"
+
+
+def _eco_words(spec: dict, i: int) -> str:
+    """A coarse economy bucket in words: "on 2 bases", "20-29 SCVs" (train/pro_branch.py ECO)."""
+    b = spec["buckets"]
+    unit = "base" if spec.get("name") == "bases" else spec["count"][0]
+    lo, hi = ([None] + b)[i], (b + [None])[i]
+    if spec.get("name") == "bases":
+        n = lambda k: f"{k} base{'s' if k != 1 else ''}"
+        if hi is None:
+            return f"on {lo}+ bases"
+        lo = 1 if lo is None else lo
+        return f"on {n(lo)}" if hi == lo + 1 else f"on {lo}-{hi - 1} bases"
+    return f"under {hi} {unit}s" if lo is None else f"{lo}+ {unit}s" if hi is None else f"{lo}-{hi - 1} {unit}s"
+
+
 def _cell_words(cell: str | None, meta: dict | None) -> str:
     """A table cell's key in words: how likely the tech was thought, whether the main was scouted, what of each chain
     Gary had, the time; "" when there is no cell."""
@@ -315,6 +339,10 @@ def _cell_words(cell: str | None, meta: dict | None) -> str:
             if letter in kv:
                 k = int(kv[letter])
                 out.append(f"{listing(chain[:k])} built" if k else f"no {chain[0]} yet")
+        if "style" in kv and kv["style"] != "?":          # (a v2 table's own style, docs/PHASE3_AUDIT.md §5)
+            out.append(f"playing {_style_name(meta, kv['style'])}")
+        if "eco" in kv and kv["eco"] != "?" and meta.get("eco"):
+            out.append(_eco_words(meta["eco"], int(kv["eco"])))
         if "minute" in kv:
             m = [clock(x * 24) for x in meta["minutes"]]
             i = int(kv["minute"])

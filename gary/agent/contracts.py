@@ -42,6 +42,7 @@ class OwnContext:
     gas: int
     supply_used: int
     supply_max: int
+    style: int | None = None                    # own opening style (the race's taxonomy id; None: none or unknown)
 
 
 @dataclass(frozen=True)

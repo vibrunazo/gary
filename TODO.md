@@ -156,11 +156,14 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
     Open: the hit-reaction measure (unresolved on 8 games), the economy's upkeep under slower hands.
   - **Phase 2 closed (2026-11-29):** intent and ordercommit (gt0.56dev), answers.py retired with the V2 belief and
     the directives (gt0.57dev), the detected-view parity fix, the early G4 check.
-- **Phase 3 (open since 2026-11-29):** step 1, the offline ceiling audit, **done 2026-11-30** (docs/PHASE3_AUDIT.md,
+- **Phase 3 (completed 2026-11-30):** step 1, the offline ceiling audit, **done 2026-11-30** (docs/PHASE3_AUDIT.md,
   eval/ceiling_audit.py, 0 games): the trunk's tables trail the ceiling by 0.14 / 0.13 nats a moment (AUC +0.13), and
   the gap is the player's own state (own style, Factories, SCVs; Command Centers, supply: 61% / 63% closed). Verdict:
   adopt those facts on a held-out check, no discovery loop. Next on the user's call: the own-state fields (0 games),
   a second matchup's trunk (its own audit first), or live play-testing.
+  Step 2 (2026-11-30, §5): own style and coarse economy gain held out but suppress or delay directives on Gary's
+  style-3 games (and the SCV field under slower hands): none adopted, the machinery in and off. **Phase 3 closed
+  (2026-11-30).** Next on the user's call: a second matchup's trunk, or live SC:R play-testing against gt0.57dev.
 - **The army (narrowed in round two):** no hold on the commit model's commitments (measured as not missing); the retreat
   hold (option `retreathold`) as a pipe fix: 16 games 2026-11-24, retreats made/asked 0.13 to 0.26 (the pros 0.78), as
   written, but the units no farther from the enemy 2 s later than without it (eval/retreat_gain.py); kept off, for the

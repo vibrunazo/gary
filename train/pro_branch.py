@@ -82,6 +82,64 @@ TURRET_CAP_BELIEF = 0.5                   # ...at P(lurker first) this high or m
 OWN_STATE = {"PREP_VS_MUTA": {"kind": "ring", "first": "Engineering Bay", "unit": "Missile Turret",
                               "per": ["Command Center"]}}
 UNIT_CAPS = {"PREP_VS_LURKER": {"unit": "Missile Turret", "unless_active": ["PREP_VS_MUTA"]}}
+# --fields (Phase 3 step 2, docs/PHASE3_AUDIT.md §5; ARCHITECTURE.md §7.6 step 5: the feature set versioned in the
+# table's meta and every branch_select record): own-state fields the ceiling audit found the tables missing, each
+# optional (a moment without it reads the v1 levels: the backoff tries the fields first, then drops them). "style": the
+# player's own opening style (taxonomy v2's id; play's macro tracker style, OwnContext.style); "eco": a coarse own-economy
+# bucket, its count by the race's names (play's OwnContext.units), per branch. A missing value is "?" (no cell).
+FIELD_SETS = {"v1": (), "v2a": ("style",), "v2b": ("style", "eco")}
+ECO = {"PREP_VS_MUTA": {"name": "bases", "count": {"T": ["Command Center"], "Z": ["Hatchery", "Lair", "Hive"],
+                                                   "P": ["Nexus"]}, "buckets": [2, 3]},
+       "PREP_VS_LURKER": {"name": "workers", "count": {"T": ["SCV"], "Z": ["Drone"], "P": ["Probe"]},
+                          "buckets": [20, 30]}}
+UNKNOWN = "?"
+
+
+def backoff_with(extra: tuple, base=BACKOFF) -> tuple:
+    """The backoff with extra fields: every base level with all of them, then with one fewer (the last dropped first), and
+    the base itself last (v1's levels: a moment without the fields reads the same cells as v1)."""
+    out = []
+    for k in range(len(extra), 0, -1):
+        out += [tuple(extra[:k]) + tuple(level) for level in base]
+    return tuple(out) + tuple(tuple(level) for level in base)
+
+
+def eco_bucket(spec: dict, n: float | None) -> int | str:
+    return UNKNOWN if n is None else int(np.searchsorted(spec["buckets"], n, side="right"))
+
+
+def wilson(p: float, n: int, z: float = 1.96) -> tuple[float, float]:
+    den = 1 + z * z / n
+    mid = (p + z * z / (2 * n)) / den
+    half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / den
+    return max(0.0, mid - half), min(1.0, mid + half)
+
+
+def build_cells(moments, backoff) -> dict:
+    """The table's cells from moments (fields, yes, game, won): per backoff level's key, P(yes) with its Wilson interval
+    on games (a game's rows aren't independent), games, rows and the pros' win rates (context only). A level whose
+    fields hold UNKNOWN gets no cell from that moment."""
+    cells = defaultdict(lambda: {"rows": 0, "yes": 0, "games": set(), "won_yes": [0, 0], "won_no": [0, 0]})
+    for fields, yes, rel, won in moments:
+        for level in backoff:
+            if any(fields.get(k, UNKNOWN) == UNKNOWN for k in level):
+                continue
+            c = cells[key_of(fields, level)]
+            c["rows"] += 1
+            c["yes"] += int(yes)
+            c["games"].add(rel)
+            w = c["won_yes"] if yes else c["won_no"]
+            w[0] += int(won)
+            w[1] += 1
+    table = {}
+    for k, c in cells.items():
+        n = len(c["games"])
+        p = c["yes"] / c["rows"]
+        lo, hi = wilson(p, n)
+        table[k] = {"p": round(p, 3), "lo": round(lo, 3), "hi": round(hi, 3), "games": n, "rows": c["rows"],
+                    "pro_won_if_taken": round(c["won_yes"][0] / c["won_yes"][1], 3) if c["won_yes"][1] else None,
+                    "pro_won_if_not": round(c["won_no"][0] / c["won_no"][1], 3) if c["won_no"][1] else None}
+    return table
 
 
 def bucket(p: float) -> int:
@@ -168,6 +226,9 @@ def main() -> None:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--branch", default=BRANCH, choices=sorted(BRANCHES))
     ap.add_argument("--turret-caps", action="store_true", help="also the pros' turrets by the minute under a lurker belief")
+    ap.add_argument("--fields", default="v1", choices=sorted(FIELD_SETS),
+                    help="the feature set (FIELD_SETS): v1; v2a + own style; v2b + own style and the branch's coarse "
+                         "economy (from the build orders: bases only; eval/table_fields.py reads workers offline)")
     args = ap.parse_args()
     if args.pin:
         meta = pin(Path(args.pin), Path(args.out), Path(args.caps_from) if args.caps_from else None)
@@ -186,6 +247,15 @@ def main() -> None:
     p_branch = d["odds"][:, np.array([parts(n)[2] == tech for n in names])].sum(1)
     sd = np.load(data_root() / "interim" / "sightings" / f"{args.matchup}_{args.race}.npz")
     looked = {(str(r), int(s), int(t)): is_looked(f) for r, s, t, f in zip(sd["rel_path"], sd["slot"], sd["t"], sd["features"])}
+    extra = FIELD_SETS[args.fields]
+    eco = ECO.get(args.branch) if "eco" in extra else None
+    if eco is not None and eco["name"] != "bases":
+        sys.exit(f"--fields {args.fields}: {args.branch}'s economy ({eco['name']}) isn't in the build orders; "
+                 "eval/table_fields.py reads it offline")
+    styles = {}
+    if "style" in extra:
+        tax = json.load(open(REPO / "data" / "interim" / "taxonomy" / "v2" / f"{args.matchup}_{args.race}.json", encoding="utf-8"))
+        styles = tax["assignments"]
     games, jobs, ring = {}, [], {}
     names = {REPLAY_NAMES.get(n, n): n for ch in CHAINS for n in ch}
     for line in open(data_root() / "interim" / "build_orders.jsonl", encoding="utf-8"):
@@ -198,6 +268,9 @@ def main() -> None:
             if n is not None and n != "Science Vessel" and n not in have:
                 have[n] = it["frame"]
         games[r["rel_path"]] = (have, bool(r.get("won")))
+        if "style" in extra:
+            st = styles.get(f"{r['rel_path']}|{r['player']}")
+            styles[r["rel_path"]] = int(st) if st is not None else UNKNOWN
         built = [it for it in r["items"] if it.get("conf") in ("confirmed", "ordered")]
         ring[r["rel_path"]] = {"Engineering Bay": min((it["frame"] for it in built if it["name"] == "Engineering Bay"), default=1e12),
                                "turrets": sorted(it["frame"] for it in built if it["name"] == "Missile Turret"),
@@ -208,8 +281,8 @@ def main() -> None:
         for (rel, _, _), f in zip(jobs if spec["kind"] == "chains" else [], pool.map(vessels, jobs if spec["kind"] == "chains" else [], chunksize=16)):
             if f is not None:
                 games[rel][0]["Science Vessel"] = f
-    cells = defaultdict(lambda: {"rows": 0, "yes": 0, "games": set(), "won_yes": [0, 0], "won_no": [0, 0]})
-    used, skipped = 0, defaultdict(int)
+    moments, used, skipped = [], 0, defaultdict(int)
+    backoff = backoff_with(extra)
     for rel, slot, t, p in zip(d["rel_path"], d["slot"], d["t"], p_branch):
         rel, slot, t = str(rel), int(slot), int(t)
         if rel not in games:
@@ -234,27 +307,13 @@ def main() -> None:
             yes = f < have.get(CHAINS[j][pos[j]], 1e12) <= f + 24 * WINDOW_S
         fields = {"belief": bucket(float(p)), "looked": int(looked[(rel, slot, t)]), "a": pos[0], "b": pos[1],
                   "minute": int(np.searchsorted(minutes, t, side="right"))}
+        if "style" in extra:
+            fields["style"] = styles.get(rel, UNKNOWN)
+        if eco is not None:
+            fields["eco"] = eco_bucket(eco, 1 + sum(1 for x in ring[rel]["cc"] if x <= f))
         used += 1
-        for level in BACKOFF:
-            c = cells[key_of(fields, level)]
-            c["rows"] += 1
-            c["yes"] += int(yes)
-            c["games"].add(rel)
-            w = c["won_yes"] if yes else c["won_no"]
-            w[0] += int(won)
-            w[1] += 1
-    table = {}
-    for k, c in cells.items():
-        n = len(c["games"])
-        p = c["yes"] / c["rows"]
-        z = 1.96                                        # (Wilson, on games: rows of one game aren't independent)
-        den = 1 + z * z / n
-        mid = (p + z * z / (2 * n)) / den
-        half = z * np.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / den
-        table[k] = {"p": round(p, 3), "lo": round(max(0.0, mid - half), 3), "hi": round(min(1.0, mid + half), 3),
-                    "games": n, "rows": c["rows"],
-                    "pro_won_if_taken": round(c["won_yes"][0] / c["won_yes"][1], 3) if c["won_yes"][1] else None,
-                    "pro_won_if_not": round(c["won_no"][0] / c["won_no"][1], 3) if c["won_no"][1] else None}
+        moments.append((fields, yes, rel, won))
+    table = build_cells(moments, backoff)
     out = Path(args.out) if args.out else REPO / "runs" / "selector" / f"{args.matchup}_{args.race}_{args.branch}_{time.strftime('%Y%m%d')}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     meta = {"branch": args.branch, "matchup": args.matchup, "race": args.race, "tech": tech, "window_s": WINDOW_S,
@@ -263,7 +322,10 @@ def main() -> None:
             else "the Engineering Bay (position 0) or a Missile Turret (1-2) ordered within window_s; the ring counted by turrets "
             "against the bases standing", "min_n": MIN_N, "threshold": THRESHOLD,
             "contrast": CONTRAST, "contrast_level": CONTRAST_LEVEL,
-            "backoff": BACKOFF, "oof": Path(args.oof).parent.name, "moments": used,
+            "backoff": backoff, "oof": Path(args.oof).parent.name, "moments": used,
+            # (the feature set, docs/ARCHITECTURE.md §7.6 step 5: the trunk records it in every branch_select)
+            "feature_set": args.fields, "fields_extra": list(extra),
+            **({"eco": {"name": eco["name"], "count": eco["count"][args.race], "buckets": eco["buckets"]}} if eco else {}),
             "games": len({str(r) for r in d["rel_path"]} & set(games)), "skipped": dict(skipped)}
     if args.turret_caps:
         meta["turret_caps"] = {"belief": TURRET_CAP_BELIEF, "q": TURRET_CAP_Q, "by_minute": turret_caps(d, p_lurk, ring)}
