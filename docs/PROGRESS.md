@@ -2308,6 +2308,20 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **Phase 2 closed; Phase 3 step 1, the offline ceiling audit (2026-11-29/30; 0 games; docs/PHASE3_AUDIT.md).**
+  eval/ceiling_audit.py (race- and matchup-parameterized; tests/test_ceiling_audit.py) on 2,422 held-out modern TvZ
+  games, 36,998 moments, the V2 belief's own game-level folds; the decision rule written first.
+  - **The choices** (trunk table rebuilt per fold / + own style / gradient-boosted ceiling on the full observable
+    state): `PREP_VS_LURKER` log-loss 0.561 / 0.514 / 0.417, AUC 0.749 / 0.794 / 0.881; `PREP_VS_MUTA` 0.477 / 0.450 /
+    0.342, AUC 0.775 / 0.809 / 0.900. Ceiling minus trunk 0.144 and 0.134 nats [intervals 0.125-0.149], largest
+    unlooked and before 6:00.
+  - **The residual** is the player's own state: depth-3 trees pick own Factories, style and SCVs (lurker) and own
+    Command Centers and supply (muta); those close 61% (three facts) and 63% (two) of the gap held out. No enemy fact,
+    sighting cover, map or spawn distance in either top five.
+  - **The outcome** (P(won) at 4-10 min): the symbolic state at AUC 0.51-0.53, the full state 0.59-0.71; own supply and
+    mutalisks seen close 53% of that gap.
+  - **Verdict (the pre-written rule):** adopt the own-state facts in the tables on their own held-out check; no
+    discovery loop; next a second matchup or live play-testing, the user's call.
 - **The early G4 check: the card holds under b_rank and c_rank hands; the economy's upkeep is what they cost
   (2026-11-29; 24 games; docs/DIRECTIVES.md §15.4-15.6).** Options `hands_b` and `hands_c` (the manifest's `hands`;
   every build's default stays `pro`; all 6 matchups pass under each). `gt1dev+strict+told1` (gt0.57dev) against

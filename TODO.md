@@ -75,7 +75,7 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
   first checked), and the Zerg's placement inputs (workers, minute, bases held). Find when it began and fix or list it
   with its issue. Related: turret decisions come in bursts (a third within 2 s of the one before, G4299a), not through
   `queued_builds` (docs/PROGRESS.md, gt0.54dev).
-- **Phase 2 (open, started 2026-11-26; docs/REFOCUS.md §4.3):** TacticalIntent v0 is built as option `intent`,
+- **Phase 2 (completed 2026-11-29, the user's call; docs/REFOCUS.md §4.3 "Phase 2 Results"):** TacticalIntent v0 is built as option `intent`,
   pipe-checked and amended by the user's calls (docs/TACTICAL_INTENT.md §8: HOLD's clear folded in, the defence a
   hurdle with the main defending at half the army). The 16-game screen is done (§9): the army's share at attacks
   0.28 → 0.42, deaths alone unchanged (they are the roles'), GATHER over-moving. Checks before the 48 (§10): the
@@ -154,9 +154,13 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
   - The early G4 check: **done (2026-11-29, §15.4-15.5, 24 games):** the card's milestones held under b_rank and
     c_rank (96/96 each, later and wider); the macro gap +0.15 to +0.28 from idle and late SCVs; APM 104, 64, 60.
     Open: the hit-reaction measure (unresolved on 8 games), the economy's upkeep under slower hands.
-  - **Phase 2's deliverables are in gt1dev (§15.6); closing it and opening Phase 3 waits on the user.**
-- **Phase 3 (open, not started):** first the offline ceiling audit (docs/ARCHITECTURE.md §7.6), then residual concept
-  discovery only if that audit calls for it.
+  - **Phase 2 closed (2026-11-29):** intent and ordercommit (gt0.56dev), answers.py retired with the V2 belief and
+    the directives (gt0.57dev), the detected-view parity fix, the early G4 check.
+- **Phase 3 (open since 2026-11-29):** step 1, the offline ceiling audit, **done 2026-11-30** (docs/PHASE3_AUDIT.md,
+  eval/ceiling_audit.py, 0 games): the trunk's tables trail the ceiling by 0.14 / 0.13 nats a moment (AUC +0.13), and
+  the gap is the player's own state (own style, Factories, SCVs; Command Centers, supply: 61% / 63% closed). Verdict:
+  adopt those facts on a held-out check, no discovery loop. Next on the user's call: the own-state fields (0 games),
+  a second matchup's trunk (its own audit first), or live play-testing.
 - **The army (narrowed in round two):** no hold on the commit model's commitments (measured as not missing); the retreat
   hold (option `retreathold`) as a pipe fix: 16 games 2026-11-24, retreats made/asked 0.13 to 0.26 (the pros 0.78), as
   written, but the units no farther from the enemy 2 s later than without it (eval/retreat_gain.py); kept off, for the
