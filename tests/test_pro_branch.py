@@ -40,6 +40,65 @@ def test_turret_caps_take_the_quantile_by_minute_at_a_lurker_belief():
     assert caps[5]["q"] == np.quantile([0, 1, 2, 3], pb.TURRET_CAP_Q)
 
 
+
+def test_branches_by_matchup_and_race():
+    """Each matchup's branches carry their own items; TvZ's are what they were (docs/PVZ_TRUNK.md)."""
+    assert pb.BRANCHES is pb.branches("TvZ", "T") and set(pb.BRANCHES) == {"PREP_VS_LURKER", "PREP_VS_MUTA"}
+    assert pb.BRANCHES["PREP_VS_LURKER"]["chains"] == pb.CHAINS
+    pvz = pb.branches("PvZ", "P")
+    assert set(pvz) == {"PREP_VS_LURKER", "PREP_VS_DEN"}
+    assert pvz["PREP_VS_LURKER"]["chains"] == (("Robotics Facility", "Observatory", "Observer"),)
+    assert pb.branches("ZvT", "Z") == {}
+    assert pb.is_tech("hydralisks", "lurker first+hydralisks") and pb.is_tech("lurker first", "lurker first")
+    assert not pb.is_tech("spire first", "lurker first+hydralisks")
+
+
+def test_game_state_and_moment_for_a_protoss_chain():
+    spec = pb.branches("PvZ", "P")["PREP_VS_LURKER"]
+    row = {"items": [{"name": "Robotics Facility", "frame": 5 * M, "conf": "ordered"},
+                     {"name": "Observer", "frame": 6 * M, "conf": "ordered"},           # (a unit: from the raw commands)
+                     {"name": "Observatory", "frame": 7 * M, "conf": "ordered"}]}
+    st = pb.game_state(row, spec)
+    assert st["have"] == {"Robotics Facility": 5 * M, "Observatory": 7 * M}
+    st["have"]["Observer"] = 8 * M                                                     # (first_trains' frame)
+    assert pb.moment(spec, st, 2.5 * M) == ([0, 0], False)       # (the Robotics Facility 150 s out: past WINDOW_S)
+    assert pb.moment(spec, st, 4 * M) == ([0, 0], True)           # (60 s out)
+    assert pb.moment(spec, st, 6 * M) == ([1, 0], True) and pb.moment(spec, st, 7.5 * M) == ([2, 0], True)
+    assert pb.moment(spec, st, 8.5 * M) is None                   # (the chain had: no moment)
+
+
+def test_a_ring_with_another_race_s_names():
+    spec = {"kind": "ring", "ring": {"first": "Forge", "unit": "Photon Cannon", "per": ["Nexus"]}}
+    row = {"items": [{"name": "Forge", "frame": 2 * M, "conf": "ordered"}, {"name": "Nexus", "frame": 1 * M, "conf": "ordered"},
+                     {"name": "Photon Cannon", "frame": 3 * M, "conf": "ordered"},
+                     {"name": "Photon Cannon", "frame": 4 * M, "conf": "cancelled?"}]}
+    st = pb.game_state(row, spec)
+    assert st == {"first": 2 * M, "units": [3 * M], "halls": [1 * M]}
+    assert pb.ring_position(st, 2.5 * M) == 1 and pb.ring_position(st, 3.5 * M) == 1        # (one cannon, two bases)
+    assert pb.moment(spec, st, 1.5 * M) == ([0, 0], True)
+
+
+def test_the_scorer_sums_a_merged_tech():
+    from types import SimpleNamespace as NS
+    from gary.agent.selector import ProFrequencyScorer
+    meta = {"tech": "lurker first+hydralisks", "buckets": list(pb.BUCKETS), "minutes": list(pb.MINUTES),
+            "chains": [["Robotics Facility", "Observatory", "Observer"]]}
+    belief = NS(tech_probs={"lurker first": 0.3, "hydralisks": 0.3, "spire first": 0.4}, sightings=NS(looked=True))
+    ctx = NS(frame=300 * 24, units={}, researched=frozenset())
+    assert ProFrequencyScorer.fields(meta, belief, ctx)["belief"] == pb.bucket(0.6)
+
+
+def test_tech_sighting_first_frames():
+    from eval.tech_sighting import _firsts
+    frames = np.arange(1, 6) * 24
+    true = np.zeros((5, 228), int)
+    seen = np.zeros((5, 228), int)
+    true[1:, 141] = 1                                   # a Spire from the second row
+    seen[3:, 141] = 1                                   # seen from the fourth
+    f = _firsts(frames, true, seen, "Z")
+    assert f["Spire"] == (48, 96) and f["Lurker"] == (None, None)
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

@@ -99,7 +99,7 @@ class ProFrequencyScorer:
     def fields(meta: dict, belief, ctx) -> dict:
         """The cell's fields for a moment, as train/pro_branch.py reads the pros' (the race's names of its stages)."""
         import numpy as np
-        p = belief.tech_probs.get(meta["tech"], 0.0)
+        p = sum(belief.tech_probs.get(t, 0.0) for t in meta["tech"].split("+"))   # ("A+B": either tech, PvZ's Den)
         out = {"belief": int(np.searchsorted(meta["buckets"], p, side="right")),
                "looked": int(bool(belief.sightings.looked)) if belief.sightings is not None else 0,
                "minute": int(np.searchsorted(meta["minutes"], ctx.frame / 24, side="right"))}

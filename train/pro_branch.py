@@ -67,11 +67,99 @@ REPLAY_NAMES = {"Siege Mode": "Tank Siege Mode"}
 # two. The ring's position at a moment: 0 no Engineering Bay, 1 fewer turrets than bases, 2 fewer than twice the bases,
 # 3 the ring had; its event: the Engineering Bay (position 0) or a Missile Turret (1-2) ordered within WINDOW_S. The
 # bases: the starting one and every Command Center ordered since (as eval/answer_time.py, from the build orders).
-BRANCHES = {"PREP_VS_LURKER": {"tech": "lurker first", "kind": "chains"},
-            "PREP_VS_MUTA": {"tech": "spire first", "kind": "ring",
-                             # (by the minute to 6:00: the pros' Engineering Bay comes at a median 4:41, and a pooled "before
-                             # 6:00" cell took the branch at the first sample, 2:30, in every game)
-                             "minutes": (210, 270, 330, 390, 480)}}
+# The branches by (matchup, race) (2026-12-03, docs/PVZ_TRUNK.md: a second matchup), each carrying its event's items:
+# "chains" (its chains in order; "names": the replay's name of an item -> the race's; "raw": units read from the raw
+# Train commands, the build orders keeping units only to 8:00) or "ring" (its first building, the unit counted against
+# the town halls "per": the start and every one ordered since).
+BRANCHES_BY = {
+    ("TvZ", "T"): {
+        "PREP_VS_LURKER": {"tech": "lurker first", "kind": "chains", "chains": CHAINS, "names": REPLAY_NAMES,
+                           "raw": ("Science Vessel",)},
+        "PREP_VS_MUTA": {"tech": "spire first", "kind": "ring",
+                         "ring": {"first": "Engineering Bay", "unit": "Missile Turret", "per": ["Command Center"]},
+                         # (by the minute to 6:00: the pros' Engineering Bay comes at a median 4:41, and a pooled "before
+                         # 6:00" cell took the branch at the first sample, 2:30, in every game)
+                         "minutes": (210, 270, 330, 390, 480)}},
+    # (2026-12-03, docs/PVZ_TRUNK.md §3: measured offline, not wired) the Protoss's detection chain, the one
+    # candidate reaction whose pros' rate moves with the belief; against lurker first (the rule's candidate: 14.6% false
+    # starts, mostly in hydralisk games) and against the Den's tech, lurker first or hydralisks (exploratory)
+    ("PvZ", "P"): {
+        "PREP_VS_LURKER": {"tech": "lurker first", "kind": "chains", "raw": ("Observer",),
+                           "chains": (("Robotics Facility", "Observatory", "Observer"),)},
+        "PREP_VS_DEN": {"tech": "lurker first+hydralisks", "kind": "chains", "raw": ("Observer",),
+                        "chains": (("Robotics Facility", "Observatory", "Observer"),)},
+    },
+}
+
+
+def is_tech(plan_tech: str, tech: str) -> bool:
+    """A plan's tech part against a branch's tech ("A+B": either)."""
+    return plan_tech in tech.split("+")
+BRANCHES = BRANCHES_BY[("TvZ", "T")]      # (the first matchup's, by name: what older callers read)
+
+
+def branches(matchup: str, race: str) -> dict:
+    return BRANCHES_BY.get((matchup, race), {})
+
+
+def game_state(r: dict, spec: dict) -> dict:
+    """A build-order row's items as the branch counts them: {"have": item -> first frame} (chains; its raw units added
+    by first_trains) or {"first", "units", "halls"} frames (a ring)."""
+    if spec["kind"] == "ring":
+        rg = spec["ring"]
+        built = [it for it in r["items"] if it.get("conf") in ("confirmed", "ordered")]
+        return {"first": min((it["frame"] for it in built if it["name"] == rg["first"]), default=1e12),
+                "units": sorted(it["frame"] for it in built if it["name"] == rg["unit"]),
+                "halls": sorted(it["frame"] for it in built if it["name"] in rg["per"])}
+    rename = {spec.get("names", {}).get(n, n): n for ch in spec["chains"] for n in ch}
+    raw = set(spec.get("raw", ()))
+    have = {}
+    for it in r["items"]:
+        n = rename.get(it["name"])
+        if n is not None and n not in raw and n not in have:
+            have[n] = it["frame"]
+    return {"have": have}
+
+
+def ring_labels(rg: dict) -> tuple:
+    """A ring's stages in words (TvZ's: RING)."""
+    return (rg["first"], f"{rg['unit']} x1 a base", f"{rg['unit']} x2 a base")
+
+
+def first_trains(job):
+    """The player's first Train command of each named unit (frame) from the raw commands: {name: frame}, or None if
+    unreadable."""
+    rel, sha1, name, units = job
+    from cmdcache import F, N, P, T, load_game
+    from inventory import data_root, find_screp
+    try:
+        game = load_game(find_screp(None), data_root() / "raw" / rel, sha1, data_root() / "interim" / "cmdcache")
+    except Exception:  # noqa: BLE001
+        return None
+    pid = next((p["id"] for p in game["players"] if p["name"] == name and not p["observer"]), None)
+    out = {}
+    for c in game["cmds"]:
+        if c[P] == pid and c[T] == "Train" and c[N] in units and c[N] not in out:
+            out[c[N]] = c[F]
+    return out
+
+
+def moment(spec: dict, st: dict, f: int):
+    """A branch's moment at frame f: (own position [a, b], the event: the next missing item started within WINDOW_S),
+    or None where there is no branch left to take (every chain had, the ring had)."""
+    if spec["kind"] == "ring":
+        pos = [ring_position(st, f), 0]
+        if pos[0] == len(RING):
+            return None
+        yes = f < st["first"] <= f + 24 * WINDOW_S if pos[0] == 0 else any(f < x <= f + 24 * WINDOW_S for x in st["units"])
+        return pos, bool(yes)
+    chains = spec["chains"]
+    pos = [position(ch, st["have"], f) for ch in chains]
+    if all(k == len(ch) for k, ch in zip(pos, chains)):
+        return None
+    j = next(i for i, (k, ch) in enumerate(zip(pos, chains)) if k < len(ch))     # (the first chain not had)
+    pos = pos + [0] * (2 - len(pos))
+    return pos, bool(f < st["have"].get(chains[j][pos[j]], 1e12) <= f + 24 * WINDOW_S)
 RING = ("Engineering Bay", "Missile Turret x1 a base", "Missile Turret x2 a base")
 TURRET_CAP_Q = 0.9                        # the pros' turrets by the minute under a lurker belief: this quantile
 TURRET_CAP_BELIEF = 0.5                   # ...at P(lurker first) this high or more
@@ -159,12 +247,14 @@ def position(chain: tuple, have: dict, f: int) -> int:
 
 
 def ring_position(g: dict, f: int) -> int:
-    """PREP_VS_MUTA's position at frame f: 0 no Engineering Bay, 1 turrets under the bases, 2 under twice, 3 had."""
-    if g.get("Engineering Bay", 1e12) > f:
+    """A ring's position at frame f: 0 no first building (PREP_VS_MUTA's Engineering Bay), 1 its units (turrets) under
+    the bases, 2 under twice, 3 had. g: game_state's {"first", "units", "halls"} (or the older "Engineering Bay",
+    "turrets", "cc")."""
+    if g.get("first", g.get("Engineering Bay", 1e12)) > f:
         return 0
-    bases = 1 + sum(1 for x in g["cc"] if x <= f)
-    turrets = sum(1 for x in g["turrets"] if x <= f)
-    return 1 if turrets < bases else 2 if turrets < 2 * bases else 3
+    bases = 1 + sum(1 for x in g.get("halls", g.get("cc", ())) if x <= f)
+    units = sum(1 for x in g.get("units", g.get("turrets", ())) if x <= f)
+    return 1 if units < bases else 2 if units < 2 * bases else 3
 
 
 def turret_caps(d, p_lurk, games: dict) -> dict:
@@ -174,7 +264,7 @@ def turret_caps(d, p_lurk, games: dict) -> dict:
     for rel, t, p in zip(d["rel_path"], d["t"], p_lurk):
         rel, t = str(rel), int(t)
         if rel in games and p >= TURRET_CAP_BELIEF:
-            by[t // 60][rel] = sum(1 for x in games[rel]["turrets"] if x <= 24 * t)
+            by[t // 60][rel] = sum(1 for x in games[rel].get("units", games[rel].get("turrets", ())) if x <= 24 * t)
     return {m: {"q": float(np.quantile(list(v.values()), TURRET_CAP_Q)), "median": float(np.median(list(v.values()))),
                 "games": len(v)} for m, v in sorted(by.items()) if len(v) >= MIN_N}
 
@@ -224,7 +314,7 @@ def main() -> None:
     ap.add_argument("--race", default="T")
     ap.add_argument("--out")
     ap.add_argument("--workers", type=int, default=4)
-    ap.add_argument("--branch", default=BRANCH, choices=sorted(BRANCHES))
+    ap.add_argument("--branch", default=BRANCH, choices=sorted({b for v in BRANCHES_BY.values() for b in v}))
     ap.add_argument("--turret-caps", action="store_true", help="also the pros' turrets by the minute under a lurker belief")
     ap.add_argument("--fields", default="v1", choices=sorted(FIELD_SETS),
                     help="the feature set (FIELD_SETS): v1; v2a + own style; v2b + own style and the branch's coarse "
@@ -234,7 +324,9 @@ def main() -> None:
         meta = pin(Path(args.pin), Path(args.out), Path(args.caps_from) if args.caps_from else None)
         print(json.dumps({k: meta[k] for k in ("branch", "pinned_from") + tuple(k for k in ("own_state", "unit_caps") if k in meta)}))
         return
-    spec = BRANCHES[args.branch]
+    if args.branch not in branches(args.matchup, args.race):
+        sys.exit(f"no branch {args.branch} for {args.race} in {args.matchup} (BRANCHES_BY)")
+    spec = branches(args.matchup, args.race)[args.branch]
     tech = spec["tech"]
     minutes = spec.get("minutes", MINUTES)
     from inventory import data_root
@@ -244,7 +336,7 @@ def main() -> None:
     names = [str(n) for n in d["names"]]
     lurk = np.array([parts(n)[2] == "lurker first" for n in names])
     p_lurk = d["odds"][:, lurk].sum(1)
-    p_branch = d["odds"][:, np.array([parts(n)[2] == tech for n in names])].sum(1)
+    p_branch = d["odds"][:, np.array([is_tech(parts(n)[2], tech) for n in names])].sum(1)
     sd = np.load(data_root() / "interim" / "sightings" / f"{args.matchup}_{args.race}.npz")
     looked = {(str(r), int(s), int(t)): is_looked(f) for r, s, t, f in zip(sd["rel_path"], sd["slot"], sd["t"], sd["features"])}
     extra = FIELD_SETS[args.fields]
@@ -256,31 +348,23 @@ def main() -> None:
     if "style" in extra:
         tax = json.load(open(REPO / "data" / "interim" / "taxonomy" / "v2" / f"{args.matchup}_{args.race}.json", encoding="utf-8"))
         styles = tax["assignments"]
-    games, jobs, ring = {}, [], {}
-    names = {REPLAY_NAMES.get(n, n): n for ch in CHAINS for n in ch}
+    games, jobs, states = {}, [], {}
     for line in open(data_root() / "interim" / "build_orders.jsonl", encoding="utf-8"):
         r = json.loads(line)
         if r.get("matchup") != args.matchup or r.get("race") != args.race or r.get("source") != "cwal":
             continue
-        have = {}
-        for it in r["items"]:
-            n = names.get(it["name"])
-            if n is not None and n != "Science Vessel" and n not in have:
-                have[n] = it["frame"]
-        games[r["rel_path"]] = (have, bool(r.get("won")))
+        states[r["rel_path"]] = game_state(r, spec)
+        games[r["rel_path"]] = (states[r["rel_path"]], bool(r.get("won")))
         if "style" in extra:
             st = styles.get(f"{r['rel_path']}|{r['player']}")
             styles[r["rel_path"]] = int(st) if st is not None else UNKNOWN
-        built = [it for it in r["items"] if it.get("conf") in ("confirmed", "ordered")]
-        ring[r["rel_path"]] = {"Engineering Bay": min((it["frame"] for it in built if it["name"] == "Engineering Bay"), default=1e12),
-                               "turrets": sorted(it["frame"] for it in built if it["name"] == "Missile Turret"),
-                               "cc": sorted(it["frame"] for it in built if it["name"] == "Command Center")}
-        jobs.append((r["rel_path"], r["sha1"], r["player"]))
+        jobs.append((r["rel_path"], r["sha1"], r["player"], tuple(spec.get("raw", ()))))
     from concurrent.futures import ProcessPoolExecutor
-    with ProcessPoolExecutor(args.workers) as pool:
-        for (rel, _, _), f in zip(jobs if spec["kind"] == "chains" else [], pool.map(vessels, jobs if spec["kind"] == "chains" else [], chunksize=16)):
-            if f is not None:
-                games[rel][0]["Science Vessel"] = f
+    if spec.get("raw"):
+        with ProcessPoolExecutor(args.workers) as pool:
+            for (rel, *_), got in zip(jobs, pool.map(first_trains, jobs, chunksize=16)):
+                if got:
+                    states[rel]["have"].update(got)
     moments, used, skipped = [], 0, defaultdict(int)
     backoff = backoff_with(extra)
     for rel, slot, t, p in zip(d["rel_path"], d["slot"], d["t"], p_branch):
@@ -291,33 +375,27 @@ def main() -> None:
         if (rel, slot, t) not in looked:
             skipped["no sighting state"] += 1
             continue
-        have, won = games[rel]
+        st, won = games[rel]
         f = 24 * t
-        if spec["kind"] == "ring":
-            g = ring[rel]
-            pos = [ring_position(g, f), 0]
-            if pos[0] == len(RING):
-                continue                               # (the ring had: no branch left to take)
-            yes = f < g["Engineering Bay"] <= f + 24 * WINDOW_S if pos[0] == 0 else                 any(f < x <= f + 24 * WINDOW_S for x in g["turrets"])
-        else:
-            pos = [position(ch, have, f) for ch in CHAINS]
-            if all(k == len(ch) for k, ch in zip(pos, CHAINS)):
-                continue                               # (both chains had: no branch left to take)
-            j = next(i for i, (k, ch) in enumerate(zip(pos, CHAINS)) if k < len(ch))     # (the first chain not had)
-            yes = f < have.get(CHAINS[j][pos[j]], 1e12) <= f + 24 * WINDOW_S
+        m = moment(spec, st, f)
+        if m is None:
+            continue                                   # (every chain had, the ring had: no branch left to take)
+        pos, yes = m
         fields = {"belief": bucket(float(p)), "looked": int(looked[(rel, slot, t)]), "a": pos[0], "b": pos[1],
                   "minute": int(np.searchsorted(minutes, t, side="right"))}
         if "style" in extra:
             fields["style"] = styles.get(rel, UNKNOWN)
         if eco is not None:
-            fields["eco"] = eco_bucket(eco, 1 + sum(1 for x in ring[rel]["cc"] if x <= f))
+            fields["eco"] = eco_bucket(eco, 1 + sum(1 for x in st.get("halls", ()) if x <= f))
         used += 1
         moments.append((fields, yes, rel, won))
     table = build_cells(moments, backoff)
     out = Path(args.out) if args.out else REPO / "runs" / "selector" / f"{args.matchup}_{args.race}_{args.branch}_{time.strftime('%Y%m%d')}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     meta = {"branch": args.branch, "matchup": args.matchup, "race": args.race, "tech": tech, "window_s": WINDOW_S,
-            "buckets": BUCKETS, "minutes": minutes, "chains": CHAINS if spec["kind"] == "chains" else (RING,),
+            "buckets": BUCKETS, "minutes": minutes,
+            "chains": spec["chains"] if spec["kind"] == "chains" else (ring_labels(spec["ring"]),),
+            **({"ring": spec["ring"]} if spec["kind"] == "ring" else {}),
             "event": "the next missing item of the first chain not had, started within window_s" if spec["kind"] == "chains"
             else "the Engineering Bay (position 0) or a Missile Turret (1-2) ordered within window_s; the ring counted by turrets "
             "against the bases standing", "min_n": MIN_N, "threshold": THRESHOLD,
@@ -328,7 +406,7 @@ def main() -> None:
             **({"eco": {"name": eco["name"], "count": eco["count"][args.race], "buckets": eco["buckets"]}} if eco else {}),
             "games": len({str(r) for r in d["rel_path"]} & set(games)), "skipped": dict(skipped)}
     if args.turret_caps:
-        meta["turret_caps"] = {"belief": TURRET_CAP_BELIEF, "q": TURRET_CAP_Q, "by_minute": turret_caps(d, p_lurk, ring)}
+        meta["turret_caps"] = {"belief": TURRET_CAP_BELIEF, "q": TURRET_CAP_Q, "by_minute": turret_caps(d, p_lurk, states)}
         print("the pros' turrets by the minute at P(lurker first) >= %.1f: " % TURRET_CAP_BELIEF + "; ".join(
             f"{m}:00 q{TURRET_CAP_Q:.0%} {c['q']:.0f} (median {c['median']:.0f}, n {c['games']})" for m, c in meta["turret_caps"]["by_minute"].items()))
     out.write_text(json.dumps({"meta": meta, "cells": table}, indent=1), encoding="utf-8")

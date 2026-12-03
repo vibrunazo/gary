@@ -316,7 +316,12 @@ def jobs_for(race: str, matchup: str):
                 seen_paths.add(r["rel_path"])
                 out.append(((str(root / r["sha1"][:2] / f"{r['sha1']}.npz"), i, enemy, race), r["sha1"], r["rel_path"],
                             r.get("map", ""), int(assign[f"{r['rel_path']}|{e['name']}"]), p.get("slot")))
-    names = {int(k): v for k, v in labels["names"].items()}
+    # (the plans' ids renumbered 0..K-1 in their order: a catalogue's ids may start anywhere, PvZ_Z's at 20; the
+    # identity where they already run from 0, TvZ_Z's; the classes index the model's odds)
+    ids = sorted(int(k) for k in labels["names"])
+    to = {k: i for i, k in enumerate(ids)}
+    names = {to[int(k)]: v for k, v in labels["names"].items()}
+    out = [(j, sha, rel, mp, to[y], slot) for j, sha, rel, mp, y, slot in out]
     return out, names
 
 

@@ -2308,6 +2308,27 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **The trunk's second matchup, PvZ Protoss, Step 1 offline (2026-12-03; 0 games; docs/PVZ_TRUNK.md).**
+  - **Data:** modern PvZ re-simulated with the detected view (2,660 games, 0 failed). 13 Protoss building sight radii
+    corrected (9 to Brood War's 10). The sighting states for 2,658 games. The belief trainer renumbers plan ids
+    (PvZ_Z's start at 20).
+  - **The belief** (PvZ_P V2, cross-fitted): the tech part's Brier against the floor -0.007 / -0.064 / -0.181 at
+    4:00 / 6:00 / 8:00 (intervals below 0), ECE 0.018-0.028; unlooked it stays at the base rates. Zerg plans: spire
+    first 68%, hydralisks 15%, lurker first 10%, zergling pressure 2%.
+  - **Scouting:** the pros see a standing Spire by 7:00 in 58% of games (Corsairs 63% of first sights), 76 s after its
+    start; gp1dev 33% and 160 s (DP252a+b, RB274a, 112 games); its Lair 229 s against 71 s.
+  - **The pros' choices** (eval/branch_discovery.py): anti-mutalisk play is base rate (Stargate 93%, Corsairs 91%,
+    Forge 100% by +150 s from the Spire, against 87-89% and 82-86% from the Den). The one belief-moved reaction is
+    detection: Robotics, Observatory, Observer against lurker first, taken in 83% of lurker games, P_pro 0.96 against
+    0.20, but 14.6% false starts (46% in hydralisk games). Against the Den's tech (lurker or hydralisks,
+    exploratory) it is taken in 69%, with 8.9% false starts. gp1dev against lurkers: an Observer by 10:00 in 1 of 12.
+  - **The ceiling audit** (`--matchup PvZ --race P`): trunk log-loss 0.340 (AUC 0.883), +own style 0.346, ceiling
+    0.261 (0.937); gap 0.079 [0.074, 0.084]. Top facts own Probes, time, own Gateways, enemy hydralisks seen; the top
+    three close 49.6% (52.1% for the Den branch). Borderline by the rule, own tempo again; no discovery loop proposed.
+  - **Built:** train/pro_branch.py keyed by matchup and race (BRANCHES_BY, game_state, moment, first_trains; TvZ's
+    tables rebuilt identically, 367 and 162 cells); `PREP_VS_LURKER` and `PREP_VS_DEN` for PvZ_P (measured, not
+    wired); the scorer sums an "A+B" tech; eval/tech_sighting.py and eval/branch_discovery.py. Nothing wired; parity
+    unchanged.
 - **Phase 3 step 2 and closure: the own-state fields tried, none adopted (2026-11-30; 0 games; docs/PHASE3_AUDIT.md
   §5).** eval/table_fields.py on the audit's folds and on Gary's own games (RA314a, LC311b, HP315p/b/c).
   - **Held out**, log-loss v1 / + own style (v2a) / + style and coarse economy (v2b): `PREP_VS_LURKER` 0.561 / 0.514 /

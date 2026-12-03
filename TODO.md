@@ -164,6 +164,11 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
   Step 2 (2026-11-30, §5): own style and coarse economy gain held out but suppress or delay directives on Gary's
   style-3 games (and the SCV field under slower hands): none adopted, the machinery in and off. **Phase 3 closed
   (2026-11-30).** Next on the user's call: a second matchup's trunk, or live SC:R play-testing against gt0.57dev.
+- **The trunk's second matchup, PvZ Protoss (docs/PVZ_TRUNK.md):** Step 1 offline done 2026-12-03 (data, V2-style
+  belief passing Gate 1, scouting, the pros' choices, the ceiling audit). Step 2 waits on the user: gp1dev's scouting
+  (it sees the Spire half as often, twice as late), then `PREP_VS_DEN` in observe mode, an "enemy hydralisks seen"
+  field checked first; no anti-mutalisk directive (base rate). Follow-up: the Terran and Zerg building sight radii
+  (9 against the game's 10) with a TvZ refit.
 - **The army (narrowed in round two):** no hold on the commit model's commitments (measured as not missing); the retreat
   hold (option `retreathold`) as a pipe fix: 16 games 2026-11-24, retreats made/asked 0.13 to 0.26 (the pros 0.78), as
   written, but the units no farther from the enemy 2 s later than without it (eval/retreat_gain.py); kept off, for the

@@ -5,7 +5,7 @@ matchup, and which nameable facts explain the difference.
 Every predictor is cross-fitted on the plan belief's own game-level folds (train/plan_belief.py --oof: a game's
 moments are scored only by models fitted on other games; its belief odds came from a fold that never saw it), on the
 same moments (every SAMPLE seconds from FIRST to LAST, modern games only):
-  choice   for each of the race's directives (train/directive_labels.py DIRECTIVES; their events train/pro_branch.py's:
+  choice   for each of the matchup's branches (train/pro_branch.py BRANCHES_BY; their events pro_branch's moment():
            what pros do within WINDOW_S):
              trunk     the branch table rebuilt on the training folds (train/pro_branch.py's fields, BACKOFF, MIN_N),
                        its finest cell with MIN_N games read for the moment
@@ -247,7 +247,7 @@ def load(matchup: str, race: str, oof_path: str, workers: int) -> dict:
                 rows[key].append(g[key][k])
     out = {k: np.array(v) for k, v in rows.items()}
     out["names"] = names
-    out["enemy"], out["race"] = enemy, race
+    out["enemy"], out["race"], out["matchup"] = enemy, race, matchup
     out["build_orders"] = bo
     return out
 
@@ -260,48 +260,25 @@ def branch_moments(D: dict, branch: str, workers: int) -> dict:
     from gary.policy.plan_belief import is_looked
     from train import pro_branch as PB
     from train.plan_belief import parts
-    spec = PB.BRANCHES[branch]
+    spec = PB.branches(D["matchup"], D["race"])[branch]
     minutes = spec.get("minutes", PB.MINUTES)
-    tech_cols = np.array([parts(n)[2] == spec["tech"] for n in D["names"]])
+    tech_cols = np.array([PB.is_tech(parts(n)[2], spec["tech"]) for n in D["names"]])
     p_branch = D["odds"][:, tech_cols].sum(1)
-    have, ring = {}, {}
-    rename = {PB.REPLAY_NAMES.get(n, n): n for ch in PB.CHAINS for n in ch}
-    for rel in set(D["rel"]):
-        r = D["build_orders"][rel]
-        h = {}
-        for it in r["items"]:
-            n = rename.get(it["name"])
-            if n is not None and n != "Science Vessel" and n not in h:
-                h[n] = it["frame"]
-        have[rel] = h
-        built = [it for it in r["items"] if it.get("conf") in ("confirmed", "ordered")]
-        ring[rel] = {"Engineering Bay": min((it["frame"] for it in built if it["name"] == "Engineering Bay"), default=1e12),
-                     "turrets": sorted(it["frame"] for it in built if it["name"] == "Missile Turret"),
-                     "cc": sorted(it["frame"] for it in built if it["name"] == "Command Center")}
-    if spec["kind"] == "chains":
+    states = {rel: PB.game_state(D["build_orders"][rel], spec) for rel in set(D["rel"])}
+    if spec.get("raw"):
         from concurrent.futures import ProcessPoolExecutor
-        rels = sorted(have)
-        jobs = [(rel, D["build_orders"][rel]["sha1"], D["build_orders"][rel]["player"]) for rel in rels]
+        rels = sorted(states)
+        jobs = [(rel, D["build_orders"][rel]["sha1"], D["build_orders"][rel]["player"], tuple(spec["raw"])) for rel in rels]
         with ProcessPoolExecutor(workers) as pool:
-            for rel, f in zip(rels, pool.map(PB.vessels, jobs, chunksize=16)):
-                if f is not None:
-                    have[rel]["Science Vessel"] = f
+            for rel, got in zip(rels, pool.map(PB.first_trains, jobs, chunksize=16)):
+                if got:
+                    states[rel]["have"].update(got)
     keep, fields, y = [], [], []
     for k, (rel, t) in enumerate(zip(D["rel"], D["t"])):
-        f = 24 * int(t)
-        if spec["kind"] == "ring":
-            g = ring[rel]
-            pos = [PB.ring_position(g, f), 0]
-            if pos[0] == len(PB.RING):
-                continue
-            yes = f < g["Engineering Bay"] <= f + 24 * PB.WINDOW_S if pos[0] == 0 else \
-                any(f < x <= f + 24 * PB.WINDOW_S for x in g["turrets"])
-        else:
-            pos = [PB.position(ch, have[rel], f) for ch in PB.CHAINS]
-            if all(p == len(ch) for p, ch in zip(pos, PB.CHAINS)):
-                continue
-            j = next(i for i, (p, ch) in enumerate(zip(pos, PB.CHAINS)) if p < len(ch))
-            yes = f < have[rel].get(PB.CHAINS[j][pos[j]], 1e12) <= f + 24 * PB.WINDOW_S
+        m = PB.moment(spec, states[rel], 24 * int(t))
+        if m is None:
+            continue
+        pos, yes = m
         keep.append(k)
         fields.append({"belief": PB.bucket(float(p_branch[k])), "looked": int(is_looked(D["sight"][k])), "a": pos[0],
                        "b": pos[1], "minute": int(np.searchsorted(minutes, t, side="right")), "style": int(D["style"][k])})
@@ -404,7 +381,6 @@ def main() -> None:
     args = ap.parse_args()
     priority.apply(args.priority)
     from train import pro_branch as PB
-    from train.directive_labels import DIRECTIVES
     t0 = time.time()
     D = load(args.matchup, args.race, str(REPO / args.oof) if not Path(args.oof).is_absolute() else args.oof, args.workers)
     games, folds = D["rel"], D["fold"]
@@ -414,9 +390,7 @@ def main() -> None:
     report = {"matchup": args.matchup, "race": args.race, "oof": Path(args.oof).parent.name,
               "games": len(set(games)), "moments": int(len(games)), "choice": {}, "outcome": {}}
     style_backoff = tuple(("style",) + lvl for lvl in PB.BACKOFF) + tuple(PB.BACKOFF)
-    for branch in DIRECTIVES.get(args.matchup, {}).get(args.race, ()):
-        if branch not in PB.BRANCHES:
-            continue
+    for branch in PB.branches(args.matchup, args.race):          # (every branch train/pro_branch.py has for them)
         B = branch_moments(D, branch, args.workers)
         i, y = B["idx"], B["y"]
         g, fo = games[i], folds[i]
@@ -434,8 +408,7 @@ def main() -> None:
                "style_vs_trunk": compare(y, p_trunk, p_style, g),
                "ceiling_vs_style": compare(y, p_style, p_ceil, g),
                "slices": {name: compare(y, p_trunk, p_ceil, g, sel) for name, sel in (
-                   ("looked", looked), ("unlooked", ~looked), ("spire first", tech == "spire first"),
-                   ("lurker first", tech == "lurker first"), (f"early (< {EARLY // 60}:00)", t < EARLY),
+                   ("looked", looked), ("unlooked", ~looked), *((f"enemy {x}", tech == x) for x in sorted(set(tech.tolist())) if x != "other"), (f"early (< {EARLY // 60}:00)", t < EARLY),
                    (f"late (>= {EARLY // 60}:00)", t >= EARLY)) if sel.sum() >= 200 and 0 < y[sel].sum() < sel.sum()},
                "residual": residual_check(y, p_trunk, p_ceil, C[i], cnames, g, fo)}
         report["choice"][branch] = res
