@@ -574,11 +574,15 @@ SHADOW = {"plan_belief": "runs/plan_belief/TvZ_T_20261123-212915/model.pkl", "ca
 # the trunk's (option trunk), by matchup and race: the plan belief, the pros' branch tables (train/pro_branch.py), the cards
 # (2026-11-28, docs/DIRECTIVES.md §13-14: the belief refit on the re-simulator's detected view with the sighting states,
 # V2; the shadow keeps Phase 1's)
-TRUNK = {"plan_belief": {"TvZ_T": "runs/plan_belief/TvZ_T_V2detsight_20261128/model.pkl"},
+TRUNK = {"plan_belief": {"TvZ_T": "runs/plan_belief/TvZ_T_V2detsight_20261128/model.pkl",
+                         # (2026-12-04, docs/PVZ_TRUNK.md §8: the Protoss's V2 against the Zerg, opt-in gp1dev+trunk)
+                         "PvZ_P": "runs/plan_belief/PvZ_P_V2detsight_20261203/model.pkl"},
          # (pinned 2026-11-28, train/pro_branch.py --pin: the lurker table's cells as chainA_20261124's, with the turret
          # caps for option trunkcaps; the muta table for its observe mode, with the ring's own state)
          "tables": {"TvZ_T": {"PREP_VS_LURKER": "runs/selector/TvZ_T_PREP_VS_LURKER_pinned_20261128.json",
-                              "PREP_VS_MUTA": "runs/selector/TvZ_T_PREP_VS_MUTA_pinned_20261128.json"}},
+                              "PREP_VS_MUTA": "runs/selector/TvZ_T_PREP_VS_MUTA_pinned_20261128.json"},
+                    # (PREP_VS_DEN on v1: the hydralisks-seen field suppressed its starts, docs/PVZ_TRUNK.md §8)
+                    "PvZ_P": {"PREP_VS_DEN": "runs/selector/PvZ_P_PREP_VS_DEN_pinned_20261204.json"}},
          "cards": SHADOW["cards"]}
 
 

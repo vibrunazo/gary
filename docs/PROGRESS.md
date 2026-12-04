@@ -2308,6 +2308,23 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **PvZ Protoss Step 2a: the Corsairs' scouting, the hydralisks-seen field, the opt-in observe wiring (2026-12-04; 0
+  league games, 2 check games; docs/PVZ_TRUNK.md §8).**
+  - **Corsairs** (gp1dev's 112 PvZ games against 300 pro games, re-played):
+    - Timing: the Stargate is 30 s later (5:04 against 4:34), so the first Corsair is 36 s later.
+    - Movement, the larger gap: over the Zerg's main by 8:00 in 14% against 55%.
+    - The air commit model gives play the same keep odds as offline on gp1dev's replays (0.72 against 0.71: no input
+      mismatch), but it is more passive than in the pros' states (about 3.4 orders a cluster-minute against ~4.5).
+    - About a third of its orders leave no trace (2.4 done), and 24% of them go to the Zerg's main or natural.
+    - Next: a pipe check; no stop-gap.
+  - **The hydralisks-seen field:** held out +0.014 [0.011, 0.017] nats for `PREP_VS_DEN`, but the take goes (lurker-first
+    games 75.6% to 0%; gp1dev's lurker games 7/12 to 0: the matched contrast is high too once hydralisks are seen).
+    Rejected by the rule written first; v1 pinned.
+  - **Wired, opt-in:** TRUNK's PvZ_P belief (V2) and `PREP_VS_DEN` (v1, 110 cells), `MODES` observe, Coach's words.
+    gp1dev's default unchanged.
+  - **A one-chain table's "b" padded in the scorer:** a check game showed play reading `belief|a` (level 3); now level 0.
+  - **Gate passed:** unit tests (tests/test_pvz_trunk.py new), smoke, pairs, live, parity unchanged, and 6 matchups with
+    the playing, dev and +trunk builds.
 - **The trunk's second matchup, PvZ Protoss, Step 1 offline (2026-12-03; 0 games; docs/PVZ_TRUNK.md).**
   - **Data:** modern PvZ re-simulated with the detected view (2,660 games, 0 failed). 13 Protoss building sight radii
     corrected (9 to Brood War's 10). The sighting states for 2,658 games. The belief trainer renumbers plan ids

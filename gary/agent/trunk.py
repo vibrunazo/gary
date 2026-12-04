@@ -59,8 +59,12 @@ DIRECTIVES = {
                                     ("Siege Tank", 2), ("Starport", 1), ("Control Tower", 1),
                                     ("Science Facility", 1), ("Science Vessel", 2)),
                  "PREP_VS_MUTA": ()},
+    # PvZ, the Protoss (docs/PVZ_TRUNK.md §8): detection against the Hydralisk Den's tech (lurkers or hydralisks), its
+    # items for the goals of a later step; observed first, as TvZ's PREP_VS_MUTA (no goal while observed)
+    ("P", "Z"): {"PREP_VS_DEN": (("Robotics Facility", 1), ("Observatory", 1), ("Observer", 1))},
 }
-MODES = {("T", "Z"): {"PREP_VS_MUTA": "observe"}}      # a directive's mode where not "goals"
+MODES = {("T", "Z"): {"PREP_VS_MUTA": "observe"},       # a directive's mode where not "goals"
+         ("P", "Z"): {"PREP_VS_DEN": "observe"}}
 EXIT = "every item had (started); no withdrawal in this version"
 
 

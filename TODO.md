@@ -165,7 +165,10 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
   style-3 games (and the SCV field under slower hands): none adopted, the machinery in and off. **Phase 3 closed
   (2026-11-30).** Next on the user's call: a second matchup's trunk, or live SC:R play-testing against gt0.57dev.
 - **The trunk's second matchup, PvZ Protoss (docs/PVZ_TRUNK.md):** Step 1 offline done 2026-12-03 (data, V2-style
-  belief passing Gate 1, scouting, the pros' choices, the ceiling audit). Step 2 waits on the user: gp1dev's scouting
+  belief passing Gate 1, scouting, the pros' choices, the ceiling audit). Step 2a done 2026-12-04 (§8: the
+  Corsairs' gap is movement more than timing; the hydralisks-seen field rejected; `gp1dev+trunk` observes
+  `PREP_VS_DEN`). Step 2b waits on the user: the air orders' pipe check, then `PREP_VS_DEN` goals on told-lurker
+  drills. Step 2's original plan: gp1dev's scouting
   (it sees the Spire half as often, twice as late), then `PREP_VS_DEN` in observe mode, an "enemy hydralisks seen"
   field checked first; no anti-mutalisk directive (base rate). Follow-up: the Terran and Zerg building sight radii
   (9 against the game's 10) with a TvZ refit.

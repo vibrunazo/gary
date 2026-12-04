@@ -53,7 +53,9 @@ TECH_WORDS = {"spire first": "mutalisks first", "lurker first": "lurkers first",
 DIRECTIVE_WORDS = {"PREP_VS_LURKER": ("the anti-lurker plan", "Siege Mode and tanks, then a Starport, a Science "
                                                               "Facility and Science Vessels to see burrowed lurkers"),
                    "PREP_VS_MUTA": ("the anti-mutalisk read", "watched only: the turrets and anti-air are the build "
-                                                              "model's own")}
+                                                              "model's own"),
+                   "PREP_VS_DEN": ("the anti-Hydralisk-Den read", "watched only: a Robotics Facility, an Observatory and "
+                                                                  "Observers to see burrowed lurkers are the build model's own")}
 RING_WORDS = ("no {first} yet", "fewer {unit}s than bases", "fewer {unit}s than twice the bases", "the {unit} ring had")
 MILESTONE_WORDS = {"rax1": "first Barracks", "rax2": "second Barracks", "rax3": "third Barracks",
                    "gas1": "first Refinery", "cc2": "natural Command Center", "ebay": "Engineering Bay",
@@ -89,7 +91,8 @@ def directive(name: str) -> str:
 
 
 def tech_words(k: str) -> str:
-    return TECH_WORDS.get(k, k)
+    """A tech in words; "A+B" (a table's merged tech, PvZ's Den): either."""
+    return " or ".join(TECH_WORDS.get(x, x) for x in k.split("+"))
 
 
 def milestone(key: str) -> str:
@@ -601,6 +604,8 @@ def _watched_units(g: Game) -> set[str]:
         own = meta.get("own_state") or {}
         out |= {own[k] for k in ("first", "unit") if k in own}
         out |= set((meta.get("unit_caps") or {}).get("units", {}))
+        if s.get("mode") == "observe" and not own:   # (an observed chain's items: PvZ's PREP_VS_DEN)
+            out |= {item for chain in meta.get("chains", []) for item in chain}
     return out
 
 

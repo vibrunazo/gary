@@ -111,6 +111,8 @@ class ProFrequencyScorer:
                 while k < len(chain) and (ctx.units.get(chain[k], 0) > 0 or chain[k] in ctx.researched):
                     k += 1
                 out[letter] = k
+            if len(meta["chains"]) < 2:              # (one chain: "b" 0, as train/pro_branch.py moment() pads it;
+                out["b"] = 0                         # PvZ's PREP_VS_DEN, docs/PVZ_TRUNK.md §8)
         else:                                      # (step 7b's table: one chain, by stage)
             out["stage"] = 2 if ctx.units.get("Machine Shop", 0) else 1 if ctx.units.get("Factory", 0) else 0
         # a v2 table's own-state fields (train/pro_branch.py FIELD_SETS, docs/PHASE3_AUDIT.md §5), only where its meta

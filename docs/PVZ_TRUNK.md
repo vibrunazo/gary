@@ -229,3 +229,133 @@ macro model doesn't make alone: the Observer that gp1dev rarely builds against l
    fact). Like docs/PHASE3_AUDIT.md §5: held out and on gp1dev's games, adopted only if it doesn't suppress.
 4. **No anti-mutalisk directive:** it is base rate in PvZ (Stargate, Corsairs, cannons in nearly every game).
 5. **No discovery loop.**
+
+## 8. Step 2a (2026-12-04; 0 league games)
+
+**The adoption rule for the "enemy hydralisks seen" field, written before its numbers:** it goes into the pinned
+`PREP_VS_DEN` table only if:
+- it improves held-out log-loss (the 90% interval of v1 - v1+field above 0);
+- it keeps spire-first false starts at 10% or under;
+- it doesn't suppress or delay a start on gp1dev's lurker-first games.
+
+Otherwise `PREP_VS_DEN` is pinned on v1.
+
+### 8.1 Why gp1dev's Corsairs see the Spire late (0 games; eval/air_scout.py, eval/air_parity.py)
+
+gp1dev's 112 PvZ league games against gz1dev (DP252a, DP252b, RB274a) against 300 modern pro games, re-played:
+
+| | Pros | gp1dev |
+|---|---|---|
+| First Stargate ordered, median | 4:34 | 5:04 |
+| First Corsair trained, median | 5:25 | 6:03 |
+| First Corsair in the game, median | 5:51 | 6:27 |
+| A Corsair out by 6:00 / 7:00 / 8:00 | 53% / 79% / 87% | 9% / 78% / 88% |
+| A Corsair over the Zerg's main by 7:00 / 8:00 / 9:00 | 47% / 55% / 63% | 6% / 14% / 21% |
+| Over the Zerg's natural by 7:00 / 8:00 / 9:00 | 51% / 64% / 69% | 3% / 19% / 36% |
+| From the first Corsair out to the main (where it got there), median | 30 s | 60 s |
+| A standing Spire seen by 7:00 | 57% | 33% |
+
+**(a) Timing.** The first Corsair is about 36 s later because the Stargate is 30 s later: a macro decision, the build
+model's. By 7:00 as many gp1dev games have one as the pros'.
+
+**(b) Movement.** This is the larger gap: by 8:00 a Corsair has been over the Zerg's main in 14% of gp1dev's games,
+55% of the pros'. The air clusters' commit decisions at 5:00-8:00, on ticks every 5 s:
+
+| | Orders an air cluster-minute | P(keep) |
+|---|---|---|
+| The pros (the model's held-out report from its training: dataset v6's PvZ ticks were lost on 2026-11-26) | 5.2 / 4.5 / 3.8 at minutes 5 / 6 / 7 (the model 5.5 / 4.5 / 3.9) | about 0.62 (from the rate: 4.5 of 12 asks a minute) |
+| The deployed model on gp1dev's own replays, offline (built into ticks as the data is) | 3.5 | 0.71 |
+| The model in play (gp1dev's records, 1,700 decisions) | 3.2 (26.8% acted) | 0.72 |
+| What gp1dev's air clusters did, labelled as the pros' are | 2.4 | — |
+
+- **No input mismatch:** the model gives the same keep odds in play as offline on the same games (0.72 against
+  0.71).
+- **The model is more passive in gp1dev's states than in the pros'.** It reads Gary's game (later Corsairs, less
+  known of the Zerg) as a reason to stay.
+- **About a third of its orders don't show up** in what the air clusters did (3.2-3.5 decided, 2.4 done).
+- **Destinations:** of its engage and move orders, 24% go to the Zerg's main or natural (105 of 446); the rest go
+  elsewhere.
+
+**Next step (Step 2b, 0 games first):**
+- a pipe check of the air clusters' orders: why about a third of them leave no trace, through the order records' fates
+  and the hands;
+- whether the Zerg main counts as known enemy presence in the model's grid when it engages (an engage can only target
+  cells next to known enemy presence).
+
+Only then the model's passivity: the Stargate's timing is the build model's, and the keep rate is the commit model's.
+No stop-gap is proposed.
+
+### 8.2 The hydralisks-seen field: rejected (0 games; eval/seen_field.py)
+
+The field: the most Hydralisks ever in sight at once by the sample (the detected view), 0 or 1+. The backoff tries it
+first, then v1's levels.
+
+**Held out** (the belief's 5 folds; 2,658 games, 40,467 moments):
+
+| Branch | Set | Log-loss | Brier | AUC | Gain vs v1 (90% interval) | Started in lurker-first games | Hydralisk games | Spire-first (false) |
+|---|---|---|---|---|---|---|---|---|
+| `PREP_VS_DEN` | v1 | 0.343 | 0.109 | 0.882 | — | 75.6% | 69.7% | 7.8% |
+| | + hydralisks seen | 0.329 | 0.103 | 0.892 | 0.014 [0.011, 0.017] | **0.0%** | **0.0%** | 0.1% |
+| `PREP_VS_LURKER` | v1 | 0.340 | 0.108 | 0.883 | — | 79.8% | 46.6% | 7.6% |
+| | + hydralisks seen | 0.328 | 0.103 | 0.892 | 0.012 [0.010, 0.014] | 39.1% | 11.3% | 2.1% |
+
+**gp1dev's 112 games** (its belief computed offline with the pinned model on its replays' detected view and
+sighting states):
+
+| | Lurker first (12) | Hydralisks (11) | Spire first (87, false) |
+|---|---|---|---|
+| `PREP_VS_DEN` v1 | 58%, first at 8:00 | 46%, 9:00 | 3% |
+| `PREP_VS_DEN` + hydralisks seen | **0%** | 0% | 0% |
+| + hydralisks seen, the field held at 0 (scouting that never sees one) | 8% | 9% | 0% |
+
+- The field predicts the pros' next item better, but it takes away the take.
+  - With hydralisks seen, the matched low-belief contrast cell (the same sighting, a low belief) is high too, so the
+    branch's cell no longer clears it.
+  - Without them seen, the cell is low.
+- Either way, the trunk stops starting. By the rule written first (no suppression on gp1dev's lurker-first games):
+  **rejected**. `PREP_VS_DEN` is pinned on v1.
+
+### 8.3 The opt-in wiring (gp1dev+trunk; gp1dev's default unchanged)
+
+- **gary/agent/manifests.py TRUNK:**
+  - `plan_belief["PvZ_P"]`: runs/plan_belief/PvZ_P_V2detsight_20261203/model.pkl;
+  - `tables["PvZ_P"]["PREP_VS_DEN"]`: runs/selector/PvZ_P_PREP_VS_DEN_pinned_20261204.json (v1, 2,658 games, 110
+    cells, tech "lurker first+hydralisks", the chain Robotics Facility, Observatory, Observer).
+  - Only `gp1dev+trunk` reads it. gt1, gz1, gp1, gz1dev and gp1dev are identical; gt1dev's trunk dict carries the
+    PvZ entry, which a Terran never reads.
+- **gary/agent/trunk.py:** `DIRECTIVES[("P", "Z")]["PREP_VS_DEN"]` (its three items, for a later goals step) and
+  `MODES[("P", "Z")]["PREP_VS_DEN"] = "observe"`: re-scored every 30 s, recorded, no goal.
+  - The Protoss's items are counted as the trunk's context counts every race's (executor.count): on the map (a
+    building warping in), in production (an Observer in a Robotics Facility's queue), reserved, or being placed. That
+    is the build orders' count from the order (tests/test_pvz_trunk.py).
+  - The sighting states are the trunk's own (no scans), looked at every 48 frames.
+- **A play-against-table mismatch, found by a check game and fixed** (gary/agent/selector.py):
+  - A one-chain table's moments have "b" 0 (train/pro_branch.py pads it); play's fields had no "b", so the read fell
+    to `belief|a` (backoff level 3).
+  - The scorer now pads it. Two-chain tables (TvZ's) are unchanged.
+  - The second check game reads all 15 samples at level 0.
+- **eval/coach.py:**
+  - `PREP_VS_DEN` in words ("the anti-Hydralisk-Den read", the chain watched, the build model's own);
+  - a merged tech as "lurkers first or mass hydralisks";
+  - an observed chain's items among Q3's watched units.
+  - Q2 on the check game: "Is the anti-Hydralisk-Den read on (...)? In 1122 pro games in the same spot (lurkers first
+    or mass hydralisks rated 0%-20% likely, the Zerg main scouted, no Robotics Facility yet, between 6:00 and 8:00),
+    the pros took that branch within 2 minutes 16% of the time (likely 14%-18%). So the read is off."
+- **Check games** (two 10-minute `gp1dev+trunk` against gz1dev, Attitude SE 2.1, seed 4004; not league rounds):
+  15 plan_belief and 15 branch_select records each. Gary saw the Lair at 6:29, the Spire at 6:35 and a Mutalisk at
+  6:58; its belief went to spire first (90% at 7:32), and the read stayed off.
+
+### 8.4 Step 2b, proposed (for the user's call)
+
+1. **The air clusters' pipe check (0 games):**
+   - why about a third of the commit model's air orders leave no trace;
+   - whether the Zerg main is known enemy presence when the model engages.
+   - Then, if the pipe is clean, the passivity is the commit model's (a retrain or RL question for later); no
+     stop-gap.
+2. **`PREP_VS_DEN` as goals on told-lurker PvZ drills** against gz1dev (told a lurker style), paired with observe mode,
+   as TvZ's §11:
+   - the Observer by the drills' end;
+   - the first detection after Lurker Aspect against the pros';
+   - spire-first false starts on gz1 games.
+   - Written before it runs, 16 games.
+3. Still no anti-mutalisk directive and no discovery loop; the hydralisks-seen field stays out.
