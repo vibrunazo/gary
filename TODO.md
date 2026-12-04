@@ -168,7 +168,10 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
   belief passing Gate 1, scouting, the pros' choices, the ceiling audit). Step 2a done 2026-12-04 (§8: the
   Corsairs' gap is movement more than timing; the hydralisks-seen field rejected; `gp1dev+trunk` observes
   `PREP_VS_DEN`). Step 2b waits on the user: the air orders' pipe check, then `PREP_VS_DEN` goals on told-lurker
-  drills. Step 2's original plan: gp1dev's scouting
+  drills. Step 2b done 2026-12-04 (§9: the air pipe clean but for the ask cadence, option `fairask`; `PREP_VS_DEN`
+  goals give an Observer about 2 min earlier where they fire, 0/8 spire false starts; the read fires in 5 of 11
+  lurker games). Step 2c waits on the user: fairask's own 16-game screen, then a 48-game guardrail. Step 2's
+  original plan: gp1dev's scouting
   (it sees the Spire half as often, twice as late), then `PREP_VS_DEN` in observe mode, an "enemy hydralisks seen"
   field checked first; no anti-mutalisk directive (base rate). Follow-up: the Terran and Zerg building sight radii
   (9 against the game's 10) with a TvZ refit.

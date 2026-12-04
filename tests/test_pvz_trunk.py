@@ -79,6 +79,19 @@ def test_den_is_observed_on_the_merged_tech():
         assert sel.get("own_state_had") and sel["fields"]["a"] == 2 and t.engaged("PREP_VS_DEN")
 
 
+def test_trunkgoals_starts_the_den_with_its_items():
+    """Option trunkgoals: PREP_VS_DEN as the macro's goals (opt-in; gp1dev's default has no trunk) (§9.2)."""
+    from gary.agent.manifests import manifest_of
+    assert manifest_of("gp1dev+trunk+trunkgoals")["trunk"]["modes"] == {"PREP_VS_DEN": "goals"}
+    assert manifest_of("gp1dev").get("trunk") is None and "modes" not in manifest_of("gp1dev+trunk")["trunk"]
+    with tempfile.TemporaryDirectory() as tmp:
+        t = _trunk(Path(tmp))
+        t.modes = {"PREP_VS_DEN": "goals"}                   # (as Trunk.__init__ reads cfg "modes")
+        t.state, out = t.step_state(_belief(0.4, 0.45, 7 * M), t.state, _ctx(7 * M, {"Nexus": 2}), None)
+        st = [r for r in out if r["kind"] == "strategy_state"]
+        assert st and st[0]["transition"] == "start" and st[0]["items"] == [[x, 1] for x in CHAIN]
+        assert [d.id for d in t.state.active_directives] == ["PREP_VS_DEN"]
+
 def test_protoss_items_counted_as_the_context_counts_them():
     """A Robotics Facility warping in, an Observatory being placed and an Observer in production all count, as the
     pros' build orders count an item from its order (the trunk's context: executor.count)."""

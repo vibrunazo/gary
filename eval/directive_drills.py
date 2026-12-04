@@ -1,0 +1,132 @@
+"""A trunk directive's drills, goals against observe (0 games of its own; docs/PVZ_TRUNK.md §9.2): per game of each
+round, the enemy's trigger (e.g. Lurker Aspect, from its records' orders), the player's first answer unit (from its
+records' orders), the directive's start and its items ordered as the trunk's goals, the branch reads' backoff levels,
+and the player's workers and bank at a minute (the re-simulated replay); the rounds paired by map and seed.
+
+    python -m eval.directive_drills --goals RD326g --observe RD326o --spire RD326s --directive PREP_VS_DEN \\
+        --trigger "Lurker Aspect" --answer Observer --side P
+"""
+from __future__ import annotations
+
+import argparse
+import glob
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+import numpy as np
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO))
+sys.path.insert(0, str(REPO / "ingest"))
+
+WORKER = {"P": 64, "T": 7, "Z": 41}
+
+
+def game(rep: str, side: str, directive: str, trigger: str, answer: str, at_s: int) -> dict:
+    rows = [json.loads(l) for l in open(rep[:-4] + ".records.jsonl", encoding="utf-8")]
+    enemy = next((r["side"] for r in rows if r.get("side") not in (side, None)), None)
+    trig = min((r["f"] for r in rows if r.get("side") == enemy and r["kind"] == "order" and trigger in r.get("what", "")
+                and r.get("fate") == "sent"), default=None)
+    ans = min((r["f"] for r in rows if r.get("side") == side and r["kind"] == "order"
+               and r.get("what", "").startswith(f"train {answer}") and r.get("fate") == "sent"), default=None)
+    start = next((r for r in rows if r.get("side") == side and r["kind"] == "strategy_state"
+                  and r.get("directive") == directive and r.get("transition") == "start"), None)
+    goals = [r for r in rows if r.get("side") == side and r["kind"] == "decision" and r.get("layer") == "macro"
+             and str(r.get("by", "")).startswith(f"trunk: {directive}")]
+    items = Counter(r["choice"].split(" (")[0] for r in goals)
+    sel = [r for r in rows if r.get("side") == side and r["kind"] == "branch_select" and r.get("branch") == directive
+           and "p_pro" in r]
+    out = {"trigger_f": trig, "answer_f": ans, "start_f": start["f"] if start else None,
+           "goal_items": dict(items), "goal_first": {}, "reads": len(sel),
+           "levels": dict(Counter(r["backoff"] for r in sel)), "on_reads": sum(r["chosen"] != "none" for r in sel),
+           "first_on_f": min((r["f"] for r in sel if r["chosen"] != "none"), default=None)}
+    for r in goals:
+        out["goal_first"].setdefault(r["choice"].split(" (")[0], r["f"])
+    try:
+        from macro_dataset import RACES, game_arrays, run_resim
+        lines = run_resim(str(Path(rep).resolve()))
+        header = next(r for r in lines if r["type"] == "header")
+        d = game_arrays(lines)
+        races = {p["slot"]: RACES.get(p["race"]) for p in header["players"]}
+        i = next(k for k, sl in enumerate(d["slots"]) if races.get(sl) == side)
+        t = min(at_s, len(d["frames"]) - 1)
+        out["workers"] = int(d["units"][t, i, WORKER[side], 0])
+        out["bank"] = int(d["eco"][t, i, 0] + d["eco"][t, i, 1])
+    except Exception:  # noqa: BLE001
+        out["workers"] = out["bank"] = None
+    return out
+
+
+def key(rep: str) -> tuple:
+    return Path(rep).parent.name, Path(rep).stem.split("seed")[-1]
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--goals", required=True)
+    ap.add_argument("--observe", required=True)
+    ap.add_argument("--spire")
+    ap.add_argument("--directive", default="PREP_VS_DEN")
+    ap.add_argument("--trigger", default="Lurker Aspect")
+    ap.add_argument("--answer", default="Observer")
+    ap.add_argument("--side", default="P")
+    ap.add_argument("--items", nargs="*", default=["Robotics Facility", "Observatory", "Observer"])
+    ap.add_argument("--at", type=int, default=600, help="seconds: the workers and bank compared")
+    ap.add_argument("--window", type=int, default=240, help="s: every item ordered within this of the start")
+    ap.add_argument("--out")
+    args = ap.parse_args()
+    arms = {}
+    for name, rnd in (("goals", args.goals), ("observe", args.observe)):
+        arms[name] = {key(r): game(r, args.side, args.directive, args.trigger, args.answer, args.at)
+                      for r in glob.glob(str(REPO / "runs" / "league" / rnd / "*" / "*.rep"))}
+    keys = sorted(set(arms["goals"]) & set(arms["observe"]))
+    lurk = [k for k in keys if arms["goals"][k]["trigger_f"] is not None and arms["observe"][k]["trigger_f"] is not None]
+    rep = {"paired_games": len(keys), "trigger_games": len(lurk)}
+    for name in ("goals", "observe"):
+        g = [arms[name][k] for k in lurk]
+        by = lambda m: round(float(np.mean([x["answer_f"] is not None and x["answer_f"] <= m * 1440 for x in g])), 3)
+        after = [(x["answer_f"] - x["trigger_f"]) / 24 for x in g if x["answer_f"] is not None and x["answer_f"] >= x["trigger_f"]]
+        before = sum(1 for x in g if x["answer_f"] is not None and x["answer_f"] < x["trigger_f"])
+        rep[name] = {"answer_by_12": by(12), "answer_by_15": by(15), "answer_by_end": round(float(np.mean([x["answer_f"] is not None for x in g])), 3),
+                     "answer_after_trigger_median_s": float(np.median(after)) if after else None,
+                     "answer_before_trigger": before, "never": sum(1 for x in g if x["answer_f"] is None),
+                     "started": sum(1 for x in g if x["start_f"] is not None),
+                     "start_median_s": float(np.median([x["start_f"] / 24 for x in g if x["start_f"] is not None])) if any(x["start_f"] for x in g) else None,
+                     "first_on_median_s": float(np.median([x["first_on_f"] / 24 for x in g if x["first_on_f"]])) if any(x["first_on_f"] for x in g) else None,
+                     "trigger_median_s": float(np.median([x["trigger_f"] / 24 for x in g]))}
+    # goal health (the goals arm, every game)
+    gg = list(arms["goals"].values())
+    starts = [x for x in gg if x["start_f"] is not None]
+    full = [x for x in starts if all(it in x["goal_first"] and x["goal_first"][it] - x["start_f"] <= args.window * 24
+                                     for it in args.items)]
+    loops = [x for x in gg if any(v > 1 for v in x["goal_items"].values())]
+    lv = Counter()
+    for arm in arms.values():
+        for x in arm.values():
+            lv.update(x["levels"])
+    dw = [arms["goals"][k]["workers"] - arms["observe"][k]["workers"] for k in keys
+          if arms["goals"][k]["workers"] is not None and arms["observe"][k]["workers"] is not None]
+    db = [arms["goals"][k]["bank"] - arms["observe"][k]["bank"] for k in keys
+          if arms["goals"][k]["bank"] is not None and arms["observe"][k]["bank"] is not None]
+    rep["health"] = {"starts": len(starts), "all_items_within_window": len(full), "loops": len(loops),
+                     "loop_games": [dict(x["goal_items"]) for x in loops][:4],
+                     "read_levels": dict(lv), "workers_goals_minus_observe_median": float(np.median(dw)) if dw else None,
+                     "bank_goals_minus_observe_median": float(np.median(db)) if db else None}
+    if args.spire:
+        sg = [game(r, args.side, args.directive, args.trigger, args.answer, args.at)
+              for r in glob.glob(str(REPO / "runs" / "league" / args.spire / "*" / "*.rep"))]
+        rep["spire"] = {"games": len(sg), "started": sum(1 for x in sg if x["start_f"] is not None),
+                        "start_s": [x["start_f"] / 24 for x in sg if x["start_f"] is not None],
+                        "enemy_trigger_games": sum(1 for x in sg if x["trigger_f"] is not None)}
+    rep["per_game"] = {f"{k[0]}/{k[1]}": {n: {f: arms[n][k][f] for f in ("trigger_f", "answer_f", "start_f", "first_on_f")}
+                                          for n in arms} for k in keys}
+    print(json.dumps({k: v for k, v in rep.items() if k != "per_game"}, indent=1))
+    out = Path(args.out) if args.out else REPO / "runs" / "ceiling" / f"drills_{args.goals}_{args.observe}.json"
+    out.write_text(json.dumps(rep, indent=1), encoding="utf-8")
+    print(f"-> {out}")
+
+
+if __name__ == "__main__":
+    main()

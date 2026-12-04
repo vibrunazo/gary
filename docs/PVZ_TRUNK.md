@@ -359,3 +359,151 @@ sighting states):
    - spire-first false starts on gz1 games.
    - Written before it runs, 16 games.
 3. Still no anti-mutalisk directive and no discovery loop; the hydralisks-seen field stays out.
+
+## 9. Step 2b (2026-12-04)
+
+### 9.1 The air orders' pipe (0 games; gp1dev's DP252a, DP252b, RB274a)
+
+§8.1 left two questions:
+- why about a third of the commit model's air orders didn't show in what the air clusters did;
+- whether the Zerg's main counts as known enemy presence when the model engages.
+
+**(a) The orders aren't lost. The clusters are asked less often than the data samples them.**
+- **Every decided order went out:** of the 456 air engage and move decisions at 5:00-8:00, 446 were sent. The other 10
+  were "no cell on that side: its commitment stands". The next order record is the army's minimap move or attack-move,
+  fate "sent" (275 and 171).
+- **The labeller counts them:** ingest/army_dataset.py counts an order that sends one Corsair or more 2+ cells; play's
+  orders send them all.
+- **Play asks the air clusters less often than the data's ticks:**
+  - the data samples every cluster every 5 s (TICK);
+  - gp1dev's games, built into ticks as the data is, have 2,391 air-cluster ticks at 5:00-8:00, and play asked the air
+    clusters 1,700 times (71%);
+  - 26.8% acting × 1,700 / 2,391 = 19%, the 19.7% labelled: the whole difference.
+- **Where the asks go** (each tick against play's decisions):
+  - 78% of ticks had an air question within the tick;
+  - of the 531 without, 346 had the ground clusters asked instead;
+  - about 150 had no commit question at all (the hands with the fight layer's commands, a parked build or the gas;
+    or free);
+  - 33 came before the first air question of the game.
+  - Play's first air question comes a median 1 s after the data's first air tick, so a new Corsair isn't missed.
+- **The cause:** play's commit question rotates one index over the clusters list (`clusters[ask_turn % len]`, the
+  next question COMMIT_TICK / len later). The list's size and order change between questions (biggest first; the
+  flyers last), so a cluster can be passed over for a turn.
+- **That is a play-against-training cadence difference, race-agnostic.** Fix, opt-in: option `fairask`
+  (gary/agent/army.py `_stalest`). Each question goes to the cluster asked longest ago, matched by its densest cell
+  within 2 and its kind (ground or air). Every cluster is then asked once a cycle whatever the order.
+  tests/test_fair_ask.py; off in every build.
+  - Not tested in games yet. Its own check is a 16-game screen on the air clusters' asks and orders a cluster-minute
+    (`gp1dev+trunk+fairask` against `gp1dev+trunk`, PvZ against gz1dev) before it goes with the trunk. It changes every
+    cluster's cadence, ground's too, so it wasn't put into these drills.
+
+**(b) The Zerg's main is known enemy presence, as the data counts it.**
+- Play's grid (gary/policy/army.py ArmyTracker.inputs) and the data's (ingest/army_dataset.py) build the engage mask
+  alike: channel 3 enemy army in sight, 6 enemy buildings ever seen, 7 enemy army in the last 30 s.
+- In gp1dev's games the Zerg's main cell (or one next to it) holds a building it had seen by 5:00 in 58% of games, by
+  6:00 in 82%, by 7:00 in 89% and by 8:00 in 91%.
+- So the main can be an engage target in most games once Corsairs are out. Where the orders go (24% to the main or
+  natural) is the model's "where" odds, not the pipe.
+
+**So the pipe is clean but for the cadence.** The rest of §8.1's gap is the commit model's own choice in gp1dev's states
+(keep 0.71) and the Stargate 30 s late (the build model's). No scouting stop-gap.
+
+### 9.2 `PREP_VS_DEN` as goals, written before the drills run
+
+**The switch:** option `trunkgoals` makes the trunk's `PREP_VS_DEN` the macro's goals. Its items are a Robotics
+Facility, an Observatory and an Observer, started when the pros' table takes it. It is opt-in: default gp1dev has no
+trunk, and parity is unchanged.
+
+**The opponent:** gz1dev told 23, PvZ_Z's "pool first, 3 hatcheries, lurker first". It plays it: in a 15-minute check
+game it had the Lair at 3:00, the Den at 4:32, Lurker Aspect at 9:33 and Lurkers from 10:27. The spire style is 20,
+"pool first, 3 hatcheries, spire first".
+
+**The pros' reference** (268 modern lurker-first PvZ games):
+- Lurker Aspect at a median 7:58;
+- the first Observer a median 162 s after it (quartiles 124-193 s), never in 12%;
+- an Observer by 10:00 / 12:00 / 15:00 in 24% / 84% / 88%.
+
+**The rounds** (`--gg 0`, against gz1dev):
+- **RD326o (observe), 16 games:** `gp1dev+trunk` against `gz1dev+told23`, the 8 ladder maps × seeds 4004-4005, 15
+  minutes.
+- **RD326g (goals), 16 games:** `gp1dev+trunk+trunkgoals`, the same maps, seeds and opponent.
+- **RD326s (spire false starts), 8 games:** `gp1dev+trunk+trunkgoals` against `gz1dev+told20`, the 8 maps × seed 4004,
+  12 minutes.
+
+**The criteria.** Lurker games are those where the Zerg researched Lurker Aspect; a criterion's goals and observe values
+are compared on the same games.
+1. **An Observer by 12:00 and by 15:00:** goals at least 25 points above observe, and at least 70% by 15:00 (pros
+   88%).
+2. **The first Observer after Lurker Aspect:** goals' median at or under the pros' upper quartile (193 s), and earlier
+   than observe's.
+3. **Goal health:**
+   - each started directive has all three items ordered within 240 s of its start in at least 90% of starts;
+   - no item ordered as the trunk's goal more often than its count (no loop);
+   - Probes at 10:00 within 4 of observe's (the paired median), and the bank at 10:00 within 300 of it;
+   - every scored branch_select read at backoff level 0.
+4. **Spire false starts:** `PREP_VS_DEN` started in at most 1 of RD326s's 8 games. 0 meets the 10% target; 1 is at
+   the bar and reported as such.
+- **Reported, not judged:** the observe arm's read (on and off) and when; results.
+- **Go for Step 2c if 1-4 hold.**
+
+### 9.3 The drills' results (40 games; eval/directive_drills.py, runs/ceiling/drills_RD326g_RD326o.json)
+
+- **The rounds:** RD326o (observe), RD326g (goals) and RD326s (spire) played as written.
+- **Lurker games:** 11 of the 16 pairs had Lurker Aspect researched in both arms (median 8:57 observe, 9:33 goals; the
+  pros' 7:58). The other 5 pairs went without it in one arm or both.
+
+| Criterion (as written) | Goals | Observe | Pros | Met |
+|---|---|---|---|---|
+| 1. An Observer by 12:00 | **91%** (10 of 11) | 64% (7 of 11) | 84% | yes (+27 points) |
+| 1. An Observer by 15:00 | 91% | 91% | 88% | **no** (+0; 70%+ met) |
+| 2. First Observer after Lurker Aspect, median (an earlier Observer negative) | **101 s** | 217 s | 162 s (quartiles 124-193) | yes |
+| 3. The three items had within 240 s of the start | 9 of 9 starts (7 as the trunk's goals, 2 with the build model's own first) | — | — | yes |
+| 3. No item ordered as a goal more than once | 7 of 9 | — | — | **no** (2) |
+| 3. Probes and the bank at 10:00, goals minus observe (paired median) | 0 and 0 | — | — | yes |
+| 3. Every scored read at backoff level 0 | 473 of 479 | | | **no** (6) |
+| 4. `PREP_VS_DEN` started in spire games (RD326s) | **0 of 8** | — | — | yes (2 of the 8 Zergs also researched Lurker Aspect; no start) |
+
+- **Where it fired:** the read was on in 5 of the 11 lurker games in each arm (median 8:01). Only the goals arm
+  started, in the same 5. In the 6 others the belief never reached the cell's take: scouting, §8.1.
+- **Its effect on the Observer** (median, an earlier Observer negative): it comes 116 s earlier, about 1.5 min before
+  the pros' median.
+- **The two double goals:**
+  - Octagon 4005: the Robotics Facility's first placement dropped ("dropped" 22 s after it was handed) and it was
+    asked again. A retry, not a loop.
+  - Attitude 4005: a second Observer goal 32 s after the first ("train Observer" sent both times), the first not yet
+    counted when the trunk asked again. One Observer too many, once.
+- **The 6 level-2 reads:** 3 in each arm, at one state whose finest cell has fewer than 25 pro games
+  (Observatory had, unlooked, a low belief, 9:30-10:00). That is the written backoff, not a mismatch.
+- **By 15:00 the build model makes the Observer itself** (91% in both arms), so the directive's effect is when, not
+  whether.
+- **Small n:** 11 lurker pairs; one game moves a share 9 points.
+
+**Coach on a goals game** (RD326g Fighting Spirit 4004 at 9:00; runs/t26/coach_q1_5.txt):
+- **Q2:** "At 8:31 Gary's guess at the Zerg's plan: pool first, 3 hatcheries, hydralisks 35%; pool first, 3
+  hatcheries, lurker first 28% ... What Gary had seen: a Hydralisk at 6:22 out on the map; a Hydralisk Den at 7:43 at
+  a base; a Lair at 7:44 ... Already under way: the anti-Hydralisk-Den read, since 8:01."
+- **Q3:** "9:25: Observatory, chosen by the anti-Hydralisk-Den read (65% of 511 pro games in that spot did it) ... then
+  started. part of the anti-Hydralisk-Den read, begun at 8:01 ... because at 8:01: lurkers first or mass hydralisks
+  rated 50%-80% likely, the Zerg main scouted, no Robotics Facility yet, after 8:00 ... Gary's guess at 8:01: lurkers
+  first 35%, with the Zerg main scouted."
+- **Fixed after reading it:** `PREP_VS_DEN`'s description said "watched only" in goals mode too. It is now neutral;
+  an observed read adds "watched only, the build model's own".
+
+**Verdict:**
+- **The directive does what it is for:** where it fires, the Observer comes about 2 minutes earlier than without it
+  (by 12:00 in 91% against 64%), with no false start on spire games and no cost to Probes or the bank.
+- **As written, three bars miss:** by 15:00 (no difference: the build model gets there by itself), the double goals
+  (2, a retry and an over-ask) and the level-0 reads (6, the written backoff).
+- **The binding limit is upstream:** the read fires in only 5 of 11 lurker games, because gp1dev's scouting leaves the
+  belief at the prior (§8.1, §9.1).
+
+### 9.4 Step 2c, proposed (for the user's call)
+
+1. **First, option `fairask`'s own 16-game screen in PvZ:** `gp1dev+trunk+fairask` against `gp1dev+trunk`, gz1dev,
+   seeds 4004-4005. Measure the air clusters' asks and orders a cluster-minute, a Corsair over the Zerg's main by 8:00,
+   the Spire and the Den seen by 7:00, and the read's firing on told-lurker games. The cadence fix is the one pipe
+   difference found, and scouting is what holds the directive back.
+2. **Then, before any promotion:** a 48-game PvZ guardrail of `gp1dev+trunk+trunkgoals` against gp1dev (paired score,
+   gap windows), the drills' Observer measures again, and Coach Q2/Q3 reviewed.
+3. **Not yet:** promoting the trunk into gp1dev, a third matchup, or a scouting stop-gap. Human play-testing against
+   gt0.57dev (TvZ) stays open in parallel.

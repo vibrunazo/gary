@@ -261,6 +261,8 @@ class LearnedArmy:
         self.pull = pull            # a worker-pull rule run first (v0.3; later versions: the fight layer's)
         self.next_ask = 0
         self.ask_turn = 0
+        self.fair_ask = False                 # option fairask: the cluster asked longest ago (_stalest)
+        self.asked_at: list[tuple[int, int, bool]] = []   # (frame, cell, air) of each commit question
         self.proposed: dict[int, int] = {}            # cluster cell -> destination the model proposed
         self.ordered: dict[int, tuple[int, bool, int]] = {}   # cluster cell -> (cell, attack, frame)
         self.held: dict[int, int] = {}                # cluster cell -> destination Gary decided against
@@ -315,6 +317,22 @@ class LearnedArmy:
         flyers = [u for u in army if u["type"] in AIR_FIGHTERS]
         ground = [u for u in army if u["type"] not in AIR_FIGHTERS]
         return self._split(ground, least) + self._split(flyers, AIR_MIN)
+
+    def _stalest(self, clusters: list[list[dict]]) -> list[dict]:
+        """Option fairask: the cluster whose last question (the nearest asked within 2 cells, of its kind: the fighting
+        flyers' or the ground's) is oldest, never asked first; the question noted. The data samples every cluster every
+        TICK (ingest/army_dataset.py), so each should be asked about once a COMMIT_TICK, whatever the list's order."""
+        f = self.g.hi.frame
+        self.asked_at = [a for a in self.asked_at if f - a[0] <= 6 * COMMIT_TICK]
+        best, best_key = clusters[0], None
+        for group in clusters:
+            air = all(u["type"] in AIR_FIGHTERS for u in group)
+            c = self.tracker.densest(group)
+            last = max((a[0] for a in self.asked_at if a[2] == air and cell_dist(a[1], c) <= 2), default=-10 ** 9)
+            if best_key is None or last < best_key[0]:
+                best, best_key = group, (last, c, air)
+        self.asked_at.append((f, best_key[1], best_key[2]))
+        return best
 
     def _split(self, army: list[dict], least: int = MIN_SUP) -> list[list[dict]]:
         """As the army data clusters (ingest/army_dataset.py clusters): the cell with the most supply and every
@@ -371,7 +389,10 @@ class LearnedArmy:
         if not clusters:
             return None
         self.next_ask = hi.frame + (COMMIT_TICK if self.commit else ASK_EVERY) // len(clusters)   # one cluster a question
-        group = clusters[self.ask_turn % len(clusters)]
+        if self.fair_ask and self.commit:
+            group = self._stalest(clusters)
+        else:
+            group = clusters[self.ask_turn % len(clusters)]
         self.ask_turn += 1
         if self.cluster_rules is not None and (who := self.cluster_rules.step(obs, mine, clusters, group)):
             return who

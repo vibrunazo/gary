@@ -54,8 +54,8 @@ DIRECTIVE_WORDS = {"PREP_VS_LURKER": ("the anti-lurker plan", "Siege Mode and ta
                                                               "Facility and Science Vessels to see burrowed lurkers"),
                    "PREP_VS_MUTA": ("the anti-mutalisk read", "watched only: the turrets and anti-air are the build "
                                                               "model's own"),
-                   "PREP_VS_DEN": ("the anti-Hydralisk-Den read", "watched only: a Robotics Facility, an Observatory and "
-                                                                  "Observers to see burrowed lurkers are the build model's own")}
+                   "PREP_VS_DEN": ("the anti-Hydralisk-Den read", "a Robotics Facility, an Observatory and an Observer to "
+                                                                  "see burrowed lurkers")}
 RING_WORDS = ("no {first} yet", "fewer {unit}s than bases", "fewer {unit}s than twice the bases", "the {unit} ring had")
 MILESTONE_WORDS = {"rax1": "first Barracks", "rax2": "second Barracks", "rax3": "third Barracks",
                    "gas1": "first Refinery", "cc2": "natural Command Center", "ebay": "Engineering Bay",
@@ -486,6 +486,8 @@ def q2(g: Game, minute: float) -> Answer:
                          f"time, at most {s['contrast_hi']:.0%}.")
             bar = s["threshold"]
             if s.get("mode") == "observe":                   # (re-scored every 30 s, no goals: gary/agent/trunk.py)
+                if what and "watched only" not in what:      # (a directive that can be goals too: PvZ's PREP_VS_DEN)
+                    line = line.replace(f" ({what})", f" ({what}; watched only, the build model's own)", 1)
                 line = line.replace(f"Should Gary start {name}", f"Is {name} on", 1).replace("started it within",
                                                                                               "took that branch within", 1)
                 line += (f" Over Gary's {bar:.0%} bar and above those pros, so the read is on." if took else

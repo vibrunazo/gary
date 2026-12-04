@@ -2308,6 +2308,22 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **PvZ Protoss Step 2b: the air orders' pipe, `PREP_VS_DEN` as goals on 16 paired told-lurker drills (2026-12-04; 40
+  games; docs/PVZ_TRUNK.md §9).**
+  - **The pipe:** every decided air order went out (446 of 456). The "lost third" is cadence: play's one-index rotation
+    over a changing clusters list asked the air clusters at 71% of the data's 5 s ticks (1,700 of 2,391). Opt-in
+    option `fairask` asks the cluster asked longest ago instead (tests/test_fair_ask.py), not yet screened in games.
+    The Zerg's main is known enemy presence alike in play and data (gp1dev 58% / 82% / 89% by 5 / 6 / 7 minutes).
+  - **The drills:** RD326g (`gp1dev+trunk+trunkgoals`, option `trunkgoals` new) against RD326o (`gp1dev+trunk`), gz1dev
+    told 23 (lurker first), 16 pairs, 15 minutes; 11 pairs with Lurker Aspect.
+    - An Observer by 12:00 in 91% against 64% (pros 84%); by 15:00 91% both.
+    - Observer minus Aspect, median: 101 s against 217 s (pros 162 s).
+    - Started in the 5 lurker games where the read fired (5 of 11 in both arms). Items all had within 240 s in 9/9
+      starts; 2 double goals (a retry, an over-ask); Probes and bank paired median +0.
+    - Spire false starts 0/8 (RD326s, told 20). 6 reads at level 2 (a sparse cell).
+  - **As written, three bars miss:** by 15:00, the double goals, the level-0 reads.
+  - **Coach** explains the goals game end to end. Step 2c proposed: fairask's own 16-game screen, then a 48-game
+    guardrail before any promotion.
 - **PvZ Protoss Step 2a: the Corsairs' scouting, the hydralisks-seen field, the opt-in observe wiring (2026-12-04; 0
   league games, 2 check games; docs/PVZ_TRUNK.md §8).**
   - **Corsairs** (gp1dev's 112 PvZ games against 300 pro games, re-played):

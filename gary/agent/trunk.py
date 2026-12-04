@@ -168,7 +168,9 @@ class Trunk:
         self.scorer = ProFrequencyScorer(tables)
         enemy = g.enemy.race if getattr(g, "enemy", None) is not None else None
         self.directives = DIRECTIVES.get((g.race.letter, enemy), {})
-        self.modes = {n: MODES.get((g.race.letter, enemy), {}).get(n, "goals") for n in self.directives}
+        # (option trunkgoals: the observed directives as goals, cfg "modes"; docs/PVZ_TRUNK.md §9)
+        self.modes = {n: (cfg.get("modes") or {}).get(n, MODES.get((g.race.letter, enemy), {}).get(n, "goals"))
+                      for n in self.directives}
         self.observing: dict[str, dict] = {}                 # observe mode: name -> its last scored state
         self.caps_on = bool(cfg.get("caps"))                  # option trunkcaps
         self.cap_said: dict[tuple[int, int], int] = {}        # (unit, cap) -> its unit_cap record

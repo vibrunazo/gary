@@ -712,6 +712,11 @@ OPTIONS = {
     # on its side (as the Protoss's and the Zerg's): the floor left a tenth to a sixth of the engages asked undrawn
     # (eval/pipe_table.py, 2026-11-17)
     "nofloor": lambda m: m["army"].update(commit_floor=None),
+    # fairask (docs/PVZ_TRUNK.md §9.1): each commit question asks the cluster asked longest ago (matched by its cell
+    # within 2 and its kind, ground or air), not the next index of a list whose size and order change between asks:
+    # the data samples every cluster every 5 s (ingest/army_dataset.py TICK); gp1dev's PvZ air clusters were asked at
+    # 71% of their ticks (1,700 of 2,391 at 5-8 minutes), so the model's orders came that much rarer. Race-agnostic
+    "fairask": lambda m: m["army"].update(fair_ask=True),
     # army_rules.py LordHunt: one or two marines hunt an exposed overlord (the user, after human game 4)
     "lords": lambda m: m["army"].update(rules=[*m["army"].get("rules", ()), "lords"]),
     # gary/agent/calm.py: a standing fighter out of contact given the pros' short orders (the calm model, its again
@@ -1055,6 +1060,11 @@ OPTIONS = {
     # unit caps on (PREP_VS_LURKER's turrets at the pros' 90th percentile by the minute while PREP_VS_MUTA isn't
     # taking); the trunk itself if not on yet
     "trunkcaps": lambda m: m.update(trunk={**(m.get("trunk") or TRUNK), "caps": True}),
+    # trunkgoals (docs/PVZ_TRUNK.md §9): the trunk with its observed directives as the macro's goals (PvZ's PREP_VS_DEN:
+    # a Robotics Facility, an Observatory and an Observer when the pros' table takes it); the trunk itself if not on
+    # yet. TvZ's PREP_VS_MUTA has no items, so it stays a read
+    "trunkgoals": lambda m: m.update(trunk={**(m.get("trunk") or TRUNK),
+                                            "modes": {"PREP_VS_DEN": "goals"}}),
     # hands_b, hands_c (docs/DIRECTIVES.md §G4, the early G4 check): the manifest's hands (gary/interface.py PROFILES,
     # read by eval/match.py's game; every build's default "pro") at b_rank (3.5 actions a second, reaction 300 ms,
     # slower mouse) or c_rank (2.2 a second, 400 ms, wider scatter); every race alike
@@ -1961,6 +1971,7 @@ def build_gary(hi, mapinfo, manifest: str | dict, style: int | str | None = None
             g.army.static_beta = m["army"].get("static_beta")
             g.army.hunt_advice = m["army"].get("hunt_advice", False)
             g.army.engage_bias = m["army"].get("engage_bias", 0.0)
+            g.army.fair_ask = m["army"].get("fair_ask", False)
             g.army.hold_target = m["army"].get("hold_target", False)
             g.army.unit_commits_on = m["army"].get("unit_commits", False)
             g.army.gather_on = m["army"].get("gather", False)
