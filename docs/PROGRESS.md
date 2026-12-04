@@ -2308,6 +2308,19 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **PvZ Protoss Step 2c: the fairask screen fails; the 48-game guardrail holds but for one goal loop (2026-12-04/05;
+  128 games; docs/PVZ_TRUNK.md §10).**
+  - **Attitude 4005's double Observer:** the first order was rejected by the game (the build model's High Templar spent
+    the gas 14 frames before). The trunk re-asked after 30 s, as designed.
+  - **Part A, fairask** (RF327a/b, 32 games): air questions per tick 0.69 against 0.70 (bar 0.85), orders done +4%, a
+    Corsair over the main by 8:00 6% against 19%; supply +0.016 [-0.031, +0.062], the critics -0.081. It fails and
+    stays off. The ask shortfall is the questions' timing, not the rotation (both kinds ~0.7 a tick).
+  - **Part B, guardrail** (RG327a `gp1dev+trunk+trunkgoals` against RG327b gp1dev, 96 games, unforced gz1dev: 44/48
+    spire first):
+    - Paired supply -0.005 [-0.016, 0.000], gap windows within ±0.008, spire false starts 1/44.
+    - But one goal loop: a Robotics Facility placed at a contested natural front was asked 16 times and never built
+      (Backrooms 4008).
+  - **Verdict:** hold; a race-agnostic backoff for failing trunk items first, then the told-lurker drills again.
 - **PvZ Protoss Step 2b: the air orders' pipe, `PREP_VS_DEN` as goals on 16 paired told-lurker drills (2026-12-04; 40
   games; docs/PVZ_TRUNK.md §9).**
   - **The pipe:** every decided air order went out (446 of 456). The "lost third" is cadence: play's one-index rotation

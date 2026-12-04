@@ -114,6 +114,41 @@ def play_odds(rounds, race) -> dict:
     return out
 
 
+def cadence(rnd_reps: list[tuple[str, str]], race: str, matchup: str, w0: int, w1: int, pool) -> dict:
+    """Per cluster kind (air, ground) at w0-w1 s: the data's ticks of the player's clusters in its own replays (built as
+    the data is), its play questions (commit decisions in its records) per tick, the orders decided (engage or move)
+    and done (labelled as the data labels them) a cluster-minute."""
+    built = dict(pool.map(_gary_job, [(rnd, r, matchup, race) for rnd, r in rnd_reps]))
+    out = {}
+    for kind in ("air", "ground"):
+        ticks = done = asks = acts = 0
+        for rnd, rep in rnd_reps:
+            b = built.get(rep)
+            if not isinstance(b, tuple):
+                continue
+            npz, i, _, _ = b
+            a = np.load(npz)
+            fr, air, lab = a[f"p{i}_tick_frame"], a[f"p{i}_tick_air"].astype(bool), a[f"p{i}_tick_label"]
+            sel = (fr >= w0 * 24) & (fr < w1 * 24) & (air if kind == "air" else ~air)
+            ticks += int(sel.sum())
+            done += int((lab[sel] != 0).sum())
+            for line in open(rep[:-4] + ".records.jsonl", encoding="utf-8"):
+                if '"layer": "commit"' not in line:
+                    continue
+                r = json.loads(line)
+                if r.get("side") != race or not (w0 * 24 <= r["f"] < w1 * 24):
+                    continue
+                if bool((r.get("in") or {}).get("air")) != (kind == "air"):
+                    continue
+                asks += 1
+                acts += r["choice"] != "keep"
+        out[kind] = {"ticks": ticks, "asks_per_tick": round(asks / max(1, ticks), 3),
+                     "orders_decided_per_cluster_min": round(acts / max(1, ticks) * 12, 2),
+                     "orders_done_per_cluster_min": round(done / max(1, ticks) * 12, 2),
+                     "act_share": round(acts / max(1, asks), 3)}
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--matchup", default="PvZ")
@@ -122,11 +157,25 @@ def main() -> None:
     ap.add_argument("--rounds", nargs="*", default=[])
     ap.add_argument("--pros", type=int, default=400)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--cadence", nargs="*", default=[], metavar="ROUND",
+                    help="only the ask cadence of each of these rounds (no pros, no model)")
+    ap.add_argument("--window", nargs=2, type=int, default=[300, 480], metavar=("FROM_S", "TO_S"))
     ap.add_argument("--out")
     priority.add_argument(ap)
     args = ap.parse_args()
     priority.apply(args.priority)
     from concurrent.futures import ProcessPoolExecutor
+    if args.cadence:
+        report = {}
+        with ProcessPoolExecutor(args.workers) as pool:
+            for rnd in args.cadence:
+                reps = [(rnd, r) for r in glob.glob(str(REPO / "runs" / "league" / rnd / "*" / "*.rep"))]
+                report[rnd] = cadence(reps, args.race, args.matchup, *args.window, pool)
+                print(rnd, json.dumps(report[rnd]))
+        out = Path(args.out) if args.out else REPO / "runs" / "ceiling" / f"cadence_{'_'.join(args.cadence)}.json"
+        out.write_text(json.dumps(report, indent=1), encoding="utf-8")
+        print(f"-> {out}")
+        return
     from train.commit import jobs
     model = str(REPO / args.model)
     pj = [j for j in jobs(args.matchup, args.race, "v6") if "cwal" in j[0] or True]

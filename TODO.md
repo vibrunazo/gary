@@ -170,7 +170,9 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
   `PREP_VS_DEN`). Step 2b waits on the user: the air orders' pipe check, then `PREP_VS_DEN` goals on told-lurker
   drills. Step 2b done 2026-12-04 (§9: the air pipe clean but for the ask cadence, option `fairask`; `PREP_VS_DEN`
   goals give an Observer about 2 min earlier where they fire, 0/8 spire false starts; the read fires in 5 of 11
-  lurker games). Step 2c waits on the user: fairask's own 16-game screen, then a 48-game guardrail. Step 2's
+  lurker games). Step 2c done 2026-12-05 (§10: fairask fails, stays off; the 48-game guardrail holds on score,
+  gap and false starts, but a Robotics Facility goal looped 16 times: hold). Next on the user's call: a backoff
+  for failing trunk items, the told-lurker drills again, then promotion. Step 2's
   original plan: gp1dev's scouting
   (it sees the Spire half as often, twice as late), then `PREP_VS_DEN` in observe mode, an "enemy hydralisks seen"
   field checked first; no anti-mutalisk directive (base rate). Follow-up: the Terran and Zerg building sight radii

@@ -507,3 +507,133 @@ are compared on the same games.
    gap windows), the drills' Observer measures again, and Coach Q2/Q3 reviewed.
 3. **Not yet:** promoting the trunk into gp1dev, a third matchup, or a scouting stop-gap. Human play-testing against
    gt0.57dev (TvZ) stays open in parallel.
+
+## 10. Step 2c (2026-12-04/05)
+
+### 10.1 The second Observer goal in RD326g Attitude 4005 (0 games)
+
+- **The first Observer order was rejected by the game, not lost by the trunk.**
+  - At 10:45 the trunk asked for the Observer with 156 gas.
+  - 14 frames before its "train Observer" went out, the build model's own High Templar order (50/150) took the gas:
+    148, then 6, in the re-simulated replay.
+  - The game refused the Observer: the pov log's "✗ rejected: train", 3 frames after the command.
+- **The trunk recovered as designed:** no "started" fate, so it asked again after ASK_AGAIN (30 s). The second order
+  started 0.7 s later, and the directive ended.
+- **A gap of the macro in general, not of the trunk or the Protoss's counting:** money spent by an order sent a moment
+  before isn't yet in the next decision's money. Noted, not fixed here.
+
+### 10.2 The criteria, written before the games
+
+**Part A, option `fairask`'s screen** (16 paired games):
+- **Arms:** RF327a `gp1dev+trunk+fairask` against RF327b `gp1dev+trunk`, both against gz1dev (unforced), the 8 ladder
+  maps × seeds 4004-4005, 15 minutes, `--gg 0`.
+- **Measures** at 5:00-12:00, each round's replays built into the data's ticks (eval/air_parity.py):
+  - the air clusters' ask coverage (ticks with an air question within the tick; RD/DP gp1dev 71% by decisions per
+    tick, 78% by ticks covered);
+  - air orders a cluster-minute, decided and done;
+  - the same for the ground clusters;
+  - a Corsair over the Zerg's main by 7:00 and 8:00, a standing Spire seen by 7:00 (eval/air_scout.py);
+  - the paired score (eval/paired.py, supply and critic).
+- **It passes if all hold:**
+  - air decisions per air tick at least 0.85 (B's measured on the same games);
+  - air orders done a cluster-minute at least 15% above B's;
+  - ground decisions per ground tick not below B's by more than 0.05, and ground orders done a cluster-minute within
+    15% of B's;
+  - a Corsair over the main by 8:00 and the Spire seen by 7:00 not below B's by more than 10 points;
+  - the paired score by supply: lower 90% bound at or above -0.15 (16 games' MDE about ±0.15).
+- If it passes, Part B's trunk arm carries `+fairask`; if not, it doesn't, and why is written here.
+
+**Part B, the guardrail** (48 paired games):
+- **Arms:** RG327a `gp1dev+trunk+trunkgoals` (`+fairask` if Part A passed) against RG327b `gp1dev` (the default),
+  both against gz1dev (unforced), the 8 ladder maps × seeds 4004-4009, 20 minutes, `--gg 0`.
+- **The bars:**
+  1. The paired score (eval/paired.py `--grade all`): by supply, the lower 90% bound at or above -0.08 (48 games'
+     MDE about ±0.09); the critic reported.
+  2. The gap to the pros per window (eval/gap_windows.py `--side P`, all, macro and fight): no window further from
+     the pros with its 90% interval clear of 0.
+  3. `PREP_VS_DEN` started in at most 10% of the games whose Zerg went spire first (the pros' rule on the replay).
+  4. In games whose Zerg went lurker first or hydralisks: an Observer by 12:00 not below B's, its median time not
+     later than B's (reported with n).
+  5. Goal health: every started directive with its three items had within 240 s in at least 90% of starts; no item
+     asked as a goal more than twice (a retry allowed).
+  6. Coach Q1-Q5 on one game where it fired and one spire-first game where it didn't: read for faithfulness and
+     wording (reported).
+- **Promotion recommended** (trunk and trunkgoals, plus fairask if it passed, into gp1dev as gp0.40dev) only if 1-5
+  hold; the call is the user's.
+
+### 10.3 Part A: `fairask` fails its screen (RF327a against RF327b, 32 games)
+
+Both rounds played as written. At 5:00-12:00 (eval/air_parity.py `--cadence`; runs/ceiling/cadence_RF327a_RF327b.json):
+
+| | RF327a (+fairask) | RF327b | Bar | Met |
+|---|---|---|---|---|
+| Air questions per air tick | 0.692 | 0.701 | at least 0.85 | **no** |
+| Air orders done a cluster-minute (decided) | 2.60 (2.50) | 2.49 (2.37) | +15% | **no** (+4%) |
+| Ground questions per ground tick | 0.708 | 0.736 | within 0.05 | yes |
+| Ground orders done a cluster-minute | 2.16 | 2.11 | within 15% | yes |
+| A Corsair over the Zerg's main by 8:00 | 6% | 19% | within 10 points | **no** (-13) |
+| A standing Spire seen by 7:00 | 31% | 25% | within 10 points | yes |
+| The paired score by supply (A - B) | +0.016 [-0.031, +0.062] | | lower bound -0.15 | yes |
+| By the critic / the critics | -0.042 [-0.142, +0.064] / -0.081 [-0.167, -0.003] | | reported | |
+
+- **`fairask` fails, so Part B's trunk arm runs without it.** The option stays in the code, off.
+- **§9.1's diagnosis was incomplete.** The fair order didn't raise the air clusters' questions per tick (0.69 against
+  0.70). The ground clusters are under-asked too here (0.71 and 0.74).
+  - The shortfall isn't which cluster the rotation picks. The questions come late: the commit question waits for the
+    army layer's turn, and a cluster is asked once a cycle of `COMMIT_TICK` / clusters plus the wait.
+  - DP252a's 5:00-8:00 had the ground at 1.01 a tick and the air at 0.72. Over 5:00-12:00 here, both are about 0.7.
+  - The fix to try, if any, is the question's timing (asks due by the tick, not after the hands), not the order.
+    Not done here.
+
+### 10.4 Part B: the 48-game guardrail (RG327a `gp1dev+trunk+trunkgoals` against RG327b `gp1dev`)
+
+Both rounds played as written: 48 games each, gz1dev unforced, 20 minutes, `--gg 0`; no `fairask` (§10.3).
+
+**The Zerg's plans:** the unforced gz1dev went spire first in 44 of 48 games, hydralisks in 2, lurker first in 2. So the
+directive had little to do: it started in 2 games.
+
+| Bar | Result | Met |
+|---|---|---|
+| 1. The paired score by supply (A - B, 90%) | -0.005 [-0.016, 0.000] (the critic -0.006, the critics -0.004) | yes (floor -0.08) |
+| 2. The gap per window (A - B; all / macro / fight) | within ±0.008 in every window, every interval around 0 | yes |
+| 3. Spire-first false starts | 1 of 44 (2.3%; KnockOut 4009, started at 9:01) | yes |
+| 4. Den games (4): an Observer by 12:00 | 25% against 25%, the same median (12:06) | yes, but n 4 tells nothing |
+| 5. Goal health | **1 of 2 starts with its three items within 240 s; one item asked 16 times** | **no** |
+
+**The goal loop, Backrooms 4008** (hydralisks):
+- `PREP_VS_DEN` started at 8:01. Its Robotics Facility was placed at the natural's front, under the Zerg's army.
+- Each time the Probe died or turned back: "couldn't be built (its Probe is gone)", "no Probe on its way to it: the
+  order was lost". Nine placements from 10:32 to 19:23, and it was never built.
+- The trunk asked the item again every ASK_AGAIN (30 s), 16 times; gp1dev's own game never built one.
+- **A real gap, race-agnostic:** the trunk re-asks an item that keeps failing in execution with no backoff and no
+  change of place. The placement model kept choosing the natural's front (66-72%).
+- No fix here: this step's scope ended at the guardrail.
+
+**Coach, two spot checks** (runs/t27/coach_spot.txt):
+- **Backrooms 4008 at 8:30 (it fired):**
+  - Q2 words the belief (spire first 44%, lurker first 28%, hydralisks 16%), the Hydralisk at 6:20, the Den and the
+    Lair at 7:15, then "Should Gary start the anti-Hydralisk-Den read ...? In 511 pro games in the same spot ... the
+    pros started it within 2 minutes 65% of the time ... So Gary began the anti-Hydralisk-Den read: Robotics Facility,
+    Observatory and Observer."
+  - Q3 ties the Robotics Facility to the read and its cell.
+  - Q5 shows the failure: "8:26: Robotics Facility dropped: couldn't be built (its Probe is gone)".
+- **Attitude 4004 at 8:00 (spire first, it didn't fire):** Q2: the Spire seen at 6:35, mutalisks first 100%, and "In
+  1122 pro games in the same spot (lurkers first or mass hydralisks rated 0%-20% likely ...), the pros started it
+  within 2 minutes 16% ...".
+- Both are faithful to the records.
+
+### 10.5 Verdict and recommendation
+
+- **Hold: don't promote.** Bars 1-4 hold: no measurable cost, no window worse, 2.3% spire false starts. Bar 5 fails:
+  the 16-ask Robotics Facility loop.
+- **Unforced gz1dev rarely goes Den tech** (4 of 48), so the guardrail says little about the directive's benefit.
+  RD326's drills showed it (an Observer about 2 minutes earlier where it fired).
+- **`fairask` stays off:** it failed its screen. The ask shortfall is the questions' timing, not the order (§10.3).
+- **Next, 0 games first:**
+  1. A race-agnostic backoff for a trunk item that keeps failing in execution: after 2 failed placements, wait
+     longer, and let the placement model choose again without the failed spot (unit test).
+  2. Re-run the 16 told-lurker drills with it, goals against observe, plus a goal-health check on RD326g and RG327a's
+     starts.
+  3. Then promotion (gp0.40dev) on the user's call.
+- In parallel and independent: the commit question's timing (asks due by the tick) as its own screen, if the Corsairs'
+  scouting is still wanted.

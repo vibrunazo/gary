@@ -59,14 +59,64 @@ def game(rep: str, side: str, directive: str, trigger: str, answer: str, at_s: i
     return out
 
 
+def enemy_plan(rep: str, side: str, matchup: str = "PvZ") -> str:
+    """The enemy's plan's tech part by the pros' rule on the replay's commands (taxonomy/label_all.py)."""
+    import hashlib
+    import tempfile
+    sys.path.insert(0, str(REPO / "taxonomy"))
+    from build_orders import extract_player
+    from cmdcache import P, load_game
+    from inventory import find_screp
+    from label_all import protoss_plan, terran_plan, zerg_plan
+    g = load_game(find_screp(None), Path(rep), hashlib.sha1(rep.encode()).hexdigest(), Path(tempfile.gettempdir()) / "gary_answer_cmds")
+    ps = {p["race"]: p for p in g["players"] if not p["observer"]}
+    enemy = next(r for r in ps if r != side)
+    items = {r: extract_player([c for c in g["cmds"] if c[P] == ps[r]["id"]], r)[0] for r in ps}
+    dur = max((x["t"] for r in items for x in items[r]), default=0)
+    plan = zerg_plan({"items": items[enemy], "duration_s": dur}, matchup) if enemy == "Z" else None
+    return (plan or "other").split(",")[-1].strip()
+
+
+def guardrail(rounds: dict, side: str, directive: str, trigger: str, answer: str, den: tuple) -> dict:
+    """Part B (§10.2): per arm and enemy plan, the directive's starts, the answer unit by 12:00 and its median time."""
+    out = {}
+    for arm, rnd in rounds.items():
+        games = [(r, game(r, side, directive, trigger, answer, 600), enemy_plan(r, side))
+                 for r in glob.glob(str(REPO / "runs" / "league" / rnd / "*" / "*.rep"))]
+        by = {}
+        for plan in sorted({p for _, _, p in games}):
+            g = [x for _, x, p in games if p == plan]
+            ans = [x["answer_f"] / 24 for x in g if x["answer_f"] is not None]
+            by[plan] = {"games": len(g), "started": sum(1 for x in g if x["start_f"] is not None),
+                        "answer_by_12": round(float(np.mean([x["answer_f"] is not None and x["answer_f"] <= 12 * 1440 for x in g])), 3),
+                        "answer_median_s": float(np.median(ans)) if ans else None}
+        dg = [x for _, x, p in games if p in den]
+        ans = [x["answer_f"] / 24 for x in dg if x["answer_f"] is not None]
+        starts = [x for _, x, _ in games if x["start_f"] is not None]
+        out[arm] = {"by_plan": by, "den_games": len(dg),
+                    "den_answer_by_12": round(float(np.mean([x["answer_f"] is not None and x["answer_f"] <= 12 * 1440 for x in dg])), 3) if dg else None,
+                    "den_answer_median_s": float(np.median(ans)) if ans else None,
+                    "starts": len(starts),
+                    "starts_all_items_240s": sum(1 for x in starts if all(
+                        it in x["goal_first"] and x["goal_first"][it] - x["start_f"] <= 240 * 24
+                        or (x["answer_f"] is not None and it == answer and x["answer_f"] - x["start_f"] <= 240 * 24)
+                        for it in ("Robotics Facility", "Observatory", "Observer"))),
+                    "max_goal_asks": max((max(x["goal_items"].values(), default=0) for x in starts), default=0),
+                    "read_levels": dict(sum((Counter(x["levels"]) for _, x, _ in games), Counter())),
+                    "per_game": {f"{Path(r).parent.name}/{Path(r).stem[-4:]}": {"plan": p, "start_f": x["start_f"],
+                                                                                "answer_f": x["answer_f"]} for r, x, p in games}}
+        print(arm, json.dumps({k: v for k, v in out[arm].items() if k != "per_game"}))
+    return out
+
+
 def key(rep: str) -> tuple:
     return Path(rep).parent.name, Path(rep).stem.split("seed")[-1]
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--goals", required=True)
-    ap.add_argument("--observe", required=True)
+    ap.add_argument("--goals")
+    ap.add_argument("--observe")
     ap.add_argument("--spire")
     ap.add_argument("--directive", default="PREP_VS_DEN")
     ap.add_argument("--trigger", default="Lurker Aspect")
@@ -76,7 +126,16 @@ def main() -> None:
     ap.add_argument("--at", type=int, default=600, help="seconds: the workers and bank compared")
     ap.add_argument("--window", type=int, default=240, help="s: every item ordered within this of the start")
     ap.add_argument("--out")
+    ap.add_argument("--guardrail", nargs=2, metavar=("TRUNK_ROUND", "BASE_ROUND"),
+                    help="Part B: the directive's starts and the answer by the enemy's plan in two rounds")
     args = ap.parse_args()
+    if args.guardrail:
+        rep = guardrail({"trunk": args.guardrail[0], "base": args.guardrail[1]}, args.side, args.directive, args.trigger,
+                        args.answer, ("lurker first", "hydralisks"))
+        out = Path(args.out) if args.out else REPO / "runs" / "ceiling" / f"guardrail_{args.guardrail[0]}_{args.guardrail[1]}.json"
+        out.write_text(json.dumps(rep, indent=1), encoding="utf-8")
+        print(f"-> {out}")
+        return
     arms = {}
     for name, rnd in (("goals", args.goals), ("observe", args.observe)):
         arms[name] = {key(r): game(r, args.side, args.directive, args.trigger, args.answer, args.at)
