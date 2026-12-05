@@ -174,11 +174,22 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
   gap and false starts, but a Robotics Facility goal looped 16 times: hold). Step 2d done 2026-12-05 (§11: option
   `trunkretry` backs off and avoids failed spots; drills 91% against 64% Observer by 12:00, no loop; **gp1dev
   promoted to gp0.40dev** with trunk, trunkgoals and trunkretry). Open: the executor's lost place orders at some
-  main tiles (Backrooms 4008), the commit question's timing, Coach Q5's supply wording. Step 2's
+  main tiles (Backrooms 4008), the commit question's timing (Coach Q5's supply wording fixed 2026-12-05, gp0.41dev). Step 2's
   original plan: gp1dev's scouting
   (it sees the Spire half as often, twice as late), then `PREP_VS_DEN` in observe mode, an "enemy hydralisks seen"
   field checked first; no anti-mutalisk directive (base rate). Follow-up: the Terran and Zerg building sight radii
   (9 against the game's 10) with a TvZ refit.
+- **The live human games 5 and 6 (2026-12-05, docs/PROGRESS.md; gt0.58dev, gp0.41dev):** done: the Protoss's
+  unpowered build spots live (`livepower`), no fire for units that can't hit the enemy (`canhit`), a trunk goal's money
+  kept and held (`trunkhold`), a late Lurker sighting scoring the anti-lurker directives (`trunklate`), an Academy and
+  a Comsat Station in TvZ's PREP_VS_LURKER (`trunkcomsat`), `trunkretry` in gt1dev, Coach's side, matchup and supply
+  words. Open:
+  - `livepower` is checked only offline (human game 6 re-simulated) and headless it does nothing: the next live PvZ
+    game is its test (failed builds, the Probes' trips);
+  - the plan belief and the pros' tables end at 10:00 (the late sighting is a stop-gap, AGENTS.md);
+  - the commit model sends air units toward the Zerg's side (overlord hunting, as the pros do); a Corsair group near
+    Hydralisks is the army layer's choice, not the fight roles', and still happens;
+  - the role datasets (data/interim/roles) are not on disk: the pros' role labels for Corsairs couldn't be checked.
 - **The army (narrowed in round two):** no hold on the commit model's commitments (measured as not missing); the retreat
   hold (option `retreathold`) as a pipe fix: 16 games 2026-11-24, retreats made/asked 0.13 to 0.26 (the pros 0.78), as
   written, but the units no farther from the enemy 2 s later than without it (eval/retreat_gain.py); kept off, for the

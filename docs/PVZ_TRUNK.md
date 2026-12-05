@@ -759,3 +759,24 @@ All three rounds played as written (RD328g, RD328o: 16 games each; RB328a: 1).
 - **The gate** (0 league games): every unit test (tests/test_trunk_retry.py new; test_macro_rules.py's stand-in macro
   given `trunk = None`, missing since the trunk's caps of 2026-11-28), smoke, Zerg smoke, pairs, live (strategy
   included), parity unchanged, and all 6 matchups for the default, dev (gp0.40dev), hands_b and hands_c builds.
+
+## 12. After the live human game 6 (2026-12-05): gp0.41dev
+
+A human Zerg against gp0.40dev through the live bridge (docs/PROGRESS.md has the full read). What it changed here:
+
+- **PREP_VS_DEN never started:** the Lurkers came after 10:00, where the plan belief's samples end. Option `trunklate`
+  (gary/agent/trunk.py LATE_SIGHT; a stop-gap, AGENTS.md "The late sighting"): after 10:00 the directive, not yet
+  started, is scored once when Gary sees a Lurker, a Lurker Egg or a Hydralisk Den, the tech read as certain at the
+  table's last minute; its `late_sighting` record is the score's parent (Coach Q2/Q3). Check round CK329q (gp1dev+told22
+  against gz1dev+told26, 8 games): a late sighting in 6 games, one start (KnockOut 10:00, 73% of the pros in that
+  cell); the other five at cells under the 50% bar, where the build model's own Observer came at 10:28-13:15.
+- **The goals' money:** option `trunkhold` (gary/agent/macro.py): a goal short of money its income pays is kept up to
+  90 s, one given up has its cost held from the dice for 30 s.
+- **The lost buildings:** 20 of the game's 28 failed build spots had no power; the live bridge's placement check holds
+  none. Option `livepower` checks a powered building's spot against Gary's finished Pylons, live only; headless
+  nothing changes, so the drills above stand.
+- **Corsairs:** option `canhit`: no fire or close in for a unit that can hit none of the enemy's units in the fight
+  (the Corsairs had been told to fire on Hydralisks). The commit model's air group toward the Zerg's side is
+  unchanged (overlord hunting, as the pros).
+- gp1dev is **gp0.41dev**: `+trunk+trunkgoals+trunkretry+trunkhold+trunklate+canhit+livepower`. The Q5 supply wording
+  (§11.4) is fixed: a Protoss's supply block names its Pylons.

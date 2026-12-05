@@ -1070,6 +1070,29 @@ OPTIONS = {
     # kept off a spot where one failed and off a base's side where its worker was lost on the way (executor.py
     # avoid_types). Race-agnostic; the trunk itself if not on yet (Backrooms 4008, RG327a: 16 asks, never built)
     "trunkretry": lambda m: m.update(trunk={**(m.get("trunk") or TRUNK), "retry": True}),
+    # trunklate (docs/PROGRESS.md, human game 6: Lurkers after 10:00, when the belief's samples end): a goals directive
+    # not started scored once on a direct sighting of its tech's units after 10:00 (gary/agent/trunk.py LATE_SIGHT),
+    # the tech read as certain at the table's last minute; the trunk itself if not on yet
+    "trunklate": lambda m: m.update(trunk={**(m.get("trunk") or TRUNK), "late": True}),
+    # trunkcomsat (human game 5: a mech Terran's Academy at 6:59 and no Comsat Station all game, no scan at the Lurkers):
+    # TvZ's PREP_VS_LURKER with an Academy and a Comsat Station after its two tanks (the pros against lurker-first Zergs,
+    # data/interim/macro: a Comsat by 12:00 in 92% of mech games, 94% of Factory-Starport ones, 100% of bio ones, before
+    # the first Vessel in 85%, 80%, 98%)
+    "trunkcomsat": lambda m: m.update(trunk={**(m.get("trunk") or TRUNK), "items": {**(m.get("trunk") or {}).get(
+        "items", {}), "PREP_VS_LURKER": [["Factory", 1], ["Machine Shop", 1], ["Siege Mode", 1], ["Siege Tank", 2],
+                                         ["Academy", 1], ["Comsat Station", 1], ["Starport", 1], ["Control Tower", 1],
+                                         ["Science Facility", 1], ["Science Vessel", 2]]}}),
+    # trunkhold (human game 5: a Science Vessel goal given up twice at 30 s while its gas came, the gas spent on a
+    # Goliath and a tank): a trunk goal short of money its income pays is kept up to 90 s; one given up anyway has its
+    # money held from the build model's dice for 30 s (gary/agent/macro.py TRUNK_WAIT, the dice's passed-over reason)
+    "trunkhold": lambda m: m["macro"].update(trunk_hold=True),
+    # canhit (human games 5 and 6: a Corsair "-> fire" / "-> close in" on Hydralisks, a Science Vessel attack-moved at
+    # Lurkers): no fire or close in for a unit that can hit none of the fight's enemy (gary/races.py can_hit)
+    "canhit": _roles(can_hit=True),
+    # livepower (human game 6: 20 of 28 failed Protoss builds stood where no Pylon powered them): the live client's
+    # placement check holds no power, so a powered building's spot is checked against Gary's finished Pylons' fields
+    # there (gary/agent/protoss_executor.py site_ok); headless (OpenBW's check holds it) nothing changes
+    "livepower": lambda m: m.update(live_power=True),
     # hands_b, hands_c (docs/DIRECTIVES.md §G4, the early G4 check): the manifest's hands (gary/interface.py PROFILES,
     # read by eval/match.py's game; every build's default "pro") at b_rank (3.5 actions a second, reaction 300 ms,
     # slower mouse) or c_rank (2.2 a second, 400 ms, wider scatter); every race alike
@@ -1552,12 +1575,18 @@ MANIFESTS["gt1dev"] = {**manifest_of("gt1+again+refresh+incontact+batch+grouping
 # [-0.057, +0.078], by the critic +0.103 [+0.005, +0.206]; the Engineering Bay, the first turret and turrets by +300 s
 # held; settled mineral lines with a turret by Spire+150 s 74% against 85% (pros 88%), SCVs lost at 6-12 minutes +0.8
 # [-1.0, +2.8]; the gap per window not apart). answers.py stays in gt1 until a promotion
-                                     "+noanswers+trunk+scansample"),
+                                     "+noanswers+trunk+scansample"
+# gt0.58dev (2026-12-05, Task 29: the live human games 5 and 6, docs/PROGRESS.md): the goals' retry backoff (trunkretry,
+# gp0.40dev's), a trunk goal's money kept while its income comes and held from the dice once given up (trunkhold: a
+# Science Vessel given up twice at 30 s), a Lurker seen after 10:00 scoring PREP_VS_LURKER (trunklate), an Academy and
+# a Comsat Station in PREP_VS_LURKER (trunkcomsat: the pros' Comsat by 12:00 in 92% of mech games against lurker-first
+# Zergs) and no fire for a unit that can't hit the enemy there (canhit: a Vessel attack-moved at Lurkers)
+                                     "+trunkretry+trunkhold+trunklate+trunkcomsat+canhit"),
 # gt0.54dev (2026-11-25; the card held by the macro, gary/agent/card_macro.py, so only with strict, armb or a strategy):
 # strict masks only the off-card one-offs a style's card covers (a live strict game had no Comsat from 4:35 to 11:02);
 # a milestone met once is never reopened, and nothing is emitted or reserved past the card's horizon (its natural lost
 # at 10:21, it dropped a Science Vessel for "Command Center #1 due at 2:42" and held its money to 14:40)
-                       "version": "gt0.57dev"}
+                       "version": "gt0.58dev"}
 
 # gz0.2dev: gz1 without the stop-gaps over its learned layers (unscripted): the Zerg side of TvZ self-play;
 # gz0.3dev: the overlord's history its own (ownsupply: the pros' history in its inputs held their 9-supply overlord,
@@ -1769,8 +1798,13 @@ MANIFESTS["gz1dev"] = {**manifest_of("gz1+unscripted+eggs+allstyles+gaswaits+par
 # guardrail (RG327a, without trunkretry): supply -0.005 [-0.016, 0.000], spire false starts 1 of 44
 MANIFESTS["gp1dev"] = {**manifest_of("gp1+unscripted+grouping+gamequeue+builtcount+archons+storm+pendown+place"
                                      "+fightrules+aircluster+coming+comingbuild+savecoming+tiles+transferahead+rates+retreatfar"
-                                     "+trunk+trunkgoals+trunkretry"),
-                       "version": "gp0.40dev"}
+                                     "+trunk+trunkgoals+trunkretry"
+# gp0.41dev (2026-12-05, Task 29: the live human game 6, docs/PROGRESS.md): a powered building's spot checked against
+# the finished Pylons' fields live (livepower: 20 of 28 failed builds stood unpowered), a trunk goal's money kept and
+# held (trunkhold), PREP_VS_DEN scored on a Lurker, Lurker Egg or Hydralisk Den seen after 10:00 (trunklate) and no fire
+# for a unit that can't hit the enemy there (canhit: Corsairs sent to fire on Hydralisks)
+                                     "+trunkhold+trunklate+canhit+livepower"),
+                       "version": "gp0.41dev"}
 
 
 
@@ -1908,6 +1942,7 @@ def build_gary(hi, mapinfo, manifest: str | dict, style: int | str | None = None
         g.macro.rethink = m["macro"].get("rethink", False)
         g.macro.wait_builds = m["macro"].get("wait_builds", False)
         g.macro.save_coming = m["macro"].get("save_coming", False)
+        g.macro.trunk_hold = m["macro"].get("trunk_hold", False)
         g.macro.nosave = m["macro"].get("nosave", False)
         g.macro.dice_t = m["macro"].get("dice_t", 1.0)
         if hasattr(g.executor, "scv_saturation"):
@@ -1916,6 +1951,8 @@ def build_gary(hi, mapinfo, manifest: str | dict, style: int | str | None = None
         g.executor.wide_spot = m.get("wide_spot", False)
         g.executor.transfer_ahead = m.get("transfer_ahead", False)
         g.executor.gas_hidden = m.get("gas_hidden", False)
+        if hasattr(g.executor, "live_power"):
+            g.executor.live_power = m.get("live_power", False)
         g.executor.gas_ahead = g.macro.gas_ahead = m.get("gas_ahead", False)
         g.executor.place_on = m.get("place", False)
         if g.executor.place_on:

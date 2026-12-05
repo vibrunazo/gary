@@ -342,6 +342,28 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
     the lurker answer; until then the cap is the pros' own count.
   - Measure: turrets within 10 minutes of Lurker Aspect with the cap off, against the pros' 5 (quartiles 2-8), and the
     lurker answer's timings no later with it on (§11's drills).
+- **The trunk goal's money kept** (option `trunkhold`, in gt1dev and gp1dev since gt0.58dev / gp0.41dev; `macro.py`
+  TRUNK_WAIT, TRUNK_HOLD_FOR, `_trunk_wait`, `_hold`, `_held_digs`). A trunk goal short of money its income pays
+  within 90 s of its decision is kept that long (an order "waiting" in the records) instead of being dropped at 30 s;
+  one given up anyway (timed out, or replaced by a rule) has its cost held from the build model's dice for 30 s or
+  until the trunk asks it again, each decision passed over in the decision's "over" list ("its money held for the
+  trunk's X").
+  - Why scripted: the goal flow has one goal at a time and its 30 s timeout. Human game 5 (TvZ, mech): the trunk's
+    Science Vessel was decided at 9:06 with 8 gas and dropped twice at 30 s while the dice's Vulture and Goliath and a
+    re-asked Siege Tank spent the gas; no Vessel came against the Lurkers.
+  - Replace with a macro that reserves money for a committed plan item (a learned saving decision, or the card
+    macro's reserve fed the trunk's items).
+  - Measure: with the rule off, a trunk item's decision to its start against the pros' (a Vessel within 60 s of its
+    decision when gas comes), and the dice's spending in the 60 s after a dropped trunk goal.
+- **The late sighting** (option `trunklate`, in gt1dev and gp1dev since gt0.58dev / gp0.41dev; `gary/agent/trunk.py`
+  LATE_SIGHT, `_late_sighting`). After 10:00 (the plan belief's last sample) a goals directive not yet started is
+  scored once when Gary itself sees its tech's units (PvZ PREP_VS_DEN: a Lurker, a Lurker Egg or a Hydralisk Den;
+  TvZ PREP_VS_LURKER: a Lurker or a Lurker Egg): the tech read as certain at the table's last minute. A
+  `late_sighting` record is the branch_select's parent, so Coach Q2 and Q3 tell why.
+  - Why scripted: the belief and the pros' tables stop at 10:00. Human game 6 (PvZ): the Lurkers came after 10:00 and
+    PREP_VS_DEN never started, so no Observer came.
+  - Replace with a plan belief and tables that run past 10:00 (train/pro_branch.py over later minutes).
+  - Measure: with the rule off and the longer belief on, the directive's start after a late Lurker against the pros'.
 - **Older rules, to review** (scripted before 2026-10-20; each needs a full entry when next worked on): Gary-Z's
   alarm and the natural colonies; the v0.16 hunt and base scans; the fight
   layer's other rules (the Zerg roles' retreat when outweighed; RoleAhead's hand rules in contact, gt1's whole fight

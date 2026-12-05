@@ -208,9 +208,10 @@ def test_the_option_in_the_manifests():
     from gary.agent.manifests import MANIFESTS, manifest_of
     m = manifest_of("gp1dev+trunk+trunkgoals+trunkretry")
     assert m["trunk"]["retry"] is True and m["trunk"]["modes"] == {"PREP_VS_DEN": "goals"}
-    for name in ("gt1", "gz1", "gp1", "gt1dev", "gz1dev"):
+    for name in ("gt1", "gz1", "gp1", "gz1dev"):
         assert not (MANIFESTS[name].get("trunk") or {}).get("retry"), name
-    assert MANIFESTS["gp1dev"]["trunk"]["retry"] and MANIFESTS["gp1dev"]["version"] == "gp0.40dev"   # (§11)
+    assert MANIFESTS["gt1dev"]["trunk"]["retry"]                         # (folded in at gt0.58dev, Task 29)
+    assert MANIFESTS["gp1dev"]["trunk"]["retry"] and MANIFESTS["gp1dev"]["version"] == "gp0.41dev"   # (§11; gp0.41dev: Task 29)
 
 
 if __name__ == "__main__":

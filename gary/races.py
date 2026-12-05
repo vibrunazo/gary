@@ -43,6 +43,24 @@ AIR_FIGHTERS = frozenset({T.WRAITH, T.BC, T.VALKYRIE, Z.MUTALISK, Z.GUARDIAN, Z.
                           P.CORSAIR, P.SCOUT, P.ARBITER, P.CARRIER})
 
 
+# what a unit's weapons hit (the game's units.dat weapons; units not listed hit both, or aren't fighters): ground only,
+# air only, or nothing of their own (casters, detectors, transports: their roles are spells or the army's moves).
+# Option canhit (gary/agent/roles.py): a fight's fire or close in isn't given to a unit that can hit none of the enemy
+# there (human game 6: a Corsair "-> fire" and "-> close in" on Hydralisks 18 times; human game 5: a Science Vessel
+# attack-moved at Lurkers 8 times)
+GROUND_ONLY = frozenset({2, 5, 7, 30, 32, 37, 39, 40, 41, 44, 50, 103, 61, 64, 65, 83})
+AIR_ONLY = frozenset({47, 58, 60, 62})
+UNARMED = frozenset({9, 11, 34, 35, 36, 42, 45, 46, 59, 63, 67, 69, 84, 97})
+
+
+def can_hit(unit_type: int, target_type: int) -> bool:
+    """A unit of this type can hit one of that type (a flyer: FLYERS), by its weapons alone."""
+    if unit_type in UNARMED:
+        return False
+    air = target_type in FLYERS
+    return not (air and unit_type in GROUND_ONLY or not air and unit_type in AIR_ONLY)
+
+
 def enemy_of(matchup: str, race: str) -> Enemy:
     """The enemy in a matchup for a player of this race: "ZvZ", "Z" -> the Zerg (a mirror)."""
     races = matchup.split("v")

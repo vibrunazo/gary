@@ -19,7 +19,7 @@ learned Zerg opponent (Gary-Z), a humanlikeness classifier as the anchor the lea
 on, the league itself, and RL on paired branches (a moment saved and played twice, both bots live).
 Where it stands (2026-11-23): one Gary for every race (the refactor, 2026-10-20), playing Terran as `gt1`
 (gt0.22), Zerg as `gz1` (gz0.15) and Protoss as `gp1` (gp0.16, crude); learning is trained and judged in `gt1dev`
-(gt0.55dev since 2026-11-26, with the tactical intent layer folded in), `gp1dev` (gp0.40dev since 2026-12-05, with the PvZ trunk's goals) and `gz1dev` (gz0.32dev: one macro model per race now in both, with every matchup's styles, each matchup's fights by its own pros' role
+(gt0.58dev since 2026-12-05: the tactical intent layer, the TvZ trunk and the live human games' fixes folded in), `gp1dev` (gp0.41dev since 2026-12-05, with the PvZ trunk's goals and the same fixes) and `gz1dev` (gz0.32dev: one macro model per race now in both, with every matchup's styles, each matchup's fights by its own pros' role
 model, the Zerg's reading its own decision history), which run without the stop-gaps over the layers being learned (AGENTS.md), and gt1dev against
 gz1dev is the TvZ self-play pairing, balanced (each side wins or leads in 38% of 96 games). The one RL run
 that held, on the Terran's fight roles (rl1), was in gt1dev from gt0.6dev to gt0.35dev: gt0.36dev replaced it with
@@ -2308,6 +2308,58 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **The live human games 5 and 6: race-agnostic fixes, gt0.58dev and gp0.41dev (2026-12-05; 0 league games, 32
+  check games).** Human game 5: a human Zerg against gt0.57dev (TvZ, style 2, mech); human game 6: a human Zerg against
+  gp0.40dev (PvZ, style 22), both through the live bridge (runs/human5_tvz.\*, runs/human6_pvz.\*).
+  - **The Protoss's lost buildings (game 6):** 28 build spots failed. Re-simulated against Gary's finished Pylons, 20
+    of them had no power: 10 refused, 10 "order lost" (the game rejects an unpowered place click, so the Probe never
+    set out). 6 of the other 8 were Citadel refusals at the field's very edge. Cause: the live bridge's placement
+    check (`adapters/scr_bridge/src/observe.cpp` can_place) holds terrain, creep and units but not power, and the
+    executor relied on the env's check; headless OpenBW's holds power, so league games never showed it. Fix: option
+    `livepower` (gary/agent/protoss_executor.py site_ok): live only (`ScrGame.places_by_power = False`), a powered
+    building needs a finished Pylon's field over its centre with 8 px to spare (on game 6's spots: 6 of the 8 edge
+    failures kept out, 24 of the 27 buildings begun kept). The Terran's game had no such losses.
+  - **Fire at what a unit can't hit (both games):** the learned fight roles gave a Corsair "fire" and "close in" on
+    Hydralisks 18 times, and a Science Vessel's "fire" became an attack-move at Lurkers 8 times. The Corsairs were
+    near the Hydralisks because the commit model sent the air group toward the Zerg's side about 20 times (overlord
+    hunting, as the pros do). Fix: option `canhit` (gary/races.py can_hit by the units' weapons; gary/agent/roles.py
+    `_hits`): no fire or close in for a unit that can hit none of the enemy's units in the fight's snapshot (its
+    Overlords, workers and buildings counted), said once in 10 s. The pros' role labels couldn't be checked: the
+    role datasets (data/interim/roles) aren't on disk.
+  - **The starved Science Vessel (game 5):** the trunk's Vessel was decided at 9:06 with 8 gas and dropped at 30 s
+    (gas 160), asked again and dropped at 10:08 (gas 228), while the dice's Vulture and Goliath and the re-asked Siege
+    Tank spent the gas. Fix: option `trunkhold` (STOP-GAP, AGENTS.md "The trunk goal's money kept"): a trunk goal
+    short of money its income pays within 90 s of its decision is kept (an order "waiting"); one given up has its cost
+    held from the dice for 30 s, each passed-over decision in the "over" list, which Coach Q3 words ("its money kept
+    for the trunk's Science Vessel").
+  - **No detection directive after 10:00 (game 6):** the Lurkers came after 10:00, when the plan belief's samples
+    end, so PREP_VS_DEN was never scored again. Fix: option `trunklate` (STOP-GAP, AGENTS.md "The late sighting"):
+    after 10:00 a goals directive not started is scored once on a Lurker or Lurker Egg Gary sees (PvZ also a
+    Hydralisk Den), the tech read as certain; a `late_sighting` record is the score's parent, worded by Coach Q2/Q3.
+  - **The Comsat (game 5: Academy at 6:59, no Comsat all game):** the pros against lurker-first Zergs (games of 13+
+    minutes, 250 sampled per style, data/interim/macro) build a Comsat by 12:00 in 92% of mech (style 2) games, 94%
+    of style 3, 100% of bio, before the first Vessel in 85%, 80%, 98% (style 2 against other Zergs: 64%). Option
+    `trunkcomsat`: TvZ's PREP_VS_LURKER gets an Academy and a Comsat Station after its two tanks.
+  - **Coach:** the side read from the records (the one side, else the build in the file name), the matchup from the
+    other side, the belief model's name or the units seen (Q1's styles and build orders by it, no longer "TvZ"); Q5's
+    supply block by the race's provider (Supply Depot, Pylon, Overlord); Q3 counts every race's units apart from
+    its buildings. Q1-Q5 at 6, 9 and 11 minutes on both games: runs/t29/coach_\*.txt.
+  - **The folds:** gt1dev `+trunkretry+trunkhold+trunklate+trunkcomsat+canhit` (gt0.58dev), gp1dev
+    `+trunkhold+trunklate+canhit+livepower` (gp0.41dev). gt1, gz1, gp1, gz1dev and parity unchanged.
+  - **Check games (not league rounds, ladder maps, 16 minutes):** CK329u gt1dev+told2 against gz1dev+told6, 8 games:
+    the Comsat in 7 of 8 (the one without: no Academy), every started PREP_VS_LURKER with its Comsat before its first
+    Vessel or within a minute; no Science Vessel dropped (20 Vessel decisions in the round; a trunk goal kept "waiting" 20
+    times; the dice's hold never needed); a Lurker after 10:00 started the directive twice (10:00, 10:17) and was too rare at the pros' table twice
+    (12:44, 14:58); no Vessel given fire (26 "can't hit" notes). CK329q gp1dev+told22 against gz1dev+told26, 8 games:
+    a late sighting in 6, one starting PREP_VS_DEN (KnockOut 10:00); the rest at cells where the pros took it under
+    50%. Corsairs: fire 12, close in 14, "can't hit" 70 (RD328g before the fix: fire 53, close in 47, none held);
+    the first check (CK329p, the fight's enemy list without Overlords) had held every Corsair order, hence the
+    snapshot's targets. `livepower` does nothing headless: its test is the next live PvZ game.
+  - **The gate** (0 league games): every unit test (tests/test_human56_fixes.py new), smoke, Zerg smoke, pairs, live
+    (test_live_strategy and test_live_protoss included), parity unchanged, all 6 matchups for the default, dev
+    (gt0.58dev, gp0.41dev), hands_b and hands_c builds. tests/test_inputs.py fails as it does at the last commit
+    (the same nine inputs off their training data: Missile Turret and Hatchery counts, the Zerg's placement), not
+    this change's.
 - **PvZ Protoss Step 2d: the goal loop fixed (option `trunkretry`), the drills again, gp1dev promoted to gp0.40dev
   (2026-12-05; 33 games; docs/PVZ_TRUNK.md §11).**
   - **The loop's causes (RG327a Backrooms 4008):**

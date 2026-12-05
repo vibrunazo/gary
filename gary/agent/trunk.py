@@ -72,6 +72,12 @@ DIRECTIVES = {
 MODES = {("T", "Z"): {"PREP_VS_MUTA": "observe"},       # a directive's mode where not "goals"
          ("P", "Z"): {"PREP_VS_DEN": "observe"}}
 EXIT = "every item had (started); no withdrawal in this version"
+# STOP-GAP (AGENTS.md) "The late sighting": option trunklate (human game 6: the human's Lurkers came after 10:00, when
+# the belief's samples had ended and PREP_VS_DEN was never scored again): after LAST_S, a goals directive not started
+# is scored once on a direct sighting of its tech's units (race-keyed: enemy unit ids), the belief read as that tech
+# certain at the table's last minute; the sighting its own record ("late_sighting"), the parent of the score
+LATE_SIGHT = {("P", "Z"): {"PREP_VS_DEN": (103, 97, 135)},     # a Lurker, a Lurker Egg, a Hydralisk Den
+              ("T", "Z"): {"PREP_VS_LURKER": (103, 97)}}       # a Lurker, a Lurker Egg
 
 
 class BeliefProvider:
@@ -197,6 +203,14 @@ class Trunk:
         self.pending: dict[tuple[int, int], tuple[int, int, int]] = {}   # item -> (decision id, had then, frame)
         self.said: set[str] = set()                            # "not enough evidence" said once per provider and why
         self._ids = None
+        self.late = bool(cfg.get("late"))                      # option trunklate (LATE_SIGHT)
+        self.late_scored: set[str] = set()                     # trunklate: directives scored on a late sighting
+        self.next_late = 0
+        self.last_belief = None                                # the last belief sample (its sightings view)
+        # option trunkcomsat and others: a directive's items in place of DIRECTIVES' (cfg "items": name -> items)
+        for n, its in (cfg.get("items") or {}).items():
+            if n in self.directives:
+                self.directives = {**self.directives, n: tuple(tuple(x) for x in its)}
         self.retry = bool(cfg.get("retry"))
         if self.retry and getattr(g, "executor", None) is not None:
             self.wire_avoid()
@@ -236,14 +250,15 @@ class Trunk:
         return (1 if uid in self.g.researched else 0) if act == RESEARCH else self.g.macro.count(mine, uid)
 
     # --- the provider's step -------------------------------------------------------------------------------------
-    def step_state(self, belief, current: StrategyState, ctx: OwnContext, rng) -> tuple[StrategyState, list[dict]]:
-        """contracts.StrategyTrunkProvider.step: score the directives not started, start those that pass."""
+    def step_state(self, belief, current: StrategyState, ctx: OwnContext, rng, only=None) -> tuple[StrategyState, list[dict]]:
+        """contracts.StrategyTrunkProvider.step: score the directives not started, start those that pass (only: these
+        directives alone, the late sighting's)."""
         g, out = self.g, []
         if isinstance(belief, NotEnoughEvidence):
             return current, out
         active = {d.id for d in current.active_directives}
         cands = [CandidateBranch(n, {}) for n in self.directives
-                 if self.modes[n] == "observe" or (n not in active and n not in self.done)]
+                 if (self.modes[n] == "observe" or (n not in active and n not in self.done)) and (only is None or n in only)]
         for c in cands:
             obs_mode = self.modes[c.name] == "observe"
             s = self.scorer.score(belief, current, ctx, [c], at_last=obs_mode)[c.name]
@@ -288,6 +303,36 @@ class Trunk:
             g.say(f"strategy: {c.name} (pros {s.p:.0%} of {s.n} games in {s.cell})")
             out.append(sr)
         return current, out
+
+    def _late_sighting(self, obs: dict, ctx: OwnContext) -> None:
+        """Option trunklate: a goals directive not started, scored once on a direct sighting of its tech after LAST_S."""
+        g = self.g
+        enemy = g.enemy.race if getattr(g, "enemy", None) is not None else None
+        for name, types in LATE_SIGHT.get((g.race.letter, enemy), {}).items():
+            if name not in self.directives or self.modes.get(name) != "goals" or name in self.late_scored \
+                    or name in self.done or any(d.id == name for d in self.state.active_directives) \
+                    or name not in self.scorer.tables:
+                continue
+            seen = next((u for u in obs["units"] if u["owner"] not in (g.slot, 11) and u["type"] in types
+                         and ("visible_to" not in u or (u["visible_to"] >> g.slot) & 1)), None)
+            if seen is None:
+                continue
+            self.late_scored.add(name)
+            meta = self.scorer.tables[name]["meta"]
+            techs = meta["tech"].split("+")
+            from gary.races import ENEMY
+            what = {97: "Lurker Egg"}.get(seen["type"]) or (ENEMY[enemy].names.get(seen["type"], str(seen["type"]))
+                                                             if enemy in ENEMY else str(seen["type"]))   # (97: unnamed)
+            view = self.last_belief.sightings if self.last_belief is not None else None
+            r = LOG.trunk(g.hi.side, ctx.frame, "late_sighting", directive=name, seen=what,
+                          at=[int(seen["x"]) // 32, int(seen["y"]) // 32], tech=techs[0],
+                          looked=bool(view.looked) if view is not None else False,
+                          note=f"after {LAST_S // 60}:00 the plan belief has no samples; the {what} seen read as "
+                               f"{techs[0]} certain, at the table's last minute")
+            g.say(f"strategy: a {what} seen after {LAST_S // 60}:00: {name} scored on it")
+            b = PlanBelief(ctx.frame, {}, {techs[0]: 1.0}, view, {"late_sighting": what, "obs_f": int(ctx.frame)},
+                           r["id"], "direct sighting")
+            self.state, _ = self.step_state(b, self.state, ctx, self.rng, only={name})
 
     def _observe(self, name: str, take: bool, s, r: dict, frame: int) -> list[dict]:
         """An observe directive's sample: its state now, a strategy_state record where it changed."""
@@ -360,7 +405,11 @@ class Trunk:
                 self.said.add(b.why)
                 LOG.trunk(g.hi.side, ctx.frame, "branch_select", not_enough=b.why)
         elif b is not None:
+            self.last_belief = b
             self.state, _ = self.step_state(b, self.state, ctx, self.rng)
+        if self.late and ctx.frame > LAST_S * 24 and ctx.frame >= self.next_late:
+            self.next_late = ctx.frame + LOOK_EVERY
+            self._late_sighting(obs, ctx)
         for item, (rid, had, f0) in list(self.pending.items()):
             if self._have(*item, mine) > had:
                 del self.pending[item]

@@ -40,8 +40,15 @@ REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO))
 
 PRE_PHASE1 = ("decision", "order", "hands", "note", "seen", "belief", "death")    # the record kinds before Phase 1
+# each race's supply provider (Q5's supply block: the decisions and orders before it)
+SUPPLY = {"T": "Supply Depot", "P": "Pylon", "Z": "Overlord"}
 UNITS_T = {"SCV", "Marine", "Firebat", "Medic", "Ghost", "Vulture", "Siege Tank", "Goliath", "Wraith", "Dropship",
            "Science Vessel", "Battlecruiser", "Valkyrie", "Nuclear Missile"}
+# (every race's units: Q3 lists buildings, research and expansions one by one and counts the units)
+UNITS = UNITS_T | {"Probe", "Zealot", "Dragoon", "High Templar", "Dark Templar", "Archon", "Dark Archon", "Reaver",
+                   "Shuttle", "Observer", "Scout", "Carrier", "Arbiter", "Corsair", "Interceptor", "Scarab",
+                   "Drone", "Zergling", "Hydralisk", "Lurker", "Mutalisk", "Guardian", "Devourer", "Scourge", "Queen",
+                   "Ultralisk", "Defiler", "Overlord", "Infested Terran"}
 TECH_SEEN = ("Lair", "Spire", "Hydralisk Den", "Queen's Nest", "Hive", "Evolution Chamber", "Lurker", "Mutalisk",
              "Hydralisk", "Defiler Mound", "Greater Spire")
 MAX_LINES = 14             # an answer's decisions listed at most (the rest counted)
@@ -137,6 +144,8 @@ def set_aside(why: str) -> str:
     if why.startswith("under half the odds of "):
         return "much less likely than the " + why[len("under half the odds of "):].replace(", which it waits for",
                                                                                          ", which it was waiting to make")
+    if why.startswith("rule: its money held for the trunk's "):     # (option trunkhold)
+        return "its money kept for the trunk's " + why[len("rule: its money held for the trunk's "):]
     if why.startswith("rule: card:"):
         return "not in the build order it followed"
     if why.startswith("rule: "):
@@ -185,23 +194,61 @@ class Answer:
 class Game:
     """One game's records (with their file lines), its trace, replay and POV paths."""
 
-    def __init__(self, path: str | Path, side: str = "T"):
+    def __init__(self, path: str | Path, side: str | None = None):
         p = Path(path)
         if p.suffix == ".rep":
             p = p.with_name(p.stem + ".records.jsonl")
-        self.path, self.side = p, side
+        self.path = p
         self.rows: list[dict] = []
         for i, s in enumerate(p.read_text(encoding="utf-8").splitlines(), start=1):
             r = json.loads(s)
             if "f" in r:
                 r["_line"] = i
                 self.rows.append(r)
-        self.mine = [r for r in self.rows if r.get("side") == side]
+        self.side = side or self._side()
+        self.mine = [r for r in self.rows if r.get("side") == self.side]
         self.by_id = {r["id"]: r for r in self.mine if "id" in r}
         base = str(p)[:-len(".records.jsonl")]
         self.rep, self.pov, self.trace_path = Path(base + ".rep"), Path(base + ".pov.jsonl"), Path(base + ".trace.jsonl")
         self._trace = None
         self.end_f = max((r["f"] for r in self.rows), default=0)
+
+    def _side(self) -> str:
+        """Gary's side when not given: the one side in the records (a live game's), else the build's prefix in the
+        file's name (gt, gz, gp: a league game's first player), else Terran."""
+        sides = {r.get("side") for r in self.rows} - {None}
+        if len(sides) == 1:
+            return sides.pop()
+        name = self.path.name.lower()
+        for pre, race in (("gt", "T"), ("gz", "Z"), ("gp", "P")):
+            if name.startswith(pre) and race in sides | {race}:
+                return race
+        return "T" if not sides or "T" in sides else sorted(sides)[0]
+
+    @property
+    def enemy(self) -> str:
+        """The enemy's race: the other side in the records, else the trunk's belief model's matchup ("PvZ_P_..."), else
+        the race of the units Gary saw, else Zerg."""
+        other = {r.get("side") for r in self.rows} - {None, self.side}
+        if other:
+            return other.pop()
+        for r in self.mine:
+            m = str(r.get("model") or "")
+            if r.get("kind") == "plan_belief" and len(m) > 3 and m[1] == "v":
+                return m[2] if m[0] == self.side else m[0]
+        from gary.races import ENEMY
+        for r in self.mine:
+            if r.get("kind") == "seen":
+                for t in ([r["type"]] if r.get("type") else list(r.get("types") or {})):
+                    races = [k for k, e in ENEMY.items() if t in e.names.values()]
+                    if len(races) == 1:
+                        return races[0]
+        return "Z"
+
+    @property
+    def matchup(self) -> str:
+        """The matchup as the styles and the pros' data name it: "TvZ", "PvZ", "PvT", "TvT" (P before T before Z)."""
+        return "v".join(sorted((self.side, self.enemy)))
 
     def trace(self) -> list[dict]:
         if self._trace is None:
@@ -234,7 +281,7 @@ def is_building_or_tech(choice: str | None) -> bool:
     if not choice:
         return False
     c = choice.rsplit(" (", 1)[0]
-    return c not in UNITS_T and c != "Supply Depot"
+    return c not in UNITS and c not in SUPPLY.values()
 
 
 def _who(by: str) -> str:
@@ -288,6 +335,23 @@ def _chain(g: Game, r: dict) -> list[dict]:
         r = g.by_id[r["parent"]]
         out.append(r)
     return out
+
+
+def sighting_words(g: Game, r: dict) -> str:
+    """A late_sighting record (option trunklate, gary/agent/trunk.py LATE_SIGHT) in a player's words."""
+    sel = next((x for x in g.mine if x.get("kind") == "branch_select" and x.get("parent") == r["id"]), None)
+    st = next((x for x in g.mine if x.get("kind") == "strategy_state" and sel and x.get("parent") == sel["id"]), None)
+    what = r.get("seen") or "unit"
+    out = (f"At {clock(r['f'])} Gary saw {'an' if what[0] in 'AEIOU' else 'a'} {what} itself, after 10:00, when its "
+           f"guess at the Zerg's plan has no more samples; it read that as {tech_words(r.get('tech') or '')} for certain "
+           f"and asked the pros' table about {directive(r['directive'])} once more")
+    if sel is not None and "p_pro" in sel:
+        out += f": {sel['p_pro']:.0%} of {sel['n']} pro games in that spot did"
+    if st is not None:
+        out += f", so Gary began it ({listing([f'{k} {n}s' if k > 1 else n for n, k in st['items']])})"
+    elif sel is not None:
+        out += ", too few to begin it"
+    return out + "."
 
 
 def _table(name: str | None) -> dict | None:
@@ -364,7 +428,7 @@ def q1(g: Game, minute: float | None = None) -> Answer:
         how = {"roll": "picked at random, as often as the pros play each style in this matchup",
                "told": "told to play it", "chosen": "chosen by its style selector"}.get(st["by"], st["by"])
         from gary.styles import catalog
-        cat = catalog("TvZ", g.side) or {"names": {}, "shares": {}}
+        cat = catalog(g.matchup, g.side) or {"names": {}, "shares": {}}
         name, share = cat["names"].get(st["choice"]), cat["shares"].get(st["choice"])
         a.say(f"Gary played style {st['choice']}{f' ({name})' if name else ''}, {how}"
               + (f" ({share:.0%} of modern pro games)" if share else "") + ".", st)
@@ -384,7 +448,7 @@ def q1(g: Game, minute: float | None = None) -> Answer:
         card_id = tags[0]["card"]
         try:
             from gary.agent.strategy import from_style
-            card = list(from_style("TvZ", "T", int(card_id.rsplit(" ", 1)[1])).card)
+            card = list(from_style(g.matchup, g.side, int(card_id.rsplit(" ", 1)[1])).card)
         except Exception:
             card = None
         a.say(f"Gary's build model chose every building itself; for the record each choice was compared with the "
@@ -505,6 +569,9 @@ def q2(g: Game, minute: float) -> Answer:
                     a.say(f"So Gary began {directive(st['directive'])}: " + listing([f"{k} {n}s" if k > 1 else n
                                                                                     for n, k in st["items"]]) + ".", st)
         active = [r for r in g.where("strategy_state", 0, f + 1, transition="start")]
+        # (option trunklate: a directive scored on a direct sighting after the belief's last sample)
+        for ls in g.where("late_sighting", 0, f + 1):
+            a.say(sighting_words(g, ls), ls)
         if active and not any(s["chosen"] != "none" for s in sel):
             a.say(f"Already under way: {directive(active[-1]['directive'])}, since {clock(active[-1]['f'])}.", active[-1])
     a.viewer = g.viewer(f, 2)
@@ -561,6 +628,8 @@ def q3(g: Game, minute: float) -> Answer:
                       f"{anc['n']} pro games in that spot did)", anc)
             elif anc["kind"] == "branch_select":
                 a.say(f"   because at {clock(anc['f'])}: {_cell_words(anc['cell'], _table(anc.get('table')))}", anc)
+            elif anc["kind"] == "late_sighting":
+                a.say("   " + sighting_words(g, anc), anc)
             elif anc["kind"] == "plan_belief":
                 lf = anc["tech"].get("lurker first")
                 a.say(f"   Gary's guess at {clock(anc['f'])}" + (f": lurkers first {lf:.0%}" if lf is not None else "")
@@ -581,7 +650,7 @@ def q3(g: Game, minute: float) -> Answer:
                                                         if c.get("unless_active") else "") if c else "") + ".",
               *([c] if c else []), *[d for d, _ in held[:3]])
     if units:
-        a.say("Units and depots, chosen by Gary's build model: " + ", ".join(f"{n} x{k}" for n, k in sorted(units.items(), key=lambda kv: -kv[1])) + ".")
+        a.say(f"Units and {SUPPLY.get(g.side, 'Supply Depot')}s, chosen by Gary's build model: " + ", ".join(f"{n} x{k}" for n, k in sorted(units.items(), key=lambda kv: -kv[1])) + ".")
     delayed = [t for t in g.where("card", f0, f1) if str(t.get("tag", "")).startswith("delayed")]
     if delayed:
         a.say("Behind the pros' build: " + "; ".join(f"the {milestone(t['milestone'])} {late_words(t['tag'])}"
@@ -738,18 +807,20 @@ def q5(g: Game, minute: float) -> Answer:
     if blk:
         found = True
         a.say(f"Supply blocked: {blk['in']['supply']} at {clock(blk['f'])}, with {blk['in']['m']} minerals.", blk)
-        dep = [d for d in g.where("decision", f - 90 * 24, f + 1, layer="macro") if _name(d) == "Supply Depot"]
+        sup = SUPPLY.get(g.side, "Supply Depot")
+        dep = [d for d in g.where("decision", f - 90 * 24, f + 1, layer="macro") if _name(d) == sup]
         if not dep:
-            a.say("No depot decided in the 90 s before it.")
+            a.say(f"No {sup} decided in the 90 s before it.")
         for d in dep[-3:]:
             fates = _fates(g, d, f + 1)
             fw = fate_words(fates[-1]["fate"], fates[-1].get("why") or "") if fates else None
-            a.say(f"{clock(d['f'])}: a depot, chosen by {_who(d['by'])}"
+            a.say(f"{clock(d['f'])}: {'an' if sup[0] in 'AEIOU' else 'a'} {sup}, chosen by {_who(d['by'])}"
                   + (f", which rated it {d['p']:.0%}" if "p" in d else "")
                   + (f", then {fw}" if fw else ", not ordered by then") + ".", d, fates[-1] if fates else None)
-        placed = [r for r in g.where("order", f - 90 * 24, f + 1) if r["what"].startswith("place Supply Depot")]
+        placed = [r for r in g.where("order", f - 90 * 24, f + 1)
+                  if r["what"].startswith((f"place {sup}", f"morph {sup}"))]
         if placed:
-            a.say(f"Last depot placed at {clock(placed[-1]['f'])}.", placed[-1])
+            a.say(f"Last {sup} {'morphed' if sup == 'Overlord' else 'placed'} at {clock(placed[-1]['f'])}.", placed[-1])
         clicks: dict[str, float] = {}
         h = [r for r in g.where("hands", 0, f + 1)]
         cur = None
@@ -889,7 +960,7 @@ def main() -> None:
     ap.add_argument("game", help="a .records.jsonl or its .rep")
     ap.add_argument("--ask", default="all", help="1-5, or all")
     ap.add_argument("--minute", type=float, default=6.0)
-    ap.add_argument("--side", default="T")
+    ap.add_argument("--side", default=None, help="T, Z or P (default: the records' one side, else the file's build)")
     ap.add_argument("--baseline", action="store_true", help="eval/why.py's listing of the same window instead")
     ap.add_argument("--json", action="store_true", help="the answers with their citations as JSON")
     args = ap.parse_args()

@@ -56,6 +56,12 @@ TECH_PATH = {"Z": {135, 141, 138, 136, 140}}
 FIRST_OPENING = 6 * 60 * 24            # until then the first producer's rule saves for one it can't build yet
 FIRST_PRODUCER = {"T": T.RAX, "Z": 142}  # the building that makes the army first: by rax_by (option), else one is built
 PACE_MAX = 10 * 24              # option pace: the longest wait for the next decision
+# STOP-GAP (AGENTS.md) "The trunk goal's money kept": option trunkhold (docs/PROGRESS.md, human game 5): a trunk goal
+# short of money its income pays for is kept up to TRUNK_WAIT (its Science Vessel, 225 gas, decided with 8 gas, was
+# given up twice at 30 s, the gas taken by a Goliath and a tank meanwhile); one given up anyway has its money held from
+# the build model's dice for TRUNK_HOLD_FOR
+TRUNK_WAIT = 90 * 24
+TRUNK_HOLD_FOR = 30 * 24
 QUERY_EVERY = 12                # frames between the macro's looks at the model
 GAS_EVERY = 3 * 24              # frames between its looks at the model's workers on gas (a model with a gas head)
 WALK_PATH = 1.4                 # a walk to another base, against the straight line from the main
@@ -135,6 +141,8 @@ class LearnedMacro:
         self.queued_builds: list[dict] = []
         self.queue_depth = 1                  # the model's waiting units queued per producer (option qdepth2: 2)
         self.wait_builds = False              # option comingbuild: a building waits for what it needs being built too
+        self.trunk_hold = False               # option trunkhold (TRUNK_WAIT)
+        self.held_for: dict | None = None     # trunkhold: a trunk goal given up for money: its name, cost, item, until
         self.save_coming = False              # option savecoming: a goal its income pays for within the timeout is on its way
         self.gas_ahead = False                # option gasahead: a building's worker sets out ahead of its gas too
         # option rethink: a unit decided whose producers' queues are full isn't held as the goal (the model wasn't
@@ -252,6 +260,8 @@ class LearnedMacro:
                              by=f"trunk: {goal['directive']} (pros {goal['p_pro']:.0%} of {goal['n_pro']} games)")
             goal["rid"] = LOG.link(r, goal["parent"])["id"]
             self.trunk.decided(goal, r, mine)
+            if self.held_for is not None and self.held_for["item"] == (goal["act"], goal["id"]):
+                self.held_for = None                    # (trunkhold: asked again, it is the goal: its money is its own)
         if self.card is not None and (self.goal is None or self.card.mode == "strict" and "card" not in self.goal
                                       and "directive" not in self.goal and not self.card.adopt(self.goal, mine)):
             # (Arm B: a due milestone of the card, after the trunk's directives; in strict mode in place of the model's
@@ -275,6 +285,7 @@ class LearnedMacro:
         if self.goal is not None and self.goal.get("rid"):
             LOG.order(self.g.hi.side, self.g.hi.frame, self.goal["name"], "dropped", f"replaced by {by}", by="macro",
                       parent=self.goal["rid"])
+            self._hold(self.goal, f"replaced by {by}")
 
     def _natural_bunker(self, mine: list[dict], me: dict) -> bool:
         """A bunker at the natural once Gary takes it. Pro TvZ Terrans that expand by 5:00 build one
@@ -369,11 +380,17 @@ class LearnedMacro:
                 self.goal["uncapped"] = True
             g.say(f"next: {name} (ahead of production)")
             LOG.decision(g.hi.side, "macro", hi.frame, name, inputs=self._seen(obs, mine, me), by=by)
-        if self.goal and hi.frame - self.goal["since"] > GOAL_TIMEOUT * (2 if self.goal.get("coming") else 1):
+        limit = TRUNK_WAIT if self.goal and self.goal.get("trunk_wait") else \
+            GOAL_TIMEOUT * (2 if self.goal and self.goal.get("coming") else 1)
+        if self.goal and hi.frame - self.goal["since"] > limit:
             g.say(f"gives up on {self.goal['name']}")
-            LOG.order(g.hi.side, hi.frame, self.goal["name"], "dropped", f"not carried out in {GOAL_TIMEOUT // 24} s", by="macro",
+            LOG.order(g.hi.side, hi.frame, self.goal["name"], "dropped",
+                      f"not carried out in {(limit if self.goal.get('trunk_wait') else GOAL_TIMEOUT) // 24} s", by="macro",
                       parent=self.goal.get("rid"))
+            self._hold(self.goal, f"not carried out in {limit // 24} s")
             self.goal = None
+        if self.held_for is not None and hi.frame >= self.held_for["until"]:
+            self.held_for = None
         if self.saved is not None and hi.frame - self.saved["since"] > GOAL_TIMEOUT:
             g.say(f"gives up on {self.saved['name']}")
             LOG.order(g.hi.side, hi.frame, self.saved["name"], "dropped", f"parked: not carried out in {GOAL_TIMEOUT // 24} s",
@@ -537,6 +554,9 @@ class LearnedMacro:
                             if self.held is None:
                                 self.held = (k, hi.frame)
                             break
+                elif plan is not None and (held := self._held_digs(plan, me)):
+                    over.append([name(k), held])
+                    continue
                 elif plan is not None:
                     # something doable now, unless the likelier decision is worth waiting for
                     # (a pro saves for the expansion rather than spend on whatever is possible)
@@ -644,6 +664,9 @@ class LearnedMacro:
                 # (its money on its way: kept twice as long, as for a Pylon warping in; a Nexus decided with 24-208
                 # minerals was given up at 30 s with 184-270 in 6 of 48 PvZ games, the pros saving 35-45 s for it, #16)
                 goal["coming"] = True
+            if self.trunk_hold and goal.get("directive"):
+                self._trunk_wait(goal, minerals - walk_ahead - budget, gas - (me["gas"] + self.gas_lead(plan) - kept_g),
+                                 workers)
             return
         if plan.get("first"):
             # (what the decided building needs at its base first, a Protoss's Pylon where it was placed: built now, the
@@ -673,6 +696,47 @@ class LearnedMacro:
             LOG.order(g.hi.side, hi.frame, goal["name"], "handed", f"to the hands: {plan['kind']}", by="macro",
                       parent=goal["rid"])
         self.goal = None
+
+    def _trunk_wait(self, goal: dict, m_short: float, g_short: float, workers: int) -> None:
+        """Option trunkhold: a trunk goal short of money is kept up to TRUNK_WAIT from its decision while the income
+        pays its shortfall within the time left (minerals by MINING a worker, gas by GAS_MINING a worker on gas); said
+        once in the records (an order "waiting")."""
+        g = self.g
+        left = (TRUNK_WAIT - (g.hi.frame - goal["since"])) / 24
+        on_gas = sum(len(s) for s in getattr(g, "gas_workers", {}).values())
+        m_in, g_in = MINING * workers * left, GAS_MINING * on_gas * left
+        if left > 0 and max(0.0, m_short) <= m_in and max(0.0, g_short) <= g_in:
+            if not goal.get("trunk_wait"):
+                goal["trunk_wait"] = True
+                short = " and ".join(x for x in (f"{int(m_short)} minerals" if m_short > 0 else "",
+                                                 f"{int(g_short)} gas" if g_short > 0 else "") if x)
+                LOG.order(g.hi.side, g.hi.frame, goal["name"], "waiting",
+                          f"its money: {short} short, its income's within {TRUNK_WAIT // 24} s: kept for it",
+                          by="macro", parent=goal.get("rid"))
+        else:
+            goal.pop("trunk_wait", None)
+
+    def _hold(self, goal: dict, why: str) -> None:
+        """Option trunkhold: a trunk goal given up (timed out, or replaced by a rule) has its money held from the build
+        model's dice for TRUNK_HOLD_FOR, until the trunk asks it again."""
+        if not self.trunk_hold or not goal.get("directive"):
+            return
+        cost = self.g.executor.cost_of(goal["act"], goal["id"])
+        self.held_for = {"name": goal["name"], "cost": tuple(cost), "item": (goal["act"], goal["id"]),
+                         "until": self.g.hi.frame + TRUNK_HOLD_FOR, "since": self.g.hi.frame, "why": why}
+
+    def _held_digs(self, plan, me: dict) -> str | None:
+        """Option trunkhold: why a decision of the dice is passed over (its cost would spend the money held for a trunk
+        goal given up), or None."""
+        h = self.held_for
+        if h is None or not isinstance(plan, dict) or "cost" not in plan:
+            return None
+        m, gas = plan["cost"]
+        hm, hg = h["cost"]
+        if gas > 0 and hg > 0 and me["gas"] - hg < gas or m > 0 and hm > 0 and me["minerals"] - self.g.committed() - hm < m:
+            return f"rule: its money held for the trunk's {h['name']}, given up at {h['since'] // 1440}:" \
+                   f"{h['since'] % 1440 // 24:02d} ({h['why']})"
+        return None
 
     def _seen(self, obs: dict, mine: list[dict], me: dict) -> dict:
         """What the macro saw, in brief, for its records."""

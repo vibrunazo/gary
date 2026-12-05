@@ -95,7 +95,7 @@ from gary import protoss as P
 from gary import terran as T
 from gary import zerg as Z
 from gary.agent.intents import Intent
-from gary.races import FLYERS
+from gary.races import FLYERS, can_hit
 from gary.policy.army import is_building, is_worker, supply_x2
 
 # flyers (gary/races.py FLYERS): units the ground army can't catch. Away from home the rules don't close in on a group
@@ -203,8 +203,12 @@ class RoleRules:
                  anchor: bool = False,
                  holds: bool = False, kite: bool = False, fire: str = "enemy", post: float | str | None = None,
                  vultures: bool = False, gap_post: bool = False, pull_hp: float = PULL_HP, surround: int = 0,
-                 refresh: bool = False, retreat_far: bool = False, retreat_hold: bool = False):
+                 refresh: bool = False, retreat_far: bool = False, retreat_hold: bool = False, can_hit: bool = False):
         self.g = g
+        # option canhit (gary/races.py can_hit): no fire or close in for a unit that can hit none of the fight's enemy
+        # (an air-only Corsair against Hydralisks, a Science Vessel); its draw kept, not ordered (a note once in 10 s)
+        self.can_hit = can_hit
+        self.cant_said: dict[int, int] = {}          # (canhit) unit -> the frame its last note was said
         self.retreat_hold = retreat_hold
         self.held: dict[int, int] = {}               # (retreathold) unit -> the frame its retreat's stretch ends
         self.hold_rng = None
@@ -234,6 +238,23 @@ class RoleRules:
         self.prev: dict[int, tuple[float, float]] = {}
         self.prev_frame = None
         self.uses: dict[int, int] = {}               # unit -> its modes used up (a Vulture's three mines)
+
+    def _targets(self, by_tag: dict) -> list[dict]:
+        """The enemy's units in the fight's snapshot an attack-move could shoot at: its fighters, and its Overlords,
+        workers and buildings too (the fight's enemy list leaves them out; a Corsair's attack-move among Hydralisks
+        still finds the Overlords)."""
+        return [u for u in by_tag.values() if u["owner"] not in (self.g.slot, 11)]
+
+    def _hits(self, u: dict, enemy: list[dict], role: str | None = None) -> bool:
+        """Option canhit: the unit can hit one of the enemy's units there (always, without the option); else, with a
+        role, a note that it isn't given it (once in 10 s a unit)."""
+        if not self.can_hit or any(can_hit(u["type"], e["type"]) for e in enemy):
+            return True
+        now = self.g.hi.frame
+        if role is not None and now - self.cant_said.get(u["tag"], -10 ** 9) >= 240:
+            self.cant_said[u["tag"]] = now
+            self.g.say(f"fight: 1 {self.g.race.names.get(u['type'], u['type'])} can't hit them: no {role.lower().replace('_', ' ')}")
+        return False
 
     def _motion(self, obs: dict, snap):
         """The units' motion over the last half second (the role model's extra inputs), keeping
@@ -326,6 +347,7 @@ class RoleRules:
 
     def _rules(self, by_tag: dict, mine: list[dict], enemy: list[dict]) -> Intent | None:
         g = self.g
+        self._enemy_now = self._targets(by_tag)          # (canhit: what the fight's units could shoot at)
         # units entering a bunker, and those by them, are left alone (a box around a group by them
         # would take them too, and its order would call the load off; motor.py checks its boxes too)
         entering = [(u["x"], u["y"]) for u in by_tag.values() if u["owner"] == g.slot and u.get("order") == ENTER]
@@ -412,7 +434,7 @@ class RoleRules:
         # alone; they go with the group that does, and retreat or pull back with everyone)
         medics = [u for u in mine if u["type"] == T.MEDIC]
         idle = [u for u in mine if u["type"] != T.MEDIC and u.get("order") not in ATTACK | firing and in_range(u)
-                and fresh(u, "FIRE")]
+                and fresh(u, "FIRE") and self._hits(u, self._enemy_now)]
         if self.volley:
             idle = self._volley_ready(idle, mine, enemy, in_range, targeted)
         if idle:
@@ -452,7 +474,7 @@ class RoleRules:
             if prey and not home and all(e["type"] in FLYERS for e in prey):
                 prey = []                                 # (flyers out in the open: they pick the fight)
             far = [u for u in mine if u["type"] != T.MEDIC and not in_range(u) and u.get("order") not in ATTACK | held
-                   and fresh(u, "CLOSE_IN")]
+                   and fresh(u, "CLOSE_IN") and self._hits(u, self._enemy_now)]
             if self.gap_post and home:                    # (zerg at the wall, outside it: hold the door)
                 gap = self._gap(enemy)
                 if gap is not None:
@@ -1098,6 +1120,7 @@ class RoleLearned(RoleRules):
         mine, enemy = self._units(snap)
         if not mine or not enemy:
             return None
+        self._enemy_now = self._targets(by_tag)          # (canhit: what the fight's units could shoot at; _again's too)
         index = {t: i for i, t in enumerate(tags)}
         hazards = self._mode_hazards(rows, extra, tags, obs["frame"] * 42 / 1000, by_tag) if self.mode_models else {}
         self.where = {}
@@ -1144,6 +1167,8 @@ class RoleLearned(RoleRules):
             if self.rates and names[k] in g.race.modes:
                 self.mode_due.setdefault(u["tag"], (k, now))
             role = names[k].upper()
+            if role in ("FIRE", "CLOSE_IN") and not self._hits(u, self._enemy_now, role):
+                role = "KEEP"                            # (canhit: nothing here it can hit; its draw kept, not ordered)
             if self.retreat_hold and role != "RETREAT" and self.held.get(u["tag"], -1) > now:
                 role = "KEEP"                            # (its retreat's stretch: the draw kept, not ordered)
             if self.refresh and role == "KEEP" and u["tag"] in self.where:
@@ -1256,6 +1281,9 @@ class RoleLearned(RoleRules):
                 continue
             dx, dy = offsets[i] * 32
             point = (max(0.0, u["x"] + fx * dx), max(0.0, u["y"] + fy * dy))
+            if (u.get("order") in ATTACK or told in ("FIRE", "CLOSE_IN", "POST")) \
+                    and not self._hits(u, getattr(self, "_enemy_now", [])):
+                continue                                 # (canhit: an attack-move again at what it can't hit: none)
             if u.get("order") in ATTACK or told in ("FIRE", "CLOSE_IN", "POST"):
                 key = (told if told in ("FIRE", "CLOSE_IN") else "FIRE", "attack_move")
             else:

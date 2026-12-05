@@ -24,6 +24,9 @@ POWER_SHORT_FOR = 20 * 24                        # a powered build that found no
 POWER_NEAR = 16 * 32                             # option place: a Pylon this near a base's centre is at it (the spot search's
                                                  # radius: at 12 tiles the natural's wall Pylon toward its choke wasn't, and its
                                                  # Forge called a Pylon every 12 s, 7-41 in 14 of round PL217a's 48 games)
+POWER_MARGIN = 8                                 # option livepower: pixels inside a Pylon's field's edge (the
+                                                 # edge's spots were refused live, human game 6: 8 px kept out 6 of
+                                                 # its 8 powered failures and 24 of its 27 buildings begun)
 MERGING = {105, 106, 183}                        # ArchonWarp, CompletingArchonSummon, DarkArchonMeld: merging already
 MERGE_FOR = 6 * 24                               # a merge not given by then is given up (its decision taken back)
 MERGE_SEEN = 2 * 24                              # a merge's key this long ago shows its Templar merging, or it didn't
@@ -48,6 +51,7 @@ class ProtossExecutor(Executor):
 
     def __init__(self, g: Gary):
         super().__init__(g)
+        self.live_power = False                      # option livepower (site_ok)
         self.power_short = -10 ** 9                  # when a powered building last found no powered spot
         self.power_for: tuple | None = None          # option place: (base, side) a drawn building found no power at
         self.room_only = False                       # (spot: a Pylon's candidates with room only, at every base first)
@@ -195,6 +199,31 @@ class ProtossExecutor(Executor):
             self.power_for = ("main" if base is g.main else "natural" if base is g.natural else base, side)
             side = "front"
         return super().spot(unit_type, base, builder, side)
+
+    def site_ok(self, unit_type: int, tx: int, ty: int) -> bool:
+        """Option livepower: where the env's placement check holds no Pylon power (the live client's bridge: its
+        can_place is the terrain, creep and units only; OpenBW's holds the power, so headless nothing changes), a
+        powered building only where a finished Pylon's field covers its centre with POWER_MARGIN to spare (human game
+        6: 20 of 28 failed builds were unpowered spots, the Probe refused there or the order rejected at the click;
+        6 of the rest at the field's very edge)."""
+        if not super().site_ok(unit_type, tx, ty):
+            return False
+        if not self.live_power or unit_type in UNPOWERED or getattr(self.g.hi.game, "places_by_power", True):
+            return True
+        return self.powered(unit_type, tx, ty)
+
+    def powered(self, unit_type: int, tx: int, ty: int, margin: int = None) -> bool:
+        """A finished Pylon of Gary's powers the building's centre at (tx, ty), margin pixels inside its field's edge."""
+        m = POWER_MARGIN if margin is None else margin
+        w, h = self.g.race.sizes[unit_type]
+        cx, cy = tx * 32 + w * 16, ty * 32 + h * 16
+        sgn = lambda v: (v > 0) - (v < 0)
+        for u in self.g.hi.observe()["units"]:
+            if u["owner"] == self.g.slot and u["type"] == P.PYLON and u["completed"]:
+                rx, ry = cx - u["x"], cy - u["y"]
+                if _in_field(rx + m * sgn(rx), ry + m * sgn(ry)):
+                    return True
+        return False
 
     def spot_order(self, unit_type: int, cands: list[tuple[float, int, int]]) -> list[tuple[float, int, int]]:
         if unit_type != P.PYLON or not cands or not self.room_only:

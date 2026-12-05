@@ -93,6 +93,7 @@ def find_map(obs: dict, candidates: list[Path] | None = None) -> Path | None:
 
 class ScrGame:
     """A game in progress inside a live Remastered client (one client = one local player)."""
+    places_by_power = False      # can_place (the bridge's) holds terrain, creep and units, not a Pylon's power
 
     def __init__(self, pipe, map_file: str | Path | None = None):
         self._pipe = pipe
