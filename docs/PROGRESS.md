@@ -2308,6 +2308,33 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **Task 29's fixes in paired guardrails: gt0.58dev and gp0.41dev against their pre-fix builds (2026-12-05; 128
+  games).** The bars, written before the games:
+  - **Arms** (each 8 ladder maps × seeds 4004-4007 = 32 games, 20 minutes, `--gg 0`, against gz1dev unforced):
+    TvZ GT330a `gt1dev` (gt0.58dev) against GT330b `gt057dev`; PvZ GP330a `gp1dev` (gp0.41dev) against GP330b
+    `gp040dev`. `gt057dev` and `gp040dev` are the dev builds of commit 1e16db3 frozen under their own names
+    (gary/agent/manifests.py; their manifests equal that commit's gt1dev and gp1dev key for key); no other build changes.
+  - **Noise** (eval/paired.py's spreads on earlier pairings): TvZ by supply sd 0.29 (RA314a/RB314a): 32 pairs resolve
+    ±0.085 (90%), detect 0.13; the critic sd 0.44: ±0.13, detect 0.19. PvZ by supply sd 0.036 (RG327a/b): ±0.010;
+    the critic sd 0.043: ±0.013.
+  - **Bar 1, the paired score** (eval/paired.py `--grade all`, the fixed build against its baseline): by supply and by
+    the critic, the lower 90% bound at or above -0.09. In TvZ 32 pairs' interval is about as wide as the bar, so a
+    miss whose mean is within noise (t above -1.645) is inconclusive, not a regression: the second 32 pairs (seeds
+    4008-4011) are played and the bar read on all 64. A regression is a lower bound under -0.09 with t at or below
+    -1.645 on all the pairs played.
+  - **Bar 2, the gap to the pros per window** (eval/gap_windows.py, all, macro and fight): no window further from the
+    pros with its 90% interval clear of 0; the rounds' own gap scores (2-4, 5-7, 8-10, 11-14, 15-20 min) reported.
+  - **Bar 3, the fixes' health** (each round's records; the fixed arm against its baseline):
+    1. trunk goals dropped a game not above the baseline's; no trunk goal kept waiting past 90 s;
+    2. no stall: macro decisions a minute at 10-20 min not below the baseline's by more than 10%; the median bank
+       (minerals and gas) at 10:00 and 15:00 not above the baseline's by more than 150, workers within 3;
+    3. directive starts in games whose Zerg went spire first (the pros' rule on the replay): at most 10%;
+    4. `canhit`: no Science Vessel given fire or close in (TvZ); the fighters that hit both air and ground or ground
+       alone (Marine, Goliath, Siege Tank, Vulture; Zealot, Dragoon, Archon) given fire or close in a game at least
+       80% of the baseline's; Corsairs still given fire or close in (at Overlords and air);
+    5. `trunkretry`: no item asked more than 4 times in a row.
+  - **Then:** Coach Q1-Q5 on one game with a late sighting or a trunk goal kept waiting. If bars 1-3 hold in both arms
+    the fixes stand; if one fails, no code changes: the option behind it is found in the records and reported.
 - **The live human games 5 and 6: race-agnostic fixes, gt0.58dev and gp0.41dev (2026-12-05; 0 league games, 32
   check games).** Human game 5: a human Zerg against gt0.57dev (TvZ, style 2, mech); human game 6: a human Zerg against
   gp0.40dev (PvZ, style 22), both through the live bridge (runs/human5_tvz.\*, runs/human6_pvz.\*).

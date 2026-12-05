@@ -1587,6 +1587,14 @@ MANIFESTS["gt1dev"] = {**manifest_of("gt1+again+refresh+incontact+batch+grouping
 # a milestone met once is never reopened, and nothing is emitted or reserved past the card's horizon (its natural lost
 # at 10:21, it dropped a Science Vessel for "Command Center #1 due at 2:42" and held its money to 14:40)
                        "version": "gt0.58dev"}
+# gt057dev, gp040dev: the dev builds as they were before the live human games' fixes (2026-12-05, Task 29), frozen as
+# baselines for paired guardrails against gt0.58dev and gp0.41dev (docs/PROGRESS.md); no build plays them by default
+MANIFESTS["gt057dev"] = {**manifest_of("gt1+again+refresh+incontact+batch+grouping+together+rl1+unscripted+huntadvice"
+                                       "+dice+styleroll+noalarm+gastarget"
+                                       "+pvtroles+pvtmodes+modedice+mirrorroles+allstyles+tiles+place+transferahead"
+                                       "+parkmany+tvzmodes+staysieged+modemodel+minemodel+retreatfar+nofloor+calm"
+                                       "+gashidden+gasahead+intent+ordercommit+noanswers+trunk+scansample"),
+                         "version": "gt0.57dev"}
 
 # gz0.2dev: gz1 without the stop-gaps over its learned layers (unscripted): the Zerg side of TvZ self-play;
 # gz0.3dev: the overlord's history its own (ownsupply: the pros' history in its inputs held their 9-supply overlord,
@@ -1805,6 +1813,10 @@ MANIFESTS["gp1dev"] = {**manifest_of("gp1+unscripted+grouping+gamequeue+builtcou
 # for a unit that can't hit the enemy there (canhit: Corsairs sent to fire on Hydralisks)
                                      "+trunkhold+trunklate+canhit+livepower"),
                        "version": "gp0.41dev"}
+MANIFESTS["gp040dev"] = {**manifest_of("gp1+unscripted+grouping+gamequeue+builtcount+archons+storm+pendown+place"
+                                       "+fightrules+aircluster+coming+comingbuild+savecoming+tiles+transferahead+rates"
+                                       "+retreatfar+trunk+trunkgoals+trunkretry"),
+                         "version": "gp0.40dev"}
 
 
 
