@@ -2335,6 +2335,40 @@ plan and the full log).
     5. `trunkretry`: no item asked more than 4 times in a row.
   - **Then:** Coach Q1-Q5 on one game with a late sighting or a trunk goal kept waiting. If bars 1-3 hold in both arms
     the fixes stand; if one fails, no code changes: the option behind it is found in the records and reported.
+  - **Results (GT330a/b, GP330a/b, 128 games; runs/t30/): both arms catch a regression, each traced to one option.**
+
+    | Bar | TvZ (gt0.58dev − gt0.57dev) | PvZ (gp0.41dev − gp0.40dev) |
+    |---|---|---|
+    | 1. Paired, supply | −0.031 [−0.070, +0.016] ✓ | −0.008 [−0.055, +0.039] ✓ |
+    | 1. Paired, critic | −0.060 [−0.146, +0.021], t −1.15: misses −0.09, inconclusive | +0.053 [−0.000, +0.118] ✓ |
+    | 2. Gap per window | no window worse; all −0.030 [−0.062, −0.004] (nearer the pros) ✓ | no window worse ✓ |
+    | 3.1 Trunk goals dropped / longest goal | 0 against 3; 45 s ✓ | 0 against 0; 39 s ✓ |
+    | 3.2 Macro decisions a minute at 10-20 | 18.92 against 18.93 ✓ | 18.33 against 17.98 ✓ |
+    | 3.2 Bank at 10:00 / 15:00 (median) | 844 / 1,919 against 734 / 1,748: **+171 at 15:00** | 537 / 1,029 against 534 / 906 ✓ |
+    | 3.2 Workers at 10:00 / 15:00 (median) | 41 / 51 against 43.5 / 55: **−4 at 15:00** | 46.5 / 51.5 against 47 / 51.5 ✓ |
+    | 3.3 Starts in spire-first games | **9 / 19** against 1 / 19 | **9 / 31** against 0 / 31 |
+    | 3.4 `canhit` | Vessel fire/close in 0 (was 15.4 a game); Marine, Goliath, Tank, Vulture ≥ 80% ✓ | Zealot 84%, Dragoon, Archon ≥ 100%; Corsairs 9.1 a game (was 14.9) ✓ |
+    | 3.5 Asks in a row | at most 2 ✓ | at most 4, 2 paused ✓ |
+
+  - **PvZ: `trunklate`'s Hydralisk Den trigger.** All 9 spire-first starts came from a late sighting of a Hydralisk Den
+    (10:00-15:59); 7 of those 9 Zergs never researched Lurker Aspect. A Den after 10:00 is common in spire-first play,
+    and read as "lurkers first, certain" it scores the pros' top cell (73%). Those 9 games bank +332 [+19, +744] more at
+    15:00 than their pairs (the directive's goals kept waiting). Recommended: drop the Den from PvZ's LATE_SIGHT, keep
+    the Lurker and the Lurker Egg.
+  - **TvZ: `canhit` holds the Medics.** The Medic is in races.UNARMED, so the learned roles' Medic "fire" and "close in"
+    (36 a game in gt0.57dev: the attack-move that takes Medics along with their Marines, healing) became "keep": 85
+    "can't hit" notes a game, the Medics left behind. Marines lost 51.2 a game against 39.5. The deficit sits in the
+    21 games without a late start: workers at 15:00 −5.9 [−9.8, −2.3], the critic −0.115 [−0.229, −0.009]; with no
+    directive started there, `canhit` is the only Task 29 option acting. Recommended: exempt the Medic from `canhit`
+    (its attack-move heals; RoleRules already keeps Medics with the group). Not attributed by an ablation (no games
+    beyond the 128): an arm `gt057dev+trunkretry+trunkhold+trunklate+trunkcomsat` against gt1dev would confirm it.
+  - **TvZ's spire-first starts are real Lurkers:** 8 of the 9 were late sightings of a Lurker or Lurker Egg (the Zerg's
+    Lurker Aspect at 9:16-10:56, after its Spire); the one belief start (Colorless Fate 4004, 7:01) matches
+    gt0.57dev's 1 of 19. The bar counts the opening; these Zergs went lurkers later, as the human did.
+  - **Coach** (runs/t30/coach_\*.txt): GT330a Attitude 4006 at 12:00, Q2 "At 11:49 Gary saw a Lurker Egg itself, after
+    10:00 ... 96% of 48 pro games in that spot did, so Gary began it"; GP330a Backrooms 4006 at 10:00, Q3 ties the
+    Robotics Facility to the Den sighting and its cell. Both faithful to the records.
+  - **No agent code changed**; gt0.58dev and gp0.41dev stand as committed until the user's call on the two fixes.
 - **The live human games 5 and 6: race-agnostic fixes, gt0.58dev and gp0.41dev (2026-12-05; 0 league games, 32
   check games).** Human game 5: a human Zerg against gt0.57dev (TvZ, style 2, mech); human game 6: a human Zerg against
   gp0.40dev (PvZ, style 22), both through the live bridge (runs/human5_tvz.\*, runs/human6_pvz.\*).

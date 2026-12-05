@@ -780,3 +780,15 @@ A human Zerg against gp0.40dev through the live bridge (docs/PROGRESS.md has the
   unchanged (overlord hunting, as the pros).
 - gp1dev is **gp0.41dev**: `+trunk+trunkgoals+trunkretry+trunkhold+trunklate+canhit+livepower`. The Q5 supply wording
   (§11.4) is fixed: a Protoss's supply block names its Pylons.
+
+### 12.1 The paired guardrail (2026-12-05, GP330a gp1dev against GP330b gp040dev, 64 games)
+
+- 8 ladder maps × seeds 4004-4007, 20 minutes, gz1dev unforced (31 of 32 spire first). The bars are in docs/PROGRESS.md.
+- **Held:** the paired score by supply −0.008 [−0.055, +0.039], the critic +0.053 [−0.000, +0.118]; no gap window
+  worse; macro decisions, the bank and workers at 10:00 and 15:00, goal drops (0), asks in a row (at most 4, 2 paused);
+  Zealots, Dragoons and Archons still fire; Corsairs fire or close in 9.1 times a game (14.9 before), Overlords
+  included.
+- **Failed: spire-first starts 9 of 31 (bar 10%; gp0.40dev 0).** Every one came from `trunklate`'s Hydralisk Den
+  sighting after 10:00; 7 of the 9 Zergs never researched Lurker Aspect. Those games banked +332 [+19, +744] more at
+  15:00 than their pairs. Recommended (the user's call): LATE_SIGHT for PvZ without the Den (a Lurker or a Lurker
+  Egg only), then this guardrail again.
