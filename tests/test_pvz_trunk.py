@@ -80,10 +80,11 @@ def test_den_is_observed_on_the_merged_tech():
 
 
 def test_trunkgoals_starts_the_den_with_its_items():
-    """Option trunkgoals: PREP_VS_DEN as the macro's goals (opt-in; gp1dev's default has no trunk) (§9.2)."""
+    """Option trunkgoals: PREP_VS_DEN as the macro's goals (§9.2; in gp1dev since gp0.40dev, §11; gp1 has no trunk)."""
     from gary.agent.manifests import manifest_of
     assert manifest_of("gp1dev+trunk+trunkgoals")["trunk"]["modes"] == {"PREP_VS_DEN": "goals"}
-    assert manifest_of("gp1dev").get("trunk") is None and "modes" not in manifest_of("gp1dev+trunk")["trunk"]
+    assert manifest_of("gp1dev")["trunk"]["modes"] == {"PREP_VS_DEN": "goals"} and manifest_of("gp1dev")["trunk"]["retry"]
+    assert manifest_of("gp1").get("trunk") is None and "modes" not in manifest_of("gp1+trunk")["trunk"]
     with tempfile.TemporaryDirectory() as tmp:
         t = _trunk(Path(tmp))
         t.modes = {"PREP_VS_DEN": "goals"}                   # (as Trunk.__init__ reads cfg "modes")

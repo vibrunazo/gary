@@ -782,6 +782,20 @@ def q5(g: Game, minute: float) -> Answer:
         found = True
         why = WHY_WORDS.get(r.get("why") or "", r.get("why") or "")
         a.say(f"{clock(r['f'])}: {r['what']} dropped" + (f": {why}" if why else "") + ".", r)
+    # (option trunkretry: a trunk goal asked again after failing, paused, and the spots its buildings kept off)
+    for r in [r for r in g.where("fate", f - 120 * 24, f + 1) if r.get("fate") in ("asked again", "paused")][-3:]:
+        found = True
+        last = {"never started": "its last ask never started",
+                "started, then lost": "its last one was placed or ordered, then never built"}.get(r.get("last"), "")
+        if r["fate"] == "paused":
+            a.say(f"{clock(r['f'])}: the trunk stopped asking for its {r['item']} ({directive(r['directive'])}) after "
+                  f"{r['asks']} asks in a row with none kept ({last}); it is left to Gary's build model.", r)
+        else:
+            a.say(f"{clock(r['f'])}: the trunk asked for its {r['item']} again, try {r['attempt']} ({last}); the next "
+                  f"try waits {r['next_wait_s']} s.", r)
+    for r in [r for r in g.where("order", f - 120 * 24, f + 1, fate="avoided")][-2:]:
+        found = True
+        a.say(f"{clock(r['f'])}: {r['what']} avoided: {r['why']}.", r)
     deaths = g.where("death", f - 30 * 24, f + 1)
     if deaths:
         found = True

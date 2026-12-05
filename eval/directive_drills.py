@@ -44,6 +44,13 @@ def game(rep: str, side: str, directive: str, trigger: str, answer: str, at_s: i
            "first_on_f": min((r["f"] for r in sel if r["chosen"] != "none"), default=None)}
     for r in goals:
         out["goal_first"].setdefault(r["choice"].split(" (")[0], r["f"])
+    # (option trunkretry's records: the asks again with their try in a row, the pauses, the spots avoided; without it,
+    # an item's asks in a row are its asks: asked only while lacking)
+    again = [r for r in rows if r.get("side") == side and r["kind"] == "fate" and r.get("fate") == "asked again"]
+    out["paused"] = [r["item"] for r in rows if r.get("side") == side and r["kind"] == "fate" and r.get("fate") == "paused"]
+    out["avoided"] = sum(1 for r in rows if r.get("side") == side and r["kind"] == "order" and r.get("fate") == "avoided")
+    out["max_in_a_row"] = max((r["attempt"] for r in again), default=1 if goals else 0) if again or out["paused"] \
+        else max(items.values(), default=0)
     try:
         from macro_dataset import RACES, game_arrays, run_resim
         lines = run_resim(str(Path(rep).resolve()))
@@ -102,6 +109,8 @@ def guardrail(rounds: dict, side: str, directive: str, trigger: str, answer: str
                         or (x["answer_f"] is not None and it == answer and x["answer_f"] - x["start_f"] <= 240 * 24)
                         for it in ("Robotics Facility", "Observatory", "Observer"))),
                     "max_goal_asks": max((max(x["goal_items"].values(), default=0) for x in starts), default=0),
+                    "max_in_a_row": max((x["max_in_a_row"] for x in starts), default=0),
+                    "paused": sum(len(x["paused"]) for x in starts), "avoided": sum(x["avoided"] for x in starts),
                     "read_levels": dict(sum((Counter(x["levels"]) for _, x, _ in games), Counter())),
                     "per_game": {f"{Path(r).parent.name}/{Path(r).stem[-4:]}": {"plan": p, "start_f": x["start_f"],
                                                                                 "answer_f": x["answer_f"]} for r, x, p in games}}
@@ -171,6 +180,10 @@ def main() -> None:
           if arms["goals"][k]["bank"] is not None and arms["observe"][k]["bank"] is not None]
     rep["health"] = {"starts": len(starts), "all_items_within_window": len(full), "loops": len(loops),
                      "loop_games": [dict(x["goal_items"]) for x in loops][:4],
+                     "max_in_a_row": max((x["max_in_a_row"] for x in gg), default=0),
+                     "over_4_in_a_row": sum(1 for x in gg if x["max_in_a_row"] > 4),
+                     "max_goal_asks": max((max(x["goal_items"].values(), default=0) for x in gg), default=0),
+                     "paused": sum(len(x["paused"]) for x in gg), "avoided": sum(x["avoided"] for x in gg),
                      "read_levels": dict(lv), "workers_goals_minus_observe_median": float(np.median(dw)) if dw else None,
                      "bank_goals_minus_observe_median": float(np.median(db)) if db else None}
     if args.spire:

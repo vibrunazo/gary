@@ -1065,6 +1065,11 @@ OPTIONS = {
     # yet. TvZ's PREP_VS_MUTA has no items, so it stays a read
     "trunkgoals": lambda m: m.update(trunk={**(m.get("trunk") or TRUNK),
                                             "modes": {"PREP_VS_DEN": "goals"}}),
+    # trunkretry (docs/PVZ_TRUNK.md §11, gary/agent/trunk.py RETRY_WAITS): a goal item asked again with none kept waits
+    # longer each time (30, 30, 60, 120 s) and is paused after 4 asks in a row, left to the build model; its buildings
+    # kept off a spot where one failed and off a base's side where its worker was lost on the way (executor.py
+    # avoid_types). Race-agnostic; the trunk itself if not on yet (Backrooms 4008, RG327a: 16 asks, never built)
+    "trunkretry": lambda m: m.update(trunk={**(m.get("trunk") or TRUNK), "retry": True}),
     # hands_b, hands_c (docs/DIRECTIVES.md §G4, the early G4 check): the manifest's hands (gary/interface.py PROFILES,
     # read by eval/match.py's game; every build's default "pro") at b_rank (3.5 actions a second, reaction 300 ms,
     # slower mouse) or c_rank (2.2 a second, 400 ms, wider scatter); every race alike
@@ -1756,9 +1761,16 @@ MANIFESTS["gz1dev"] = {**manifest_of("gz1+unscripted+eggs+allstyles+gaswaits+par
 # its own Science Vessels followed them (14 a game in TvZ; 3-6% of fight moves landed on a unit, eval/pipe_table.py)
 # gp0.35dev (2026-11-18, the user's call): rates and retreatfar folded in (eval/pipe_table.py: made against asked
 # 0.73-1.09 with rates, 0.13-0.62 without; retreats 6 tiles past the group, its units 1.1 tiles farther for 0.4)
+# gp0.40dev (2026-12-05, the user's call on pre-written bars, docs/PVZ_TRUNK.md §§8-11): the strategic trunk with the
+# PvZ V2 belief (trunk), PREP_VS_DEN as goals (trunkgoals: a Robotics Facility, an Observatory and an Observer when the
+# pros' table takes it) and the goals' retry backoff and failed-spot avoidance (trunkretry); fairask stays off. Drills
+# RD328g against RD328o (16 told-lurker pairs): an Observer by 12:00 91% against 64%, 101 s after Lurker Aspect against
+# 217 s, at most 2 asks in a row, Probes and bank +0; Backrooms 4008 paused after 4 asks (RG327a: 16). The 48-game
+# guardrail (RG327a, without trunkretry): supply -0.005 [-0.016, 0.000], spire false starts 1 of 44
 MANIFESTS["gp1dev"] = {**manifest_of("gp1+unscripted+grouping+gamequeue+builtcount+archons+storm+pendown+place"
-                                     "+fightrules+aircluster+coming+comingbuild+savecoming+tiles+transferahead+rates+retreatfar"),
-                       "version": "gp0.39dev"}
+                                     "+fightrules+aircluster+coming+comingbuild+savecoming+tiles+transferahead+rates+retreatfar"
+                                     "+trunk+trunkgoals+trunkretry"),
+                       "version": "gp0.40dev"}
 
 
 

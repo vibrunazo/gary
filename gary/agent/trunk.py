@@ -51,6 +51,12 @@ from gary.decision_log import LOG
 REPO = Path(__file__).resolve().parents[2]
 FIRST_S, LAST_S, EVERY_S = 150, 600, 30      # the belief's samples (s), as train/plan_belief.py's
 ASK_AGAIN = 30 * 24                          # a directive's item not carried out is asked again after this
+# option trunkretry (docs/PVZ_TRUNK.md §11): an item asked again with no more of it than at its last ask failed; the
+# wait before the next ask grows with its failed asks in a row (30, 30, 60, 120 s), and after RETRY_ASKS asks in a row
+# without one kept it is paused for the game, left to the build model (Backrooms 4008, RG327a: a Robotics Facility
+# asked 16 times in 11 minutes, never built)
+RETRY_WAITS = (30 * 24, 30 * 24, 60 * 24, 120 * 24)
+RETRY_ASKS = 4
 LOOK_EVERY = 48                              # frames between the trunk's own sighting looks (without scansample's)
 SCAN_LASTS = 7 * 24                          # frames a scan's point is an eye (ingest/sighting_dataset.py's)
 TRAIN, BUILD, RESEARCH = 0, 3, 4             # the macro's acts (gary/agent/macro.py)
@@ -158,6 +164,7 @@ class BeliefProvider:
 
 class Trunk:
     """contracts.StrategyTrunkProvider, and the macro's source of a directive's goals."""
+    retry = False                                              # option trunkretry (RETRY_WAITS)
 
     def __init__(self, g, cfg: dict):
         from gary.agent.selector import ProFrequencyScorer
@@ -190,6 +197,15 @@ class Trunk:
         self.pending: dict[tuple[int, int], tuple[int, int, int]] = {}   # item -> (decision id, had then, frame)
         self.said: set[str] = set()                            # "not enough evidence" said once per provider and why
         self._ids = None
+        self.retry = bool(cfg.get("retry"))
+        if self.retry and getattr(g, "executor", None) is not None:
+            self.wire_avoid()
+
+    def wire_avoid(self) -> None:
+        """Option trunkretry: the goals directives' buildings are the executor's avoid_types (a spot where one failed
+        avoided for a while, a base's side where its worker was lost too; gary/agent/executor.py note_failed)."""
+        ids = [self._item(n) for d, its in self.directives.items() if self.modes[d] == "goals" for n, _ in its]
+        self.g.executor.avoid_types = frozenset(it[1] for it in ids if it is not None and it[0] == BUILD)
 
     # --- the own state ------------------------------------------------------------------------------------------
     def context(self, obs: dict, mine: list[dict], me: dict) -> OwnContext:
@@ -372,11 +388,19 @@ class Trunk:
                 item = self._item(name)
                 if item is None:
                     continue
-                if self._have(*item, mine) >= n or f - self.asked.get(item, -ASK_AGAIN) < ASK_AGAIN:
+                have = self._have(*item, mine)
+                if have >= n:
+                    continue
+                if self.retry:
+                    if not self._retry_due(d, item, have, f):
+                        continue
+                elif f - self.asked.get(item, -ASK_AGAIN) < ASK_AGAIN:
                     continue
                 plan = mac.plan(*item, obs, mine, done, me)
                 if not isinstance(plan, dict) or plan.get("kind") == "wait":
                     continue
+                if self.retry:
+                    self._retry_ask(d, item, have, f)
                 self.asked[item] = f
                 return {"act": item[0], "id": item[1], "p": 1.0, "since": f, "name": f"{name} ({d.id})",
                         "directive": d.id, "parent": d.trigger_record_id, "p_pro": d.params["p_pro"],
@@ -387,3 +411,56 @@ class Trunk:
         """The macro's decision record of a directive's goal: its fate is watched from now."""
         item = (goal["act"], goal["id"])
         self.pending[item] = (r["id"], self._have(*item, mine), self.g.hi.frame)
+        if self.retry and item in self.tries:
+            self.tries[item]["rid"] = r["id"]
+
+    # --- option trunkretry ------------------------------------------------------------------------------------------
+    @property
+    def tries(self) -> dict:
+        """item -> {"fails": failed asks in a row before its last ask, "had": its count then, "f": that ask's frame,
+        "rid": its decision record, "paused": bool}."""
+        if "_tries" not in self.__dict__:
+            self._tries = {}
+        return self._tries
+
+    def _retry_due(self, d, item: tuple[int, int], have: int, f: int) -> bool:
+        """An item may be asked now: never asked, or its wait (RETRY_WAITS by its failed asks in a row) over; one whose
+        next ask would be its RETRY_ASKS-th in a row with none kept is paused instead (in the records, once)."""
+        t = self.tries.get(item)
+        if t is None:
+            return True
+        if t["paused"]:
+            return False
+        if have > t["had"]:                      # (one more kept since its last ask: no failure)
+            return f - t["f"] >= RETRY_WAITS[0]
+        if f - t["f"] < RETRY_WAITS[min(t["fails"], len(RETRY_WAITS) - 1)]:
+            return False
+        if t["fails"] + 1 >= RETRY_ASKS:
+            t["paused"] = True
+            name = self._name(*item)
+            LOG.trunk(self.g.hi.side, f, "fate", parent=t.get("rid"), item=name, fate="paused", directive=d.id,
+                      asks=t["fails"] + 1, last=self._last(item, t),
+                      why=f"asked {t['fails'] + 1} times in a row, none kept: left to the build model for the game")
+            self.g.say(f"strategy: {name} ({d.id}) paused after {t['fails'] + 1} asks, none kept")
+            return False
+        return True
+
+    def _retry_ask(self, d, item: tuple[int, int], have: int, f: int) -> None:
+        """The item asked now: its failed asks in a row counted (one more if it has no more than at its last ask, else
+        0), an ask after a failure in the records with the wait before the next."""
+        t = self.tries.get(item)
+        if t is None:
+            self.tries[item] = {"fails": 0, "had": have, "f": f, "rid": None, "paused": False}
+            return
+        fails = 0 if have > t["had"] else t["fails"] + 1
+        if fails:
+            LOG.trunk(self.g.hi.side, f, "fate", parent=t.get("rid"), item=self._name(*item), fate="asked again",
+                      directive=d.id, attempt=fails + 1, failed=fails, last=self._last(item, t),
+                      next_wait_s=RETRY_WAITS[min(fails, len(RETRY_WAITS) - 1)] // 24,
+                      why=f"{fails} ask{'s' if fails > 1 else ''} in a row not kept")
+        t.update(fails=fails, had=have, f=f)
+
+    def _last(self, item: tuple[int, int], t: dict) -> str:
+        """What became of the item's last ask: started (placed or ordered) and then lost, or never started."""
+        p = self.pending.get(item)
+        return "never started" if p is not None and p[0] == t.get("rid") else "started, then lost"

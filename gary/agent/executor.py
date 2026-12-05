@@ -74,6 +74,12 @@ RALLY_DOWN, RALLY_OUT = 285 * 24, 450 * 24   # rally_ramp: inside the main's ram
 BUSY_ORDERS = {25, 26, 30, 31, 33, 70}   # placing / constructing a building (a drone: walking to its spot, landing
                                          # there, morphing: 70 is DroneLand, and a drone re-sent then never started)
 BAD_FOR = 60 * 24                     # a spot where a build failed (not for money) isn't tried again for this long
+AVOID_FOR = 150 * 24                  # option trunkretry (avoid_types): a spot where one of them failed (refused, its order
+AVOID_TILES = 5                       # lost, its worker gone there) kept clear of within this many tiles this long, and a
+                                      # base's side where its worker was lost on the way not drawn (the main's front
+                                      # instead): Backrooms 4008, RG327a, a Robotics Facility's order lost 5 times at
+                                      # one main tile, never marked (only a spot refused twice was), and two Probes
+                                      # killed walking to the natural's front
 WIDE_SPOT = 24                  # option widespot: the main's search box this many tiles each way
 HALL_CLEAR = 3                  # option widespot: tiles kept free around the natural's town hall site
 PLACE_NEAR = 8 * 32             # option place: a building this near a town hall stands at its base
@@ -150,6 +156,7 @@ class Executor:
     box_orders: frozenset = frozenset()           # ...and orders of other free workers in it, sent mining with them
     army_select = "box"                           # how the motor selects an army's units: drag boxes, or "portrait"
                                                   # (a box, then a ctrl+click on a portrait: no drones or overlords along)
+    avoid_types: frozenset = frozenset()          # option trunkretry: buildings whose failed spots are avoided (AVOID_FOR)
     """The race-neutral hands (docs/REFACTOR.md Phase 1): reservations, workers to mining and gas,
     transfers, picking and selecting a worker, placement, hotkeys and rallies, commands to a building,
     and a worker's build (walk, place). A race's executor adds what only it does: its task kinds
@@ -233,10 +240,12 @@ class Executor:
             if not built and not failed and age < 24 * 40 and (heading or age < LOST_ORDER):
                 keep.append(r)
                 continue
+            money = False
             if failed:
                 g.build_failed[ut] = g.hi.frame
                 if me is not None and (me["minerals"] < g.race.costs[ut][0]
                                        or self.gas_ahead and me["gas"] < g.race.costs[ut][1]):
+                    money = True
                     g.say(f"its {g.race.names.get(ut, ut)} failed for money: again")
                     LOG.order(g.hi.side, g.hi.frame, f"{g.race.names.get(ut, ut)} at {(tx, ty)}", "retried", "failed for money",
                               by="executor")
@@ -257,6 +266,9 @@ class Executor:
                 g.say(f"its {g.race.names.get(ut, ut)} order was lost: again")
                 LOG.order(g.hi.side, g.hi.frame, f"{g.race.names.get(ut, ut)} at {(tx, ty)}", "retried",
                           f"no {g.race.names[g.race.worker]} on its way to it: the order was lost", by="executor")
+            if not built and not money and ut in self.avoid_types:
+                self.note_failed(ut, (cx, cy), "refused there" if failed else
+                                 "the order was lost" if age < 24 * 40 else "never started in 40 s")
             if not built and g.macro is not None and (d := g.decision_of.get(r)) is not None:
                 g.macro.build_released(*d)
             g.reserved_at.pop(r, None)
@@ -489,6 +501,8 @@ class Executor:
         frame = self.g.hi.frame
         if self._place_now.get(uid, (None,))[0] != frame:
             self._place_now[uid] = (frame, self._model_draw(uid, mine, self._drawn[uid]))
+        if self.avoid_types:
+            return self._away_from_contested(uid, *self._place_now[uid][1])
         return self._place_now[uid][1]
 
     def _rng(self) -> random.Random:
@@ -1194,9 +1208,70 @@ class Executor:
         return None
 
     def _bad(self, unit_type: int, tx: int, ty: int) -> bool:
-        """A spot where a build of this type failed less than BAD_FOR ago (the game wouldn't place it)."""
+        """A spot where a build of this type failed less than BAD_FOR ago (the game wouldn't place it); for avoid_types
+        (option trunkretry), also one within AVOID_TILES of where one of them failed less than AVOID_FOR ago."""
         f = self.g.bad_spots.get((unit_type, tx, ty))
-        return f is not None and self.g.hi.frame - f < BAD_FOR
+        if f is not None and self.g.hi.frame - f < BAD_FOR:
+            return True
+        if unit_type in self.avoid_types and self.failed_spots:
+            w, h = self.g.race.sizes[unit_type]
+            c = (tx * 32 + w * 16, ty * 32 + h * 16)
+            return any(self.g.hi.frame - f0 < AVOID_FOR and math.dist(c, p) <= AVOID_TILES * 32
+                       for f0, _, p in self.failed_spots)
+        return False
+
+    # --- option trunkretry: failed spots and lost workers' sides, for avoid_types --------------------------------------
+    @property
+    def failed_spots(self) -> list:
+        """(frame, building, its centre in pixels) of each avoid_types build that failed at its spot."""
+        if "_failed_spots" not in self.__dict__:
+            self._failed_spots = []
+        return self._failed_spots
+
+    @property
+    def contested(self) -> dict:
+        """(base key, side) -> the frame an avoid_types build's worker was lost going there."""
+        if "_contested" not in self.__dict__:
+            self._contested = {}
+        return self._contested
+
+    @staticmethod
+    def _base_key(where):
+        return where if isinstance(where, str) or where is None else tuple(getattr(where, "tile", where))
+
+    def note_failed(self, uid: int, center: tuple[int, int], why: str) -> None:
+        """A build of an avoid_types building failed at its spot: no spot of theirs within AVOID_TILES of it for
+        AVOID_FOR (its records: an order "avoided")."""
+        g = self.g
+        self.failed_spots.append((g.hi.frame, uid, (int(center[0]), int(center[1]))))
+        name = g.race.names.get(uid, str(uid))
+        g.say(f"its {name} failed there ({why}): elsewhere for {AVOID_FOR // 24} s")
+        LOG.order(g.hi.side, g.hi.frame, f"{name} at {(int(center[0]) // 32, int(center[1]) // 32)}", "avoided",
+                  f"{why}: no {name} within {AVOID_TILES} tiles of it for {AVOID_FOR // 24} s", by="executor")
+
+    def note_contested(self, uid: int, where, side: str, why: str) -> None:
+        """An avoid_types build's worker lost on its way: that base's side not drawn for them for AVOID_FOR."""
+        g = self.g
+        key = (self._base_key(where), side)
+        self.contested[key] = g.hi.frame
+        name = g.race.names.get(uid, str(uid))
+        base = where if isinstance(where, str) else "base at " + str(self._base_key(where))
+        LOG.order(g.hi.side, g.hi.frame, f"{name} at the {base} by its {side}", "avoided",
+                  f"{why}: not placed there for {AVOID_FOR // 24} s, the main's front instead", by="executor")
+
+    def _away_from_contested(self, uid: int, where, side: str) -> tuple:
+        """place()'s choice for an avoid_types building, its side swapped for the main's front while a worker of theirs
+        was lost going there less than AVOID_FOR ago (the main's front kept if that is where)."""
+        if uid not in self.avoid_types or not self.contested:
+            return where, side
+        f = self.contested.get((self._base_key(where), side))
+        if f is None or self.g.hi.frame - f >= AVOID_FOR or (where, side) == ("main", "front"):
+            return where, side
+        if self._place_said.get(uid) != "contested":
+            self._place_said[uid] = "contested"
+            self.g.say(f"places {self.g.race.names.get(uid, uid)} at the main by its front: its worker was lost going "
+                       f"to the {where if isinstance(where, str) else 'base'} by its {side}")
+        return "main", "front"
 
     def fits(self, unit_type: int, tx: int, ty: int, builder: int) -> bool:
         """The game accepts the building there, and the terrain under it is buildable. The game's
@@ -1318,6 +1393,13 @@ class Executor:
         t.data["failed"] = why
         self._drawn.pop(t.unit_type, None)
         self._place_now.pop(t.unit_type, None)
+        if t.unit_type in self.avoid_types:
+            w, h = self.g.race.sizes.get(t.unit_type, (2, 2))
+            if "spot" in t.data and "no spot" not in why:
+                sx, sy = t.data["spot"]
+                self.note_failed(t.unit_type, (sx * 32 + w * 16, sy * 32 + h * 16), why)
+            if "is gone" in why or "pulled" in why:
+                self.note_contested(t.unit_type, t.where, t.data.get("side", "front"), why)
         if self.g.macro is not None:
             self.g.macro.build_failed(t)
         self.g.task = None

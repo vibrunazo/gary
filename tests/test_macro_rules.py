@@ -32,6 +32,7 @@ def macro(gas_workers=None, gas_target=None, mine_types=(), building=False, rese
                           gas_workers=gas_workers or {}, reserved=list(reserved),
                           building=lambda t: building and t == REFINERY)
     m.answers, m.failed_until, m.caps_on, m.gas_target = None, {}, False, gas_target
+    m.trunk = None                                  # (no trunk: plan() reads its unit caps since 2026-11-28)
     m.model = SimpleNamespace(spec=SimpleNamespace(coming=False))
     m.wait_builds, m.rax_by, m.first_built = False, 90 * 24, False
     return m, [{"type": t, "completed": True} for t in mine_types]

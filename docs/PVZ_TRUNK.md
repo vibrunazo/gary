@@ -637,3 +637,125 @@ directive had little to do: it started in 2 games.
   3. Then promotion (gp0.40dev) on the user's call.
 - In parallel and independent: the commit question's timing (asks due by the tick) as its own screen, if the Corsairs'
   scouting is still wanted.
+
+## 11. Step 2d (2026-12-05): the goal loop fixed, the drills again
+
+### 11.1 Backrooms 4008, read again (0 games; RG327a's records, pov and re-simulated replay)
+
+§10.4 had the loop as one spot under the Zerg's army. The records say two things went wrong, both race-agnostic:
+- **Two Probes lost on the way** (8:26 and 9:15): the placement model drew the natural (front 72%, then by its
+  minerals), and both Probes died walking there ("couldn't be built (its Probe is gone)"). Probes died at the
+  natural's approach and in the main at 8-9 minutes.
+- **One main tile, its order lost five times** (10:38-17:27): the Robotics Facility went to tile (15, 3) in the main
+  (whichever side was drawn: the spot search's fallback), the game took the place order, and no Probe ever set out ("no Probe on its way
+  to it: the order was lost", 6 s later). Twice more at (20, 60), the third base; once refused at (4, 14).
+  - The executor marks a spot only when the game refuses a build there twice (`bad_spots`). A lost order marked
+    nothing, so the same tile was chosen each time.
+- **The trunk asked again every 30 s, whatever happened** (16 asks, 8:01-19:30). Its "started" fate fires when the
+  building is placed (counted as the pros' items are), and the count fell back when the reservation was released.
+  Nothing told the trunk that its asks kept failing.
+
+### 11.2 The fix: option `trunkretry` (0 games; tests/test_trunk_retry.py)
+
+- **Opt-in and race-agnostic.** gt1dev's trunk (TvZ) stays as it was; gt1, gz1, gp1 and parity unchanged.
+- **The trunk's backoff** (gary/agent/trunk.py `RETRY_WAITS`, `RETRY_ASKS`):
+  - an item asked again with no more of it than at its last ask is a failed ask;
+  - the wait before the next ask grows with the failed asks in a row: 30, 30, 60, 120 s;
+  - the 5th ask in a row with none kept isn't made: the item is paused for the game, left to the build model. So an
+    item is asked at most 4 times in a row without starting;
+  - one kept resets the count;
+  - records: a trunk `fate` "asked again" (its try, the wait before the next, and whether the last ask never started
+    or started and was then lost), and "paused".
+- **Its buildings kept off failed spots** (gary/agent/executor.py `avoid_types`, `AVOID_FOR` 150 s, `AVOID_TILES` 5):
+  - for the goals directives' buildings only (PvZ: the Robotics Facility, the Observatory);
+  - a spot where one was refused, its order was lost or its worker died: no spot of theirs within 5 tiles of it for
+    150 s (the spot search moves on, to another base if the base has nothing else);
+  - a base's side where its worker was lost on the way: not drawn for 150 s, the main's front instead;
+  - records: an order "avoided", with why.
+- **Coach Q5** words the asks again, the pause and the avoided spots.
+
+### 11.3 The criteria, written before the games
+
+**The rounds** (`--gg 0`, against gz1dev):
+- **Backrooms 4008 again, 1 game:** RB328a `gp1dev+trunk+trunkgoals+trunkretry` against `gz1dev`, Backrooms, seed
+  4008, 20 minutes.
+- **RD328g (goals), 16 games:** `gp1dev+trunk+trunkgoals+trunkretry` against `gz1dev+told23` (lurker first), the 8
+  ladder maps × seeds 4004-4005, 15 minutes.
+- **RD328o (observe), 16 games:** `gp1dev+trunk` against the same, the same maps and seeds.
+
+**The bars** (lurker games: pairs where both arms' Zerg researched Lurker Aspect; eval/directive_drills.py):
+1. **An Observer by 12:00:** goals at least 20 points above observe, and at least 75%.
+2. **The first Observer after Lurker Aspect:** goals' median at or under 193 s (the pros' upper quartile) and earlier
+   than observe's.
+3. **Goal health, every RD328g game:** no item asked as a goal more than 4 times in a row without starting (no loop);
+   Probes at 10:00 within 4 of observe's and the bank within 300 (the paired medians).
+4. **Backrooms 4008:** no loop: the Robotics Facility asked at most 4 times in a row without starting, or built at a
+   spot away from the failed ones. What happened is written here.
+- **Reported, not judged:** starts and their items within 240 s; asks again, pauses and avoided spots; the read's
+  firing in each arm.
+- **Promotion:** only if 1-4 all hold, `+trunk+trunkgoals+trunkretry` (no `fairask`) folds into gp1dev as gp0.40dev.
+  If any fails, gp1dev stays as it is.
+
+### 11.4 The results (33 games; eval/directive_drills.py, runs/ceiling/drills_RD328g_RD328o.json)
+
+All three rounds played as written (RD328g, RD328o: 16 games each; RB328a: 1).
+- **Nearly RD326's games again:** the same seeds and, where the retry never engaged, the same code paths. All 16
+  observe games and 14 of the 16 goals games have RD326's timings (the Zerg's Lurker Aspect, the first Observer, the
+  start); the retry acted in 4 goals games.
+- **Lurker games:** 11 of 16 pairs had Lurker Aspect in both arms.
+
+| Bar (as written) | Goals (RD328g) | Observe (RD328o) | Met |
+|---|---|---|---|
+| 1. An Observer by 12:00 (≥ observe + 20 points, ≥ 75%) | **91%** (10 of 11) | 64% (7 of 11) | yes (+27 points) |
+| 2. First Observer after Lurker Aspect, median (an earlier Observer negative, as §9.3) | **101 s** | 217 s | yes (≤ 193 s, earlier) |
+| 3. No item asked more than 4 times in a row without starting | most in a row 2; 0 games over 4 | — | yes |
+| 3. Probes / bank at 10:00, goals minus observe (paired median) | +0 / +0 | — | yes |
+| 4. Backrooms 4008: no loop | Robotics Facility asked 4 times in a row, then paused (RG327a: 16) | — | yes |
+
+- **Bar 2's two readings:** counting only Observers made after Lurker Aspect, the medians are 254 s and 277 s (4 and 2
+  were made before it). The bar keeps §9.3's signed measure, which RD326's 101 s against 217 s used.
+- **Reported:**
+  - 9 starts; 7 had all three items within 240 s.
+  - Two items asked twice: Attitude's Observer and Octagon's Robotics Facility; each was a retry, then built.
+  - 3 failed spots avoided (Backrooms, Fighting Spirit, Octagon); no pause in the drills.
+  - The read is on in 5 of 11 lurker games in both arms, as before (scouting, §8.1).
+  - Reads: 473 at level 0, 6 at level 2 (the sparse Observatory cell, §9.3).
+
+**Backrooms 4008 again (RB328a; runs/t28/coach_spot.txt):**
+- `PREP_VS_DEN` started at 8:01, as in RG327a.
+- Its Probe was lost twice on the way to the natural (8:26 front, 9:15 minerals). Each time, that side was avoided
+  and the next ask came after 30 s, then 60 s.
+- At 10:42 the main tile (15, 3) was refused, and the next spot kept clear of it. At 11:58 the order at (15, 15) was
+  lost (no Probe set out). Both spots were avoided.
+- At 13:14, after 4 asks in a row with none kept, the item was paused and left to the build model.
+- The Robotics Facility was never built in this game: the build model didn't choose it either. The loop is gone (4
+  asks, not 16), but this map's failures (two Probes killed, two main spots refused or lost) are executor problems.
+  The trunk now stops asking instead of looping.
+
+**Coach** (runs/t28/coach_spot.txt):
+- RD328g Octagon at 9:40, Q5: "the trunk asked for its Robotics Facility again, try 2 (its last one was placed or
+  ordered, then never built); the next try waits 30 s".
+- RB328a at 13:15, Q5: "the trunk stopped asking for its Robotics Facility (the anti-Hydralisk-Den read) after 4 asks
+  in a row with none kept ...; it is left to Gary's build model", and the spots avoided with why.
+- Q2 and Q3 as in §10.4. All faithful to the records.
+- An older wording slip, not this change's: Q5's supply-block answer says "No depot decided" in a Protoss game (the
+  race's supply building should be named).
+
+### 11.5 Verdict: promoted, gp0.40dev
+
+- **Bars 1-4 all hold.** `+trunk+trunkgoals+trunkretry` (no `fairask`) is folded into gp1dev as **gp0.40dev**.
+- **Unchanged:** gt1, gz1, gp1, gt1dev, gz1dev and parity (tests/fixtures/parity.json).
+- **gp1dev's own trunk now has goals.** `gp1dev+trunk` is no longer the observe arm. A rerun of the drills' observe arm
+  needs an explicit observe mode.
+- **Caveats:**
+  - The drills are 11 lurker pairs; one game moves a share 9 points.
+  - The 48-game guardrail (§10.4) ran without `trunkretry`. The retry acts only after a failed ask, so the
+    guardrail's games differ only where an item failed.
+  - Unforced gz1dev rarely goes Den tech (4 of 48), so most of gp0.40dev's games never start the directive.
+- **Open, not done here:**
+  - The executor's lost place orders at some main tiles (Backrooms 4008: no Probe ever set out);
+  - the commit question's timing (§10.3);
+  - Coach Q5's supply-building wording.
+- **The gate** (0 league games): every unit test (tests/test_trunk_retry.py new; test_macro_rules.py's stand-in macro
+  given `trunk = None`, missing since the trunk's caps of 2026-11-28), smoke, Zerg smoke, pairs, live (strategy
+  included), parity unchanged, and all 6 matchups for the default, dev (gp0.40dev), hands_b and hands_c builds.

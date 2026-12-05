@@ -19,7 +19,7 @@ learned Zerg opponent (Gary-Z), a humanlikeness classifier as the anchor the lea
 on, the league itself, and RL on paired branches (a moment saved and played twice, both bots live).
 Where it stands (2026-11-23): one Gary for every race (the refactor, 2026-10-20), playing Terran as `gt1`
 (gt0.22), Zerg as `gz1` (gz0.15) and Protoss as `gp1` (gp0.16, crude); learning is trained and judged in `gt1dev`
-(gt0.55dev since 2026-11-26, with the tactical intent layer folded in), `gp1dev` (gp0.39dev) and `gz1dev` (gz0.32dev: one macro model per race now in both, with every matchup's styles, each matchup's fights by its own pros' role
+(gt0.55dev since 2026-11-26, with the tactical intent layer folded in), `gp1dev` (gp0.40dev since 2026-12-05, with the PvZ trunk's goals) and `gz1dev` (gz0.32dev: one macro model per race now in both, with every matchup's styles, each matchup's fights by its own pros' role
 model, the Zerg's reading its own decision history), which run without the stop-gaps over the layers being learned (AGENTS.md), and gt1dev against
 gz1dev is the TvZ self-play pairing, balanced (each side wins or leads in 38% of 96 games). The one RL run
 that held, on the Terran's fight roles (rl1), was in gt1dev from gt0.6dev to gt0.35dev: gt0.36dev replaced it with
@@ -2308,6 +2308,23 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **PvZ Protoss Step 2d: the goal loop fixed (option `trunkretry`), the drills again, gp1dev promoted to gp0.40dev
+  (2026-12-05; 33 games; docs/PVZ_TRUNK.md §11).**
+  - **The loop's causes (RG327a Backrooms 4008):**
+    - two Probes killed on the way to the natural;
+    - one main tile whose place order was lost 5 times and never marked (only twice-refused spots were);
+    - the trunk re-asking every 30 s regardless.
+  - **`trunkretry`** (race-agnostic, tests/test_trunk_retry.py):
+    - a failed ask waits 30, 30, 60, 120 s, and is paused after 4 in a row, left to the build model;
+    - the goals' buildings stay 5 tiles off a failed spot for 150 s, and off a side where their worker was lost;
+    - Coach Q5 words the asks again, the pause and the spots avoided.
+  - **Drills** (RD328g goals+retry against RD328o observe, 11 lurker pairs):
+    - an Observer by 12:00 91% against 64%;
+    - the first Observer 101 s after Lurker Aspect, against 217 s (signed);
+    - at most 2 asks in a row; Probes and bank +0.
+  - **RB328a (Backrooms 4008):** 4 asks, then paused (was 16). Never built there: executor failures, open.
+  - **All four bars hold:** gp1dev is gp0.40dev (`+trunk+trunkgoals+trunkretry`, no `fairask`). gt1, gz1, gp1,
+    gt1dev, gz1dev and parity unchanged.
 - **PvZ Protoss Step 2c: the fairask screen fails; the 48-game guardrail holds but for one goal loop (2026-12-04/05;
   128 games; docs/PVZ_TRUNK.md §10).**
   - **Attitude 4005's double Observer:** the first order was rejected by the game (the build model's High Templar spent
