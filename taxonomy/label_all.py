@@ -82,6 +82,26 @@ def label_terran(rows: list[dict], tax: Path) -> tuple[dict, dict]:
     return {key(r): int(k) for r, k in zip(rows, labels)}, dict(T_NAMES)
 
 
+_T_KNN = None
+
+
+def terran_style(items: list[dict]) -> str:
+    """One Terran's TvZ plan as taxonomy v2 TvZ_T labels it (label_terran's neighbours, fitted once a process on the
+    corpus's TvZ Terran build orders): for a game outside the corpus (Gary's; docs/ZVT_TRUNK.md §8)."""
+    global _T_KNN
+    if _T_KNN is None:
+        from sklearn.neighbors import KNeighborsClassifier
+        root = data_root() / "interim"
+        old = json.loads((root / "taxonomy" / "TvZ_T_tech.json").read_text(encoding="utf-8"))["assignments"]
+        train = []
+        for line in open(root / "build_orders.jsonl", encoding="utf-8"):
+            r = json.loads(line)
+            if r.get("matchup") == "TvZ" and r.get("race") == "T" and old.get(f"{r['rel_path']}|{r['player']}", -1) >= 0:
+                train.append((terran_vec(r["items"]), old[f"{r['rel_path']}|{r['player']}"]))
+        _T_KNN = KNeighborsClassifier(15).fit(np.array([v for v, _ in train]), np.array([k for _, k in train]))
+    return T_NAMES[int(_T_KNN.predict(terran_vec(items)[None])[0])]
+
+
 def label_zerg(rows: list[dict], tax: Path) -> tuple[dict, dict]:
     old = json.loads((tax / "TvZ_Z_plan.json").read_text(encoding="utf-8"))
     names = old["names"]

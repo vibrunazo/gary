@@ -51,18 +51,32 @@ UNITS = UNITS_T | {"Probe", "Zealot", "Dragoon", "High Templar", "Dark Templar",
                    "Ultralisk", "Defiler", "Overlord", "Infested Terran"}
 TECH_SEEN = ("Lair", "Spire", "Hydralisk Den", "Queen's Nest", "Hive", "Evolution Chamber", "Lurker", "Mutalisk",
              "Hydralisk", "Defiler Mound", "Greater Spire")
+# the tech Q2 lists as seen, by the enemy's race (a Zerg Gary against the Terran: docs/ZVT_TRUNK.md §8)
+TECH_SEEN_BY = {"Z": TECH_SEEN,
+                "T": ("Factory", "Machine Shop", "Starport", "Control Tower", "Armory", "Academy", "Engineering Bay",
+                      "Science Facility", "Medic", "Vulture", "Siege Tank", "Goliath", "Wraith", "Science Vessel"),
+                "P": ("Cybernetics Core", "Stargate", "Robotics Facility", "Citadel of Adun", "Templar Archives",
+                      "Forge", "Observatory", "Corsair", "Dark Templar", "Reaver", "High Templar")}
+RACE_WORDS = {"T": "Terran", "Z": "Zerg", "P": "Protoss"}
 MAX_LINES = 14             # an answer's decisions listed at most (the rest counted)
 
 # The answers speak to a Brood War player: plain words for the records' internal names (model ids, directive and
 # milestone keys, tags), every one with a fallback that only un-codes the name, so a new key still reads.
 TECH_WORDS = {"spire first": "mutalisks first", "lurker first": "lurkers first", "hydralisks": "mass hydralisks",
-              "zergling pressure": "zergling pressure", "other": "something else"}
+              "zergling pressure": "zergling pressure", "other": "something else",
+              # (the Terran's plans, TvZ_T: a Zerg Gary's guesses; docs/ZVT_TRUNK.md §8)
+              "standard bio": "marines and medics", "Factory and vultures": "Factory play with vultures",
+              "Factory and Starport": "Factory and Starport play (vultures and wraiths)",
+              "two-Barracks marines": "a two-Barracks marine rush",
+              "Factory and vultures+Factory and Starport": "Factory play (vultures, or vultures and wraiths)"}
 DIRECTIVE_WORDS = {"PREP_VS_LURKER": ("the anti-lurker plan", "Siege Mode and tanks, then a Starport, a Science "
                                                               "Facility and Science Vessels to see burrowed lurkers"),
                    "PREP_VS_MUTA": ("the anti-mutalisk read", "watched only: the turrets and anti-air are the build "
                                                               "model's own"),
                    "PREP_VS_DEN": ("the anti-Hydralisk-Den read", "a Robotics Facility, an Observatory and an Observer to "
-                                                                  "see burrowed lurkers")}
+                                                                  "see burrowed lurkers"),
+                   "PREP_VS_MECH": ("the anti-mech read", "a Spire, then Scourge against the Terran's Factory play"),
+                   "PREP_VS_BIO": ("the anti-bio read", "a Hydralisk Den, then Lurker Aspect against marines and medics")}
 RING_WORDS = ("no {first} yet", "fewer {unit}s than bases", "fewer {unit}s than twice the bases", "the {unit} ring had")
 MILESTONE_WORDS = {"rax1": "first Barracks", "rax2": "second Barracks", "rax3": "third Barracks",
                    "gas1": "first Refinery", "cc2": "natural Command Center", "ebay": "Engineering Bay",
@@ -98,8 +112,21 @@ def directive(name: str) -> str:
 
 
 def tech_words(k: str) -> str:
-    """A tech in words; "A+B" (a table's merged tech, PvZ's Den): either."""
-    return " or ".join(TECH_WORDS.get(x, x) for x in k.split("+"))
+    """A tech in words; "A+B" (a table's merged tech, PvZ's Den): either (a merged tech with its own words: those)."""
+    return TECH_WORDS[k] if "+" in k and k in TECH_WORDS else " or ".join(TECH_WORDS.get(x, x) for x in k.split("+"))
+
+
+def foe(g: "Game") -> str:
+    """The enemy's race in words ("Zerg", "Terran", "Protoss")."""
+    return RACE_WORDS.get(g.enemy, "Zerg")
+
+
+def meta_foe(meta: dict | None) -> str:
+    """The enemy's race in words from a table's meta (its matchup and race; older tables: Zerg)."""
+    if meta and meta.get("matchup") and meta.get("race"):
+        a, b = meta["matchup"].split("v")
+        return RACE_WORDS.get(b if a == meta["race"] else a, "Zerg")
+    return "Zerg"
 
 
 def milestone(key: str) -> str:
@@ -343,7 +370,7 @@ def sighting_words(g: Game, r: dict) -> str:
     st = next((x for x in g.mine if x.get("kind") == "strategy_state" and sel and x.get("parent") == sel["id"]), None)
     what = r.get("seen") or "unit"
     out = (f"At {clock(r['f'])} Gary saw {'an' if what[0] in 'AEIOU' else 'a'} {what} itself, after 10:00, when its "
-           f"guess at the Zerg's plan has no more samples; it read that as {tech_words(r.get('tech') or '')} for certain "
+           f"guess at the {foe(g)}'s plan has no more samples; it read that as {tech_words(r.get('tech') or '')} for certain "
            f"and asked the pros' table about {directive(r['directive'])} once more")
     if sel is not None and "p_pro" in sel:
         out += f": {sel['p_pro']:.0%} of {sel['n']} pro games in that spot did"
@@ -398,7 +425,7 @@ def _cell_words(cell: str | None, meta: dict | None) -> str:
         lo, hi = ([0.0] + b)[i], (b + [1.0])[i]
         out.append(f"{tech_words(meta['tech'])} rated {lo:.0%}-{hi:.0%} likely")
         if "looked" in kv:
-            out.append("the Zerg main scouted" if kv["looked"] == "1" else "the Zerg main not scouted")
+            out.append(f"the {meta_foe(meta)} main scouted" if kv["looked"] == "1" else f"the {meta_foe(meta)} main not scouted")
         own = meta.get("own_state") or {}
         if own.get("kind") == "ring" and "a" in kv:          # (the ring's position: train/pro_branch.py ring_position)
             out.append(RING_WORDS[min(int(kv["a"]), 3)].format(**own))
@@ -492,22 +519,23 @@ def q1(g: Game, minute: float | None = None) -> Answer:
 
 def q2(g: Game, minute: float) -> Answer:
     f = int(minute * 1440)
-    a = Answer(2, f"What did you think the Zerg was doing at {clock(f)}, and from what evidence?", f)
+    a = Answer(2, f"What did you think the {foe(g)} was doing at {clock(f)}, and from what evidence?", f)
     pb = [r for r in g.where(("plan_belief", "plan"), 0, f + 1)]
     if not pb:
-        a.say(f"Gary had no guess at the Zerg's plan by {clock(f)} (it makes its first at 2:30).")
+        a.say(f"Gary had no guess at the {foe(g)}'s plan by {clock(f)} (it makes its first at 2:30).")
     else:
         b = max(pb, key=lambda r: (r["f"], r["kind"] == "plan_belief"))
         odds = "; ".join(f"{'something else' if k == 'other' else k} {p:.0%}" for k, p in b["odds"][:3])
         tech = ", ".join(f"{tech_words(k)} {p:.0%}" for k, p in sorted(b["tech"].items(), key=lambda kv: -kv[1])
                          if p >= 0.02)
-        a.say(f"At {clock(b['f'])} Gary's guess at the Zerg's plan: {odds}. By what comes first: {tech}.", b)
+        a.say(f"At {clock(b['f'])} Gary's guess at the {foe(g)}'s plan: {odds}. By what comes first: {tech}.", b)
         ev = b.get("evidence") or {}
-        seen = [r for r in g.where("seen", 0, f + 1) if r.get("type") in TECH_SEEN
-                or any(t in TECH_SEEN for t in (r.get("types") or {}))]
+        tech_seen = TECH_SEEN_BY.get(g.enemy, TECH_SEEN)
+        seen = [r for r in g.where("seen", 0, f + 1) if r.get("type") in tech_seen
+                or any(t in tech_seen for t in (r.get("types") or {}))]
         firsts: dict[str, dict] = {}
         for r in seen:
-            for t in ([r["type"]] if r.get("type") else [t for t in r["types"] if t in TECH_SEEN]):
+            for t in ([r["type"]] if r.get("type") else [t for t in r["types"] if t in tech_seen]):
                 firsts.setdefault(t, r)
         if firsts:
             a.say("What Gary had seen: " + "; ".join(f"a {t} at {clock(r['f'])} "
@@ -520,17 +548,17 @@ def q2(g: Game, minute: float) -> Answer:
             cover = ev.get("main_cover") or 0.0
             saw = (f"saw {cover:.0%} of it" if cover >= 0.01 else "only glimpsed its edge")
             if not ev.get("main_known"):
-                a.say("Gary did not yet know where the Zerg's main was, so it had not scouted it.")
+                a.say(f"Gary did not yet know where the {foe(g)}'s main was, so it had not scouted it.")
             elif ev.get("main_look_f") is None:
-                a.say("Gary knew where the Zerg's main was but had never looked inside it.")
+                a.say(f"Gary knew where the {foe(g)}'s main was but had never looked inside it.")
             elif b.get("looked"):
                 if not firsts:
-                    a.say(f"Gary's last look at the Zerg main, at {clock(ev['main_look_f'])}, {saw} and found none of "
+                    a.say(f"Gary's last look at the {foe(g)} main, at {clock(ev['main_look_f'])}, {saw} and found none of "
                           "that tech, so it counted it as not there.")
                 else:
-                    a.say(f"Gary's last look at the Zerg main was at {clock(ev['main_look_f'])} ({saw}).")
+                    a.say(f"Gary's last look at the {foe(g)} main was at {clock(ev['main_look_f'])} ({saw}).")
             else:
-                a.say(f"Gary had not really scouted the Zerg main: its last look, at {clock(ev['main_look_f'])}, {saw}, "
+                a.say(f"Gary had not really scouted the {foe(g)} main: its last look, at {clock(ev['main_look_f'])}, {saw}, "
                       "so tech it had not seen could still be there.")
         sel = [r for r in g.where("branch_select", 0, f + 1) if r.get("parent") == b.get("id") and "p_pro" in r]
         for s in sel:
@@ -632,8 +660,13 @@ def q3(g: Game, minute: float) -> Answer:
                 a.say("   " + sighting_words(g, anc), anc)
             elif anc["kind"] == "plan_belief":
                 lf = anc["tech"].get("lurker first")
-                a.say(f"   Gary's guess at {clock(anc['f'])}" + (f": lurkers first {lf:.0%}" if lf is not None else "")
-                      + (", with the Zerg main scouted" if anc.get("looked") else ", without the Zerg main scouted"), anc)
+                if lf is None and anc.get("tech"):           # (another enemy's plans: its likeliest, in words)
+                    k, p = max(anc["tech"].items(), key=lambda kv: kv[1])
+                    guess = f": {tech_words(k)} {p:.0%}"
+                else:
+                    guess = f": lurkers first {lf:.0%}" if lf is not None else ""
+                a.say(f"   Gary's guess at {clock(anc['f'])}" + guess
+                      + (f", with the {foe(g)} main scouted" if anc.get("looked") else f", without the {foe(g)} main scouted"), anc)
             elif anc["kind"] == "strategy_state" and anc.get("transition") == "card":
                 a.say(f"   the build order it followed ({anc['adherence']}: the pros' style "
                       f"{anc['card_id'].rsplit(' ', 1)[1]})", anc)
@@ -716,7 +749,7 @@ def q4(g: Game, minute: float) -> Answer:
         a.say(f"From {clock(d['f'])} the army's plan was to {INTENT_WORDS[d['choice']]}"
               + (f" toward tile {ins['target']}" if ins.get("target") else "")
               + f": its main group of {ins.get('units')} units ({ins.get('army', 0):.0%} of the army's supply) at tile "
-              f"{ins.get('at')}" + (f", with {ins['threat']:g} supply of Zerg at its bases" if ins.get("threat") else "")
+              f"{ins.get('at')}" + (f", with {ins['threat']:g} supply of {foe(g)} at its bases" if ins.get("threat") else "")
               + ". " + (f"When it changed, the intent model (learned from the pros' armies) gave {pros}." if pros
                         else "It was forced (a test)." if why.startswith("forced")
                         else f"The pros' armies defend in that state {ins.get('p_send', d.get('p', 0)):.0%} of the time, and "
@@ -729,11 +762,11 @@ def q4(g: Game, minute: float) -> Answer:
     for d in dets[-2:]:
         ins = d.get("in") or {}
         if d["choice"].endswith("nobody goes"):
-            a.say(f"{clock(d['f'])}: {ins.get('threat')} supply of Zerg at tile {ins.get('at')}, and nobody went: the pros' "
+            a.say(f"{clock(d['f'])}: {ins.get('threat')} supply of {foe(g)} at tile {ins.get('at')}, and nobody went: the pros' "
                   f"armies defend in that state {ins.get('p_send', 0):.0%} of the time, and the draw said no.", d)
         else:
             a.say(f"{clock(d['f'])}: {ins.get('units')} units ({ins.get('supply')} supply) were sent to defend tile "
-                  f"{ins.get('at')} against {ins.get('threat')} supply of Zerg, about what the pros send there; the rest "
+                  f"{ins.get('at')} against {ins.get('threat')} supply of {foe(g)}, about what the pros send there; the rest "
                   f"kept the plan.", d)
     com = g.where("decision", f0, f + 1, layer="commit")
     if not com:
@@ -907,7 +940,7 @@ def baseline(g: Game, q: int, minute: float, cap: int = BASE_CAP) -> Answer:
     f = int(minute * 1440)
     v = BASE_VIEW[q]
     f0, f1 = (0, f + 1) if q == 1 else (max(0, f + v["win"][0] * 24), f + v["win"][1] * 24 + 1)
-    titles = {1: "Why this opening and build order?", 2: f"What did you think the Zerg was doing at {clock(f)}, and from what evidence?",
+    titles = {1: "Why this opening and build order?", 2: f"What did you think the {foe(g)} was doing at {clock(f)}, and from what evidence?",
               3: f"Why did you build, tech or expand (or wait) at {clock(f)}-{clock(f + 1440)}?",
               4: f"Why did your army attack, hold or pull back at {clock(f)}?",
               5: f"Why did you miss a defense, supply or timing at {clock(f)}?"}

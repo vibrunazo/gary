@@ -179,14 +179,22 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
   (it sees the Spire half as often, twice as late), then `PREP_VS_DEN` in observe mode, an "enemy hydralisks seen"
   field checked first; no anti-mutalisk directive (base rate). Follow-up: the Terran building sight radii (9 against
   the game's 8 or 10) with a TvZ_T refit (the Zerg's were fixed 2026-12-05 in ZvT Step 1).
-- **The trunk's third race, ZvT Zerg (docs/ZVT_TRUNK.md):** Step 1 offline done 2026-12-05.
-  - Done: the data, the Zerg sight radii, the TvZ_Z V2 belief (passing Gate 1, strong because the Terran's plan shows
-    in its army), scouting (gz1dev is about the pros'), the pros' choices and the ceiling audit.
-  - `PREP_VS_MECH` (Scourge against either Factory plan, exploratory) and `PREP_VS_BIO` (Lurker Aspect against bio,
-    under the contrast bar) are measured, not wired.
-  - The audit's gaps are closed by own style plus time or Drones.
-  - Step 2 waits on the user (§7): gz1dev's games read offline, then the own-style field, then `PREP_VS_MECH`
-    observed in an opt-in `gz1dev+trunk`.
+- **The trunk's third race, ZvT Zerg (docs/ZVT_TRUNK.md):** Step 1 offline done 2026-12-05. Step 2a done 2026-12-06
+  (§8).
+  - Done: the data, the Zerg sight radii, the TvZ_Z V2 belief, scouting, the pros' choices, the ceiling audit.
+  - Step 2a:
+    - gz1dev's games read offline: Scourge against Factory and Starport 7% against the pros' 61%, Lurkers against bio
+      23% against 70%;
+    - own style rejected by its per-style bar, so `PREP_VS_MECH` is pinned on v1;
+    - `gz1dev+trunk` observes it (opt-in; the default and dev builds unchanged).
+  - **Step 2b, waiting on the user (§8.4):**
+    - decorrelate the bots' style rolls in drills (gz1dev's mech games were all style 6);
+    - then `PREP_VS_MECH` as goals on told-mech drills (gt1dev styles 2/3), paired with observe.
+  - Open:
+    - `PREP_VS_BIO` (under the contrast bar);
+    - a shrunk own-style field once there are more games per style;
+    - an army-sighting field for the TvZ_Z tables;
+    - the Terran building sight radii with a TvZ_T refit.
 - **The live human games 5 and 6 (2026-12-05, docs/PROGRESS.md; gt0.58dev, gp0.41dev):** done: the Protoss's
   unpowered build spots live (`livepower`), no fire for units that can't hit the enemy (`canhit`), a trunk goal's money
   kept and held (`trunkhold`), a late Lurker sighting scoring the anti-lurker directives (`trunklate`), an Academy and

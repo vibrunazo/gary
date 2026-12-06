@@ -68,9 +68,13 @@ DIRECTIVES = {
     # PvZ, the Protoss (docs/PVZ_TRUNK.md §8): detection against the Hydralisk Den's tech (lurkers or hydralisks), its
     # items for the goals of a later step; observed first, as TvZ's PREP_VS_MUTA (no goal while observed)
     ("P", "Z"): {"PREP_VS_DEN": (("Robotics Facility", 1), ("Observatory", 1), ("Observer", 1))},
+    # ZvT, the Zerg (docs/ZVT_TRUNK.md §8): a Spire, then Scourge (one larva makes two) against the Terran's Factory
+    # play, observed first as PvZ's PREP_VS_DEN; its items for the goals of a later step
+    ("Z", "T"): {"PREP_VS_MECH": (("Spire", 1), ("Scourge", 2))},
 }
 MODES = {("T", "Z"): {"PREP_VS_MUTA": "observe"},       # a directive's mode where not "goals"
-         ("P", "Z"): {"PREP_VS_DEN": "observe"}}
+         ("P", "Z"): {"PREP_VS_DEN": "observe"},
+         ("Z", "T"): {"PREP_VS_MECH": "observe"}}
 EXIT = "every item had (started); no withdrawal in this version"
 # STOP-GAP (AGENTS.md) "The late sighting": option trunklate (human game 6: the human's Lurkers came after 10:00, when
 # the belief's samples had ended and PREP_VS_DEN was never scored again): after LAST_S, a goals directive not started
@@ -200,6 +204,7 @@ class Trunk:
             card_id = f"{Path(cards).stem} style {style}" if card else None
         self.state = StrategyState(card_id, card, "reactive")
         self.done: set[str] = set()                            # directives ended
+        self.ever_had: set[str] = set()                        # the Zerg's items once had (_zerg_units)
         self.start_rid: dict[str, int] = {}                    # directive -> its strategy_state record
         self.asked: dict[tuple[int, int], int] = {}            # item -> frame last asked
         self.pending: dict[tuple[int, int], tuple[int, int, int]] = {}   # item -> (decision id, had then, frame)
@@ -229,11 +234,36 @@ class Trunk:
         ex = g.executor                      # (counted as the pros' items are: ordered, in production, placed)
         types = {g.race.in_mode.get(u["type"], u["type"]) for u in mine} | set(ex.in_production(mine))             | {ut for ut, *_ in g.reserved}
         units = {g.race.names.get(t, str(t)): n for t in types if (n := ex.count(mine, t)) > 0}
+        if g.race.letter == "Z":
+            units = self._zerg_units(mine, units)
         res = frozenset(g.race.tech_names.get(t, str(t)) for t in g.researched)
         return OwnContext(obs["frame"], g.race.letter, g.enemy.race if getattr(g, "enemy", None) is not None else None, g.matchup,
                           self.belief.map_name, dict(units), res, int(me.get("minerals", 0)), int(me.get("gas", 0)),
                           int(me.get("supply_used", 0)), int(me.get("supply_max", 0)),
                           getattr(getattr(g.macro, "tracker", None), "style", None) if g.macro is not None else None)
+
+    def _zerg_units(self, mine: list[dict], units: dict[str, int]) -> dict[str, int]:
+        """The Zerg's items counted as train/pro_branch.py counts the pros' (docs/ZVT_TRUNK.md §8): a unit from its
+        order (the executor's count leaves out what is still in an egg or a cocoon: added from its own orders), a
+        building that became another still had (a Spire under a Greater Spire), and an item once had kept (the build
+        orders' first frame: a Scourge spent on its target still had)."""
+        from gary import zerg as Z
+        g, ex = self.g, self.g.executor
+        out = dict(units)
+        for t, n in ex.in_production(mine).items():
+            name = g.race.names.get(t, str(t))
+            out[name] = out.get(name, 0) + n
+        for base, became in Z.HAS_TECH.items():
+            if base == Z.HATCHERY:               # (the executor's count has a Hatchery's Lairs and Hives already)
+                continue
+            n = sum(1 for u in mine if u["type"] in became and u["type"] != base)
+            if n:
+                name = g.race.names.get(base, str(base))
+                out[name] = out.get(name, 0) + n
+        self.ever_had |= {k for k, n in out.items() if n > 0}
+        for k in self.ever_had:
+            out[k] = max(out.get(k, 0), 1)
+        return out
 
     def _item(self, name: str) -> tuple[int, int] | None:
         """(act, id) of an item by the race's names."""

@@ -2308,6 +2308,38 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **ZvT Zerg Step 2a: gz1dev's games read offline, own style rejected, `gz1dev+trunk` observes `PREP_VS_MECH`
+  (2026-12-06; 0 league games; docs/ZVT_TRUNK.md §8).**
+  - **gz1dev's games** (GT330b + GT331a, 64; eval/style_field.py). The Terran's plans come from the v2 taxonomy, via
+    taxonomy/label_all.py `terran_style`: bio 48, Factory and Starport 14, Factory and vultures 2.
+    - The TvZ_Z belief on them: Brier 0.419 / 0.179 / 0.024 and top-1 72% / 91% / 97% at 4:00 / 6:00 / 8:00 (the
+      pros held out: 0.339 / 0.095 / 0.037). At 4:00 it over-reads Factory and vultures (mean 0.32 against a 3% rate).
+    - By 10:00 against Factory and Starport, gz1dev has a Spire in 43% of games and Scourge in 7% (the pros: 86% /
+      61%), but Lurker Aspect in 100%. Against bio it has Lurkers in 23% (the pros: 70%).
+    - Its mech games were all its style 6: gt1dev's and gz1dev's style rolls are seed-correlated in league rounds.
+  - **Own style (v2a), the rule written first (d349f4c): rejected, pinned on v1.**
+    - Passed: held-out log-loss gain 0.054 [0.048, 0.060]; bio false starts 5.3% (v1 2.4%); gz1dev's 16 Factory
+      games taken 16 at 180 s (v1: 4, median 390 s).
+    - Failed: the per-style bar. Styles 2 and 3 drop from 67% to 28% and from 64% to 16% of Factory games taken.
+    - v2a's gain on gz1dev's games is style 6's base rate: with style 6 forced, it also takes 75% of bio games.
+    - `PREP_VS_BIO` stays measured only.
+  - **Wiring (opt-in only):**
+    - The TvZ_Z belief and the v1 `PREP_VS_MECH` table are pinned in `manifests.TRUNK_ZVT`. `trunk_for` adds them to
+      a Zerg build's trunk only, so the six default and dev manifests stay byte-identical (hashes checked) and
+      parity.json is unchanged.
+    - trunk.py: `DIRECTIVES[("Z","T")]` is a Spire, then Scourge, in observe mode.
+    - The Zerg's items are counted as the pros' are (`_zerg_units`): eggs and morphs from orders, a Greater Spire
+      counts as a Spire, an item once had is kept.
+    - Coach names the Terran and words the anti-mech read.
+  - **Check games** (runs/t33, 10 min, gz1dev+trunk against gt1dev): every read at backoff level 0 (30 of 30).
+    - Told Factory and Starport: the read was on at 4:31-5:31, the Spire at 4:07, the first Scourge at 6:52 and
+      counted.
+    - Bio: the read stayed off.
+    - No errors; Coach Q1-Q5 read cleanly.
+  - **Tests:** tests/test_zvt_trunk.py (7 cases) and the full suite pass, test_matchups in all 6 matchups for the
+    default, dev and +trunk builds included.
+  - **Step 2b proposal (§8.4):** decorrelate the bots' style rolls in drills, then `PREP_VS_MECH` as goals on
+    told-mech drills paired with observe (bar: Scourge in Factory games up from 7% toward 61%, no rise on bio).
 - **The trunk's third race, ZvT Zerg, Step 1 offline (2026-12-05; 0 games; docs/ZVT_TRUNK.md).**
   - **Data:**
     - every modern TvZ game already had the detected view (2,426), so nothing was rebuilt;

@@ -584,6 +584,19 @@ TRUNK = {"plan_belief": {"TvZ_T": "runs/plan_belief/TvZ_T_V2detsight_20261128/mo
                     # (PREP_VS_DEN on v1: the hydralisks-seen field suppressed its starts, docs/PVZ_TRUNK.md §8)
                     "PvZ_P": {"PREP_VS_DEN": "runs/selector/PvZ_P_PREP_VS_DEN_pinned_20261204.json"}},
          "cards": SHADOW["cards"]}
+# the Zerg's (2026-12-06, docs/ZVT_TRUNK.md §8: the Zerg's V2 against the Terran, PREP_VS_MECH pinned on v1, observed;
+# opt-in gz1dev+trunk), merged into a Zerg manifest's trunk only (trunk_for): kept out of TRUNK itself, whose copies
+# gt1dev and gp1dev carry, so their manifests stay as they were
+TRUNK_ZVT = {"plan_belief": {"TvZ_Z": "runs/plan_belief/TvZ_Z_V2detsight_20261205/model.pkl"},
+             "tables": {"TvZ_Z": {"PREP_VS_MECH": "runs/selector/TvZ_Z_PREP_VS_MECH_pinned_20261206.json"}}}
+
+
+def trunk_for(m: dict) -> dict:
+    """The trunk's pinned files for a manifest: TRUNK's, and for a Zerg's TRUNK_ZVT's too."""
+    if m.get("race") != "Z":
+        return dict(TRUNK)
+    return {**TRUNK, "plan_belief": {**TRUNK["plan_belief"], **TRUNK_ZVT["plan_belief"]},
+            "tables": {**TRUNK["tables"], **TRUNK_ZVT["tables"]}}
 
 
 # options to try on top of a manifest, "v010+post+suspend" (docs/CONTROL.md: every layer swappable);
@@ -1055,30 +1068,30 @@ OPTIONS = {
     # pros' choice frequencies given the plan belief (TRUNK's pinned files) and carried out as the macro's goals; every
     # race and matchup builds it, and where it has no model or table it says so in the records and does nothing; in gt1dev
     # since gt0.57dev (again: unchanged, its caps kept)
-    "trunk": lambda m: m.update(trunk=m.get("trunk") or dict(TRUNK)),
+    "trunk": lambda m: m.update(trunk=m.get("trunk") or trunk_for(m)),
     # trunkcaps (docs/DIRECTIVES.md §11; STOP-GAP (AGENTS.md) "The trunk's unit caps"): the trunk with its directives'
     # unit caps on (PREP_VS_LURKER's turrets at the pros' 90th percentile by the minute while PREP_VS_MUTA isn't
     # taking); the trunk itself if not on yet
-    "trunkcaps": lambda m: m.update(trunk={**(m.get("trunk") or TRUNK), "caps": True}),
+    "trunkcaps": lambda m: m.update(trunk={**(m.get("trunk") or trunk_for(m)), "caps": True}),
     # trunkgoals (docs/PVZ_TRUNK.md §9): the trunk with its observed directives as the macro's goals (PvZ's PREP_VS_DEN:
     # a Robotics Facility, an Observatory and an Observer when the pros' table takes it); the trunk itself if not on
     # yet. TvZ's PREP_VS_MUTA has no items, so it stays a read
-    "trunkgoals": lambda m: m.update(trunk={**(m.get("trunk") or TRUNK),
+    "trunkgoals": lambda m: m.update(trunk={**(m.get("trunk") or trunk_for(m)),
                                             "modes": {"PREP_VS_DEN": "goals"}}),
     # trunkretry (docs/PVZ_TRUNK.md §11, gary/agent/trunk.py RETRY_WAITS): a goal item asked again with none kept waits
     # longer each time (30, 30, 60, 120 s) and is paused after 4 asks in a row, left to the build model; its buildings
     # kept off a spot where one failed and off a base's side where its worker was lost on the way (executor.py
     # avoid_types). Race-agnostic; the trunk itself if not on yet (Backrooms 4008, RG327a: 16 asks, never built)
-    "trunkretry": lambda m: m.update(trunk={**(m.get("trunk") or TRUNK), "retry": True}),
+    "trunkretry": lambda m: m.update(trunk={**(m.get("trunk") or trunk_for(m)), "retry": True}),
     # trunklate (docs/PROGRESS.md, human game 6: Lurkers after 10:00, when the belief's samples end): a goals directive
     # not started scored once on a direct sighting of its tech's units after 10:00 (gary/agent/trunk.py LATE_SIGHT),
     # the tech read as certain at the table's last minute; the trunk itself if not on yet
-    "trunklate": lambda m: m.update(trunk={**(m.get("trunk") or TRUNK), "late": True}),
+    "trunklate": lambda m: m.update(trunk={**(m.get("trunk") or trunk_for(m)), "late": True}),
     # trunkcomsat (human game 5: a mech Terran's Academy at 6:59 and no Comsat Station all game, no scan at the Lurkers):
     # TvZ's PREP_VS_LURKER with an Academy and a Comsat Station after its two tanks (the pros against lurker-first Zergs,
     # data/interim/macro: a Comsat by 12:00 in 92% of mech games, 94% of Factory-Starport ones, 100% of bio ones, before
     # the first Vessel in 85%, 80%, 98%)
-    "trunkcomsat": lambda m: m.update(trunk={**(m.get("trunk") or TRUNK), "items": {**(m.get("trunk") or {}).get(
+    "trunkcomsat": lambda m: m.update(trunk={**(m.get("trunk") or trunk_for(m)), "items": {**(m.get("trunk") or {}).get(
         "items", {}), "PREP_VS_LURKER": [["Factory", 1], ["Machine Shop", 1], ["Siege Mode", 1], ["Siege Tank", 2],
                                          ["Academy", 1], ["Comsat Station", 1], ["Starport", 1], ["Control Tower", 1],
                                          ["Science Facility", 1], ["Science Vessel", 2]]}}),

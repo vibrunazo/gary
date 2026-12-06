@@ -149,7 +149,7 @@ def enemy_plan(replay: str, enemy: str, matchup: str, name: str, duration_s: flo
     from cmdcache import P, load_game
     from discover import first_times
     from inventory import find_screp
-    from label_all import P_TECH_BY, protoss_plan, terran_plan, zerg_plan
+    from label_all import P_TECH_BY, protoss_plan, terran_plan, terran_style, zerg_plan
     cache = Path(tempfile.gettempdir()) / "gary_plan_cmds"
     game = load_game(find_screp(None), Path(replay), hashlib.sha1(replay.encode()).hexdigest(), cache)
     p = next((q for q in game["players"] if not q["observer"] and q["name"] == name), None)
@@ -161,6 +161,8 @@ def enemy_plan(replay: str, enemy: str, matchup: str, name: str, duration_s: flo
         return zerg_plan(row, matchup)
     if enemy == "P":
         return protoss_plan(first_times(items, "P", P_TECH_BY), duration_s)
+    if matchup == "TvZ":                 # (TvZ_T's v2 plans are the tech clusters' neighbours, not the rule's: ZVT_TRUNK §8)
+        return terran_style(items)
     return terran_plan(row)
 
 
@@ -242,7 +244,9 @@ def score_gary(model_dir: Path, rounds: list[str], race: str, matchup: str, work
     keep_g = [k for k, g in enumerate(games) if g is not None and g[4] is not None and sights[k] is not None]
     print(f"{len(keep_g)} of {len(jobs)} of Gary's games read (the rest: no re-simulation, no plan or no sightings)")
     games, sights = [games[k] for k in keep_g], [sights[k] for k in keep_g]
-    other = next(k for k, v in names.items() if v == "other")
+    other = next((k for k, v in names.items() if v == "other"), None)     # (TvZ_Z's catalogue has none)
+    keep_y = [k for k, g in enumerate(games) if g[4] in ids or other is not None]
+    games, sights = [games[k] for k in keep_y], [sights[k] for k in keep_y]
     ys = np.array([ids.get(g[4], other) for g in games])
     print(f"the enemy's plans (the pros' rule): {Counter(names[y] for y in ys).most_common(8)}")
     K = len(names)

@@ -298,3 +298,125 @@ pinned `PREP_VS_MECH` table only if all of these hold:
   games is no more than 10 points below v1's.
 
 Otherwise `PREP_VS_MECH` is pinned on v1. `PREP_VS_BIO` stays measured only: its contrast missed the 0.10 bar.
+
+### 8.1 gz1dev's games read offline (GT330b + GT331a; eval/style_field.py)
+
+64 games of gz1dev against gt1dev. Their plans by the v2 taxonomy: standard bio 48, Factory and Starport 14, Factory and
+vultures 2. gz1dev's styles: 1 ×32, 0 ×16, 6 ×16.
+
+- **The plan model scores Gary's own games.** Gary's games give each game's belief, its sightings computed by the trunk,
+  and the pinned TvZ_Z V2 model. The Terran's plan comes from the v2 taxonomy: the TvZ_T tech clusters' 15
+  neighbours, `taxonomy/label_all.py terran_style`, not the rule's names.
+
+  | | Brier | Top-1 | Mean P / true rate |
+  |---|---|---|---|
+  | 4:00 | 0.419 | 72% | bio 0.56 / 0.75, F&V 0.32 / 0.03, F&S 0.12 / 0.22 |
+  | 6:00 | 0.179 | 91% | bio 0.71 / 0.75, F&V 0.15 / 0.03, F&S 0.14 / 0.22 |
+  | 8:00 | 0.024 | 97% | bio 0.77 / 0.75, F&V 0.04 / 0.03, F&S 0.20 / 0.22 |
+
+  The pros held out: 0.339 / 0.095 / 0.037. At 4:00 the model is less accurate on gz1dev than on the pros, and it
+  over-reads "Factory and vultures": a Factory alone is both plans' first sight. By 8:00 it is as good as on the pros.
+- **What gz1dev builds by 10:00, by the Terran's plan, against the pros:**
+
+  | Plan | Spire | Scourge | Hydralisk Den | Lurker Aspect | Evolution Chamber | Spore Colony |
+  |---|---|---|---|---|---|---|
+  | F&S, gz1dev (14) | 43% | 7% | 100% | 100% | 64% | 50% |
+  | F&S, pros (325) | 86% | 61% | 69% | 40% | 58% | 19% |
+  | F&V, gz1dev (2) | 0% | 0% | 100% | 100% | 100% | 0% |
+  | F&V, pros (524) | 97% | 58% | 76% | 44% | 69% | 1% |
+  | bio, gz1dev (48) | 83% | 17% | 69% | 23% | 54% | 17% |
+  | bio, pros (1554) | 96% | 10% | 78% | 70% | 57% | 1% |
+
+  - **The two gaps:** Scourge against Factory and Starport (7% against the pros' 61%), and Lurkers against bio (23%
+    against 70%).
+  - **The seed correlation:** gz1dev's mech games all fell on its lurker style 6. In league rounds gt1dev's and
+    gz1dev's style rolls are seed-correlated: style 6 coincided with gt1dev's Factory and Starport games. So these
+    64 games cannot separate "gz1dev answers mech badly" from "style 6 skips the Spire".
+
+### 8.2 Own style: the verdict is v1 (the rule above)
+
+| Bar | v1 | v2a | |
+|---|---|---|---|
+| Held-out log-loss | 0.4972 | 0.4433 | gain 0.054 [0.048, 0.060] ✓ |
+| Bio false starts, held out | 2.4% | 5.3% | ≤ 10% ✓ |
+| gz1dev's Factory-plan games (16) | 4 taken, F&S median 390 s | 16 taken, median 180 s | ✓ |
+| Held-out take, style 0 (481 games) | 80.0% | 79.8% | ✓ |
+| Held-out take, style 1 (155) | 72.9% | 80.6% | ✓ |
+| Held-out take, style 2 (43) | 67.4% | 27.9% | ✗ (−39.5 points) |
+| Held-out take, style 3 (75) | 64.0% | 16.0% | ✗ (−48.0 points) |
+| Held-out take, style 10 (40) | 2.5% | 17.5% | ✓ |
+
+- **The fourth bar fails, so `PREP_VS_MECH` is pinned on v1.**
+- **v2a suppresses the read for two styles.** Under styles 2 and 3, mech games are taken far less often.
+- **v2a's gain on gz1dev's games comes from the style, not the belief.**
+  - With style 6 forced on every game, v2a takes 100% of the Factory games at 180 s, but also 75% of the bio games.
+  - With style 0 or 1 forced, it takes 14% of Factory and Starport.
+  - The style-6 cell is the style's base rate, not an answer to mech.
+- **v1 on gz1dev's games:** it takes 4 of 14 Factory and Starport games (median 390 s) and 0 of 2 Factory and
+  vultures. Its bio false starts are 8.3% (4 of 48).
+- **`PREP_VS_BIO`** stays measured only.
+- Command: `python -m eval.style_field --matchup TvZ --race Z --branch PREP_VS_MECH --oof
+  runs/plan_belief/TvZ_Z_V2detsight_20261205/oof.npz --rounds GT330b GT331a`. Output:
+  runs/ceiling/style_field_TvZ_Z_PREP_VS_MECH.json.
+
+### 8.3 The opt-in wiring: `gz1dev+trunk` observes `PREP_VS_MECH`
+
+- **The pins:**
+  - the TvZ_Z V2 belief (runs/plan_belief/TvZ_Z_V2detsight_20261205/model.pkl);
+  - the v1 table runs/selector/TvZ_Z_PREP_VS_MECH_pinned_20261206.json, from `train.pro_branch --pin`.
+  - Both sit under "TvZ_Z" in `manifests.TRUNK_ZVT`, not in `TRUNK` itself. `trunk_for(m)` adds them to a Zerg
+    build's trunk only.
+  - Why: gt1dev's and gp1dev's manifests carry `TRUNK`. Adding the Zerg keys to `TRUNK` would have changed their
+    hashes. With `trunk_for`, all six builds' manifest hashes are byte-identical before and after (gt1 235ebda44659,
+    gz1 316ed2aef1fd, gp1 3f9473126857, gt1dev 92ffbdd7fd10, gz1dev 6624de35e229, gp1dev 19935be8c622), and
+    tests/fixtures/parity.json is unchanged.
+- **trunk.py:**
+  - `DIRECTIVES[("Z","T")] = PREP_VS_MECH: Spire, then Scourge ×2`;
+  - `MODES` is observe: re-scored and logged, no goals.
+- **The Zerg's items, counted as train/pro_branch.py counts the pros'** (`Trunk._zerg_units`):
+  - a unit in its egg, from the executor's own morph orders (a Scourge pair: 2);
+  - a building morphing, from its order;
+  - a Spire under a Greater Spire, and a Lair under a Hive;
+  - a Hatchery is not counted twice;
+  - an item once had stays had (a Scourge spent on its target).
+- **Sightings:** the trunk's own, with no scans. `SightingState` comes from what the Zerg's units saw.
+- **Coach:**
+  - Q2/Q3 name the enemy's race (from the records, or the belief model's matchup): "the Terran main scouted",
+    "What did you think the Terran was doing".
+  - The anti-mech read and the Terran plans have words: "Factory play (vultures, or vultures and wraiths)".
+  - Q2's seen-tech list is the Terran's buildings and units.
+  - Coach's output with an enemy Zerg is unchanged.
+- **Check games** (headless, 10 min, runs/t33/; gz1dev+trunk as Zerg against gt1dev, each with GARY_RUN_NOTE and
+  GARY_RUN_SUCCESS):
+  - **ZT_fs_4004** (gt1dev told style 3, Factory and Starport): every read was at backoff level 0 (15 of 15).
+    - The belief went to Factory play by 4:01, with the main looked at.
+    - The read was on at 4:31-5:31 (the pros 64% of 195 games) and off from 6:01, as the pros' rate falls after
+      6:00.
+    - Belief in Factory and Starport was 0.997 from 7:01.
+    - The Spire was ordered at 4:07 (a=1 at the next read). The first Scourge was ordered at 6:52 and had from the
+      next read (own_state_had).
+  - **ZT_bio_4005** (gt1dev style 1, bio): the read stayed off all game (bio 0.86-0.998 from 5:01), 15 of 15 reads
+    at level 0. The Spire was ordered at 4:25.
+  - No errors in either log. Coach Q1-Q5 on the Zerg side read cleanly.
+- **Tests:**
+  - tests/test_zvt_trunk.py: the directive and its mode; the read observed on the merged tech; Zerg counting (egg
+    Scourge, Greater Spire, Hive, ever-had, a morphing Spire); the pinned table read at level 0; the Zerg pins only
+    in a Zerg trunk; Coach's Terran wording.
+  - The full suite passes (runs/t33/gate.log): every unit test, smoke, Zerg smoke, pairs, live (incl.
+    test_live_strategy), value, parity unchanged, and test_matchups in all 6 matchups for the default, dev and +trunk
+    builds.
+
+### 8.4 Step 2b proposal (for the user's call)
+
+1. **Decorrelate the styles first.**
+   - gz1dev's mech games in GT330b/GT331a were all its style 6, so its answer to mech is unmeasured.
+   - In drills, give the two bots' style rolls independent seeds, or tell gt1dev's plan and roll gz1dev's style
+     freely. Then measure Spire and Scourge by plan, by style.
+2. **Then `PREP_VS_MECH` as goals** (`gz1dev+trunk+trunkgoals`):
+   - on told-mech drills (gt1dev styles 2/3), paired with observe, as PvZ's Step 2b;
+   - the bar: Scourge by 10:00 in Factory games up from 7% toward the pros' 61%, with no rise on bio.
+3. **The Lurker gap against bio** (23% against the pros' 70%) is `PREP_VS_BIO`'s. Its contrast is still under 0.10:
+   - a minute or army-sighting field may be worth a table check;
+   - until then it stays measured only.
+4. **Revisit own style when there are more games per style.** Styles 2 and 3 have 43 and 75 held-out Factory games.
+   A shrunk style field (backoff to v1 under a minimum count per style) could keep the gain without the suppression.
