@@ -166,6 +166,66 @@ def test_zerg_sight_radii_and_the_terran_s_unchanged():
         assert sight_px(t) == r * 32, t
 
 
+
+
+def _contrast_table():
+    """A table whose high-belief cell backs off (docs/DIRECTIVES.md §16): low belief at minute 0 rarely takes the
+    branch, at minute 1 mostly; the high-belief moments are few, mostly at minute 1, one looked state short of 25."""
+    meta = {"backoff": pb.backoff_with(()), "min_n": 25, "threshold": 0.5, "contrast": {"belief": 0},
+            "contrast_level": "finest"}
+    rows, k = [], 0
+    for minute, n, yes in ((0, 100, 20), (1, 100, 85)):
+        for i in range(n):
+            rows.append(({"belief": 0, "looked": 0, "a": 0, "b": 0, "minute": minute}, int(i < yes), f"g{k}", 1)); k += 1
+    for looked, n, yes in ((0, 20, 18), (1, 10, 9)):
+        for i in range(n):
+            rows.append(({"belief": 2, "looked": looked, "a": 0, "b": 0, "minute": 1}, int(i < yes), f"g{k}", 1)); k += 1
+    for minute, a, n, yes in ((1, 1, 60, 50),):         # a started chain at a low belief
+        for i in range(n):
+            rows.append(({"belief": 0, "looked": 0, "a": a, "b": 0, "minute": minute}, int(i < yes), f"g{k}", 1)); k += 1
+    for i in range(30):                                 # ...and at a high one
+        rows.append(({"belief": 2, "looked": 0, "a": 1, "b": 0, "minute": 1}, int(i < 21), f"g{k}", 1)); k += 1
+    return meta, pb.build_cells(rows, meta["backoff"])
+
+
+def test_the_contrast_rules_at_a_backed_off_high_belief():
+    from gary.agent.selector import ProFrequencyScorer as S
+    meta, cells = _contrast_table()
+    f = {"belief": 2, "looked": 0, "a": 0, "b": 0, "minute": 1}
+    key, level, cell, base, take = S.read(meta, cells, f)
+    assert key == "belief=2|a=0|b=0" and level == 2 and cell["games"] == 30
+    assert base["key"] == "belief=0|looked=0|a=0|b=0|minute=1" and not take      # finest: minute-matched, held
+    _, _, _, base, take = S.read({**meta, "contrast_level": "same"}, cells, f)
+    assert base["key"] == "belief=0|a=0|b=0" and take                              # same: pooled low belief
+    _, _, _, base, take = S.read({**meta, "contrast_level": "skiphigh"}, cells, f)
+    assert take                                                                     # skiphigh: no contrast at 2+
+    _, _, _, base, _ = S.read({**meta, "contrast_level": "standardized"}, cells, f)
+    # the children's mix: 20 rows unlooked at minute 1 (finest low belief there 0.85), 10 looked (none: pooled 0.525)
+    lo_belief = {"belief=0|looked=0|a=0|b=0|minute=1": cells["belief=0|looked=0|a=0|b=0|minute=1"],
+                 "pooled": cells["belief=0|a=0|b=0"]}
+    want = (20 * lo_belief["belief=0|looked=0|a=0|b=0|minute=1"]["p"] + 10 * lo_belief["pooled"]["p"]) / 30
+    assert abs(base["p"] - round(want, 3)) <= 0.001 and base["key"].startswith("standardized:")
+
+
+def test_the_root_contrast_for_a_started_chain():
+    from gary.agent.selector import ProFrequencyScorer as S
+    meta, cells = _contrast_table()
+    f = {"belief": 2, "looked": 0, "a": 1, "b": 0, "minute": 1}
+    _, _, cell, base, take = S.read(meta, cells, f)
+    assert base["key"] == "belief=0|looked=0|a=1|b=0|minute=1" and not take       # low-belief pros continue too
+    _, _, _, base, take = S.read({**meta, "contrast_level": "root"}, cells, f)
+    assert base["key"] == "belief=0|looked=0|a=0|b=0|minute=1"                    # root: against the unstarted
+
+
+def test_the_default_contrast_level_is_unchanged():
+    from gary.agent.selector import ProFrequencyScorer as S
+    meta, cells = _contrast_table()
+    f = {"belief": 0, "looked": 0, "a": 0, "b": 0, "minute": 1}
+    for rule in ("finest", "standardized", "skiphigh", "root"):
+        _, level, _, base, take = S.read({**meta, "contrast_level": rule}, cells, f)
+        assert level == 0 and base["key"] == "belief=0|looked=0|a=0|b=0|minute=1" and not take   # its own contrast
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

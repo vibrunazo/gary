@@ -360,6 +360,15 @@ k4, k7 and k8; ZvT k1, k2, k3 and k5. The ranking is by the number of games.
 - Command results aren't reported in LAN mode (§7). Steamhammer runs on BWAPI 4.2.
 - A tie at 20:00 isn't adjudicated.
 
+### 6.4 The fixes tried on blind spots 1 and 4 (2026-12-06; no B003)
+
+B003, a re-check on B002's maps and seeds, was to be played only after a fix was folded into a dev build. None was
+folded, so B003 was not played and B002 stays the baseline. Both fixes were judged on self-play and offline bars written
+before testing, never on Steamhammer games.
+- **Blind spot 4.** No race-agnostic contrast rule passes its bars (docs/DIRECTIVES.md §16.1).
+- **Blind spot 1.** The seen-only early-pool start (`seenalarm`) passed its offline false-alarm bar, B002's catch bar
+  and the pool drill, but failed its rush-coverage and macro-guard bars (§17.1).
+
 ## 7. Known gaps and follow-ups
 
 - **Command results aren't reported** (as on the live client). Production refused by the game isn't taken back from

@@ -24,7 +24,7 @@ from gary.agent.gary import Gary
 from gary.agent.macro import LearnedMacro, LingFloodDefense, OneBaseDefense
 from gary.agent.motor import DirectMotor
 from gary.agent.posture import (EarlyPoolPosture, EarlyPoolPostureV2, EarlyPoolPostureV3, EarlyPoolPostureV4,
-                                EarlyPoolPostureV5, EarlyPoolPostureV6, NormalPosture)
+                                EarlyPoolPostureSeen, EarlyPoolPostureV5, EarlyPoolPostureV6, NormalPosture)
 from gary.version import announcement
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -901,6 +901,12 @@ OPTIONS = {
     # zerg_posture.py: no alarm (the normal posture, no alarm build): while on, the alarm forbade drones, 46% of 5-12
     # minutes in round G6, and gz1 ended there with 22 drones to the pros' 27-33
     "noalarm": lambda m: (m.update(posture="normal"), m["macro"].update(builds=[])),
+    # STOP-GAP (AGENTS.md): the early-pool posture started only on what was seen, a finished Spawning Pool by 2:40 or
+    # zerglings by 3:00 (posture.py EarlyPoolPostureSeen; docs/DIRECTIVES.md §17), with v5's one-base defense build.
+    # TvZ only (a manifest's "vs" sections keep their normal posture); defend_early's forced start at 2:30 dropped
+    "seenalarm": lambda m: (m.update(posture="early_pool/seen", defend_early=None),
+                            m["macro"].update(builds=[b for b in m["macro"].get("builds", []) if b != "one_base_defense"]
+                                              + ["one_base_defense"])),
     # zerg_posture.py NaturalColonies: the pros' natural colonies (a sunken from 3:45, a spare colony from 5:00 morphed
     # when a push is seen), the alarm's drones not forbidden
     "colonies": lambda m: (m.update(colonies=True, alarm_drones=False), m["macro"].update(builds=["alarm", "colonies"])),
@@ -1933,6 +1939,7 @@ def build_gary(hi, mapinfo, manifest: str | dict, style: int | str | None = None
                  "early_pool/v1": EarlyPoolPosture,
                  "early_pool/v2": EarlyPoolPostureV2, "early_pool/v3": EarlyPoolPostureV3,
                  "early_pool/v4": EarlyPoolPostureV4, "early_pool/v5": EarlyPoolPostureV5,
+                 "early_pool/seen": EarlyPoolPostureSeen,
                  "early_pool/v6": EarlyPoolPostureV6,
                  "plan/v1": lambda g: _learned_posture(g, m, models)}[m["posture"]](g)
     if m.get("defend_early") and hasattr(g.posture, "force_at"):

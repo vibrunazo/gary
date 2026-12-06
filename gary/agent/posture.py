@@ -79,6 +79,8 @@ class EarlyPoolPosture:
     late_call_off = False                # v5: an alarm from nothing seen is called off until 4:00
     release_bunkers = False              # v5: ...and when the rush is over, the main's bunker is let out
     unknown_alarm = False
+    seen_only = False                    # seenalarm: no alarm from nothing seen; only a finished pool by 2:40 or
+                                         # zerglings by 3:00 (docs/DIRECTIVES.md §17)
     unknown_by = UNKNOWN_BY              # v4: nothing seen by then is an early pool (v4: 2:50)
     force_at: int | None = None          # training (train/early_switch.py): the rush defense from this frame
     switch = None                        # a learned switch: facts (gary/policy/plan.py) -> go into the rush
@@ -162,9 +164,12 @@ class EarlyPoolPosture:
             self.early_pool_seen = True
         # v3: ...and sure, with a natural or not, if finished by 2:40 (pro TvZ: 98% of pool firsts'
         # pools, 0.7% of hatch firsts'; by 2:50 16% of hatch firsts') or zerglings by 3:00
-        if self.pool_sure and ((hi.frame <= POOL_SURE_BY and any(u["type"] == POOL and u["completed"] for u in enemy))
-                               or (hi.frame <= POOL_BY and any(u["type"] == LING for u in enemy))):
-            self.early_pool_sure = True
+        if self.pool_sure and not self.early_pool_sure:
+            lings_now = sum(1 for u in enemy if u["type"] == LING)
+            if hi.frame <= POOL_SURE_BY and any(u["type"] == POOL and u["completed"] for u in enemy):
+                self.early_pool_sure, self.sure_why = True, f"a finished Spawning Pool at {_clock(hi.frame)}"
+            elif hi.frame <= POOL_BY and lings_now:
+                self.early_pool_sure, self.sure_why = True, f"{lings_now} zergling{'s' if lings_now > 1 else ''} at {_clock(hi.frame)}"
         self.base_seen = self.base_seen or any(is_building(u["type"]) for u in enemy)
         self.pool_seen = self.pool_seen or any(u["type"] == POOL for u in enemy)
         lings = sum(1 for u in enemy if u["type"] == LING)
@@ -193,6 +198,8 @@ class EarlyPoolPosture:
                     (hi.frame <= LINGS_BY and lings and one_base) or
                     (hi.frame <= MANY_LINGS_BY and lings >= MANY_LINGS and one_base))
         unknown = self.unknown_by <= hi.frame <= POOL_BY and not self.base_seen
+        if self.seen_only:                       # (seenalarm: only what was seen, docs/DIRECTIVES.md §17)
+            evidence, unknown = self.early_pool_sure, False
         if not self.rush and not self.hold and self._switched(obs):
             evidence = self.early_pool_seen = True        # (decided: not called off by a second hatchery)
         if not self.rush and not self.hold and (evidence or unknown):
@@ -204,7 +211,11 @@ class EarlyPoolPosture:
             mx, my = g.main.center
             d = math.dist((bx, by), (mx, my)) or 1
             g.rally = (int(bx + (mx - bx) / d * 4 * 32), int(by + (my - by) / d * 4 * 32))
-            g.say("early pool: bunker at the ramp, marines first, no expansion or tech yet")
+            if self.seen_only:
+                g.say(f"early pool seen ({getattr(self, 'sure_why', '?')}): bunker by the Command Center, marines "
+                      f"first, no expansion or tech yet")
+            else:
+                g.say("early pool: bunker at the ramp, marines first, no expansion or tech yet")
         if self.hold:
             mine = [u for u in obs["units"] if u["owner"] == g.slot]
             if near_home(mine, fighters):
@@ -237,8 +248,8 @@ class EarlyPoolPosture:
         """The rush defense decided outside the rules: forced from force_at (training), or by the
         learned switch, asked every SWITCH_EVERY in its window (before the rush was ever over)."""
         f = self.g.hi.frame
-        if self.rush_over:
-            return False
+        if self.rush_over or self.seen_only:     # (seenalarm: neither a forced start, defend_early's 2:30 in every
+            return False                         # game, nor a learned one: only what was seen)
         if self.force_at is not None and f >= self.force_at:
             self.force_at = None
             return True
@@ -284,6 +295,20 @@ class EarlyPoolPostureV5(EarlyPoolPostureV4):
     zerglings took the ramp)."""
     late_call_off = True
     release_bunkers = True
+
+
+class EarlyPoolPostureSeen(EarlyPoolPostureV5):
+    """STOP-GAP (AGENTS.md): v5 started only on what was seen (option seenalarm, docs/DIRECTIVES.md §17): a Spawning
+    Pool seen finished by 2:40 or zerglings seen by 3:00 (v3's "sure" evidence, which a hatch first's pool and
+    zerglings don't give), never on nothing seen by 2:50 (v4's alarm: half of gt0.17dev's rush defenses, why gt1dev
+    dropped the posture in gt0.18dev) nor on a pool or zerglings with one hatchery seen (a hatch first whose natural
+    wasn't seen). Replayed on Gary's records it starts in 2 of 101 macro games of GT330b, GT331a and RA314a."""
+    seen_only = True
+
+
+def _clock(frame: int) -> str:
+    s = int(frame / 24)
+    return f"{s // 60}:{s % 60:02d}"
 
 
 FLOOD_FROM, FLOOD_UNTIL = 210 * 24, 8 * 60 * 24   # v6: a zergling mass seen between 3:30 and 8:00...

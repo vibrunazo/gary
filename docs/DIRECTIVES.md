@@ -1397,3 +1397,169 @@ Phase 2's deliverables (docs/REFOCUS.md §4.3), each in gt1dev now:
 Left open, none blocking: the sighting data with the sweep's real length and a refit (§15.1); the hit-reaction measure
 (§15.5); the economy's upkeep under slower hands (§15.5); the trunk's caps (off, §11-13); the lurker leaves as inputs
 (§9-10). Next, on the user's call: Phase 3's 0-game offline ceiling audit (docs/ARCHITECTURE.md §7.6).
+
+## 16. The contrast gate: where it holds a high belief back, and a race-agnostic fix (2026-12-06; written before the numbers)
+
+**Why.** Steamhammer's B002 (docs/EXTERNAL_BENCH.md §6.2) and the human game 6 (PvZ, 9:32-10:01: P_pro 0.626 at
+belief 2, a 1, under a contrast top of 0.69) both show a directive held at a high belief by the contrast gate
+(gary/agent/selector.py `ProFrequencyScorer.read`: take where P_pro reaches the threshold and the cell's interval is
+clear of the contrast's). The contrast is the low-belief cell at the *finest* level with 25 games (contrast_level
+"finest", 2026-11-24), but the scored cell is read at the finest level *it* has 25 games at. A high belief is rare, so
+its cell backs off (drops the minute, then looked), while the low-belief contrast keeps them: a pooled high-belief
+cell is set against a minute-matched base rate (TvZ k7 at 6:31: `belief=2|a=0|b=0`, 25 games, [0.66, 0.94], against
+`belief=0|looked=0|a=0|b=0|minute=1`, 514 games, top 0.85). Not every B002 case is this one: PvZ k3 and k5 (P_pro
+0.83) were read at belief 0 (the cell is its own contrast) in Mutalisk games, where holding is right.
+
+**The candidates** (one rule for every table, in `ProFrequencyScorer.read`; the pinned tables' cells unchanged):
+- **C0 finest:** as now.
+- **C1 same:** the contrast at the scored cell's own level (the rule before 2026-11-24, dropped then because a
+  pooled low-belief cell is mostly early minutes).
+- **C2 standardized:** the contrast as the low-belief rate over the scored cell's own mix of the fields its level
+  dropped: the scored cell's finest children (same fields, every value of the dropped ones), each weighted by its
+  rows, each child's low-belief cell read as C0 reads one; the contrast's p and top are the weighted means. At level
+  0 it is C0.
+- **C3 skip at a high belief:** no contrast where the belief bucket is 2 or more (P(tech) >= 0.5).
+- **C4 unstarted root:** where a chain is already started (a or b >= 1), the contrast at belief 0 and a = b = 0.
+
+**The checks (0 games):**
+- **Where it blocks:** every cell of the four pinned tables (TvZ_T `PREP_VS_LURKER` and `PREP_VS_MUTA`, PvZ_P
+  `PREP_VS_DEN`, TvZ_Z `PREP_VS_MECH`) read for every field combination: those with a belief bucket of 2 or more and
+  P_pro at the threshold, held by C0's contrast, and what each candidate does there.
+- **Held out:** eval/ceiling_audit.py's moments and the belief's game-level folds (TvZ_T, PvZ_P, TvZ_Z), each
+  branch's v1 table built on the other folds, read under each candidate: per game, the first take by 10:00, by the
+  enemy's plan.
+- **Gary's own games:** the full tables read at Gary's belief samples (computed offline as play does) in RA314a
+  (TvZ), RG327a, RG327b, RD328o, RD328g (PvZ) and GT330b, GT331a (ZvT, the Zerg's side).
+
+**The bar (all of it, or the candidate is not adopted):**
+1. **Rescue:** the share of the branch's own plans taken by 10:00 rises by 5 points or more over C0, held out, in
+   TvZ_T `PREP_VS_LURKER` (lurker first) or PvZ_P `PREP_VS_DEN` (lurker first or hydralisks), and falls in neither;
+   and the candidate takes at B002 TvZ k7's 6:31 sample.
+2. **False starts:** in spire-first games, `PREP_VS_LURKER`'s and `PREP_VS_DEN`'s take by 10:00 stays at 10% or under,
+   held out and in Gary's games, each.
+3. **The observed reads:** `PREP_VS_MUTA` on by 8:00 in non-spire games up by no more than 5 points over C0, and in
+   spire games down by no more than 5; `PREP_VS_MECH`'s take in bio games up by no more than 5 points over C0 (held
+   out and in GT330b/GT331a).
+4. Of the candidates that pass, the one with the most rescue held out; within 2 points, the simplest (C3, C1, C4,
+   then C2).
+
+An adopted rule goes in as a trunk option, folded into gt1dev and gp1dev only; gt1, gz1, gp1, gz1dev and the parity
+fixture stay as they are.
+
+## 17. An evidence-only early-pool alarm (`seenalarm`; 2026-12-06; written before the numbers)
+
+**Why.** In B002, gt1dev lost 5 of 5 pool or Zergling openings by 6:43 with no Bunker; gt1 (posture early_pool/v5
+and the one_base_defense build) held 3 of 3. gt1dev dropped the posture in gt0.18dev (`noalarm`) because it went to
+rush defense in every game, half of them on the alarm from nothing seen by 2:50 ("unknown"), and held gas and the
+natural off to 3.6-4.6 minutes. The idea: keep the rush defense, start it only on what was seen.
+
+**The option** (Terran, `seenalarm`): the early-pool posture with no alarm from nothing seen; it starts only on a
+Spawning Pool or Zerglings seen, by rules fitted below on Gary's own records, never on the pros' or Steamhammer's;
+each start in the records (the posture's chat and a `decision` of layer `posture` with what was seen), so Coach can
+say it. The one_base_defense build and the hold as in v5. A stop-gap (AGENTS.md entry) if adopted.
+
+**The ground truth** (the Zerg's replay commands): a **rush game** has its Spawning Pool ordered before its second
+Hatchery and before 1:45, or 10 Zerglings or more ordered by 4:00 (taxonomy/plans.py's zergling pressure); every
+other game is a **macro game**.
+
+**The bar (all of it):**
+1. **False alarms, offline:** the trigger, replayed on the records' `seen` events, starts in 2% or fewer of the macro
+   games of GT330b, GT331a and RA314a (gt1dev's TvZ rounds against gz1dev).
+2. **Catches, offline:** it starts by 3:30 in at least 4 of B002's 5 pool and Zergling losses (TvZ k1, k3, k4, k5,
+   k8), and before the first Zergling is seen at Gary's main or natural in at least 80% of the rush games of the
+   rounds above, B002 and B001.
+3. **The drill (8 games):** `gt1dev+seenalarm` against `gz1dev+told9` (pool first, zergling pressure) on the eight
+   ladder maps, k = 1-8, paired with `gt1dev`: alive with 10 SCVs or more at 8:00 in at least 6 of 8, and in no fewer
+   games than gt1dev.
+4. **The macro guard (16 games):** the same against `gz1dev` (its own style), the eight maps twice: no start in a
+   macro game; SCVs at 8:00 within 1.5 of gt1dev's on average (paired); no more than 2 fewer wins.
+
+The Protoss side is read the same way (B002 PvZ k7 and k8 first); any Protoss option gets its own bar here before
+it plays.
+
+### 16.1 The results (0 games; eval/contrast_audit.py, runs/ceiling/contrast_audit_{TvZ_T,PvZ_P,TvZ_Z}.json)
+
+**Where the finest contrast holds a high belief** (every field combination of the pinned tables): 47 in TvZ_T
+`PREP_VS_LURKER`, 4 in `PREP_VS_MUTA`, 17 in PvZ_P `PREP_VS_DEN`, 7 in TvZ_Z `PREP_VS_MECH`. Two kinds:
+- the backed-off high cell against a minute-matched low one (B002 TvZ k7's `belief=2|a=0|b=0`, 25 games, [0.66, 0.94],
+  against 0.82 / top 0.85 at 6-8 minutes);
+- a chain already started, where the low-belief pros go on as often or more (PvZ `PREP_VS_DEN` at a = 1-2: 0.81-0.97
+  at a low belief against 0.63-0.91 at a high one; the human game 6's cell, 0.626 against a top of 0.69, is one).
+  There the belief makes no part of the choice: the gate is doing its job.
+
+**Held out** (the share of games taken by 10:00; `PREP_VS_MUTA` on by 8:00):
+
+| Rule | TvZ lurker first (137) | TvZ spire first (2,204) | MUTA spire / non-spire | PvZ lurker / hydras (258 / 399) | PvZ spire first (1,814) | ZvT mech (325 + 524) | ZvT bio (1,554) |
+|---|---|---|---|---|---|---|---|
+| C0 finest | 0.723 | 0.023 | 1.000 / 0.98 | 0.756 / 0.697 | 0.078 | 0.671 / 0.697 | 0.024 |
+| C1 same | 0.781 | 0.020 | **0.911** / 0.63 | **0.709 / 0.684** | 0.074 | 0.474 / 0.521 | 0.019 |
+| C2 standardized | 0.759 | 0.020 | 1.000 / 0.98 | **0.694 / 0.682** | 0.074 | 0.655 / 0.689 | 0.019 |
+| C3 skiphigh | 0.847 | 0.023 | 1.000 / 0.98 | 0.953 / 0.815 | **0.106** | 0.991 / 0.824 | **0.183** |
+| C4 root | 0.796 | **0.433** | 1.000 / 0.98 | 0.977 / 0.825 | **0.450** | 0.015 / 0.008 | 0.005 |
+
+**Gary's games** (spire-first false starts of `PREP_VS_LURKER`, RA314a, 38 games: C0 4, C1 1, C2 1, C3 4, C4 7; of
+`PREP_VS_DEN`, 93 spire-first games of RG327a/b and RD328o/g: C0 3, C1 3, C2 3, C3 4, C4 28; `PREP_VS_MECH` in 48 bio
+games of GT330b/GT331a: C0 4, C1 4, C2 2, C3 36, C4 2). At B002 TvZ k7's 6:31 sample: C1 and C3 take, C2 and C4 don't.
+
+**Against the bar:**
+- C1 *same* fails bar 1 (`PREP_VS_DEN` falls) and bar 3 (`PREP_VS_MUTA` in spire games down 8.9 points).
+- C2 *standardized* fails bar 1: +3.6 in TvZ, `PREP_VS_DEN` falls, and no take at k7. The minute-matched low-belief rate
+  is what the pros do there anyway.
+- C3 *skiphigh* fails bar 2 (`PREP_VS_DEN` spire-first false starts 10.6% held out; RA314a 4 of 38, 10.5%, as C0's
+  own) and bar 3 (`PREP_VS_MECH` in bio games 2.4% to 18.3% held out, 4 to 36 of 48 in Gary's).
+- C4 *root* fails bar 2 (43-45% spire-first false starts).
+
+**Verdict: no candidate is adopted; the finest contrast stays.** The modes stay in `ProFrequencyScorer.read` for the
+offline checks (tests/test_pro_branch.py), and no manifest or pinned table changes. B002 k7's hold is real but no
+race-agnostic contrast rule rescues it without false starts elsewhere; the high cell there has 25 games, so the honest
+fix is more evidence at that cell (the belief's lurker odds earlier, i.e. scouting: EXTERNAL_BENCH §6.3 blind spot 3),
+not a looser gate.
+
+### 17.1 The results (offline, then 48 games: T36Da/T36Db drill, T36Ga/T36Gb guard)
+
+**The trigger, fitted offline** (runs/t36 rush_offline, the records' `seen` events replayed; five rules tried, R1 kept):
+a Spawning Pool seen finished by 2:40, or Zerglings seen by 3:00. The others either alarmed more macro games (a pool by
+3:00 with one base: 16 of 101) or caught no more.
+
+**One fix before the drill:** the first drill started three games at 2:30 with nothing seen. gt1dev's `defend_early`
+(2:30) is the posture's forced start, inert under the normal posture and live under this one. That is a blind alarm, so
+`seenalarm` now drops it (`defend_early=None`, and the seen-only posture ignores a forced start;
+tests/test_posture_seen.py). The drill was played again from scratch.
+
+| Bar | Result | |
+|---|---|---|
+| 1. False alarms offline, ≤2% of GT330b/GT331a/RA314a macro games | 2 of 101 (2.0%; both 12-hatch/11-pool, seed 4006) | pass |
+| 2a. Starts by 3:30 in ≥4 of B002's 5 pool losses | 4 of 5, by 2:28 (k1, k3, k5, k8; not k4, a 13-Zergling hatch-first flood first seen at 3:31 near home) | pass |
+| 2b. Before the first Zergling at home in ≥80% of rush games (rounds above, B002, B001) | 10 of 20 (50%) | **fail** |
+| 3. Drill, ≥6 of 8 alive with 10+ SCVs at 8:00, no fewer than gt1dev | 7 of 8 (gt1dev 6); won 6, lost 1 (gt1dev won 3, lost 4); SCVs at 8:00 20.0 (15.1) | pass |
+| 4. Macro guard, no start in a macro game; SCVs within 1.5; ≤2 fewer wins | started in 2 of 16 (Odyssey, both seeds); SCVs -0.7; wins 3 = 3 | **fail** |
+
+Why the misses:
+- **Bar 2b.** 8 of the 10 missed rush games are RA314a's gz1dev 9-pool-hatch openings: a pool at 1:07-1:09, few Zerglings
+  (0-3 ordered by 4:00), the second Hatchery at 1:44-2:27. They count as rush games under the pool-before-1:45 clause,
+  but Gary's scout reached that base only after its Zerglings had come and gone. The other two: B002 k4 (above),
+  and B002's reference k1, whose start came at the moment its Zerglings reached home (2:55).
+- **Drill.** The 3 drill games with no start are Colorless Fate, KnockOut and Octagon (four-player maps): Gary's scout
+  reached the Zerg base at 3:28-3:32, after 5-11 Zerglings were already at its natural at 3:14-3:32. One was lost (the
+  same game gt1dev lost); the other two lived with 26 and 12 SCVs. Where it started (1:49-1:55, all on a finished
+  pool), it held: a Bunker by 5:00 in 5 of 5, back to normal by 3:29-8:01.
+- **Bar 4.** On Odyssey gz1dev's own hatch-first opening places its pool at 1:10, 10-12 s after the second Hatchery. A
+  finished pool is seen at 2:02 and 2:18. That is a macro game by the ground truth, and the trigger cannot tell it from
+  a pool-first one without the Hatchery count at that moment. The cost was small (SCVs 33 and 39 at 8:00 against 37 and
+  46; both games timed out as gt1dev's did), but the bar says no start.
+
+**Verdict: not adopted.** Bars 2b and 4 fail as written, so gt1dev (gt0.60dev) is unchanged. `seenalarm` stays an
+option in no build (AGENTS.md, under the early-pool posture's entry). No dev build changed, so Steamhammer B003 was not
+played. What would make it pass, for a new bar written before it plays:
+- the trigger reads the Hatcheries seen with the pool (a finished pool by 2:40 with one Hatchery), which would have
+  passed Odyssey;
+- an earlier scout on four-player maps, so the pool is seen before 3:00;
+- a ground truth that does not count a 9-pool-hatch with few Zerglings as a rush.
+
+**Protoss** (B002 PvZ k7 and k8, read from the records; no option built):
+- **k7:** gp1dev saw a finished pool at 1:55 and Zerglings at 2:06, then placed its Nexus at 3:05; its Zealots died one
+  at a time. This trigger would have started there.
+- **k8:** a hatch-first Zergling flood at 3:53 against a 2:56 Nexus and a 3:53 Forge. Nothing early was seen, so this
+  trigger would not fire; it is a timing gap, not an alarm.
+
+A Protoss posture (Zealots and a Forge with cannons before the Nexus on a seen pool) is a follow-up with its own bar.

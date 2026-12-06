@@ -2308,6 +2308,29 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **The contrast gate audit and an evidence-only early-pool alarm (2026-12-06; docs/DIRECTIVES.md §16-17; 0 + 48
+  games). Nothing adopted: gt1dev, gp1dev and the playing builds are unchanged, and B003 was not played.**
+  - **The contrast gate (§16.1, eval/contrast_audit.py):** four race-agnostic alternatives to the finest low-belief
+    contrast were scored on the pinned tables (held out) and Gary's rounds: the same cell, a standardized base rate,
+    no contrast at a high belief, and the chain's root. Each fails a pre-written bar.
+    - The finest contrast holds 47 field combinations in `PREP_VS_LURKER` and 17 in `PREP_VS_DEN`, mostly where
+      low-belief pros go on just as often.
+    - Loosening it starts spire-first chains (`skiphigh` 10.6% in PvZ, `root` 43-45%) or bio-game `PREP_VS_MECH`
+      (`skiphigh` 4 to 36 of 48).
+    - B002 k7's hold is a 25-game cell, so the fix is earlier scouting, not the gate. The modes stay in
+      `ProFrequencyScorer.read` for offline use.
+  - **`seenalarm` (§17.1):** the early-pool posture started only on a finished Spawning Pool by 2:40 or Zerglings by
+    3:00. It passed 3 of 5 bar clauses:
+    - offline false alarms 2 of 101;
+    - B002's pool losses caught 4 of 5;
+    - the 8-game drill against `gz1dev+told9`: 7 of 8 alive with 10+ SCVs (gt1dev 6), won 6 (gt1dev 3).
+
+    It failed the other two:
+    - rush games caught before the Zerglings reached home: 10 of 20, short of 80%;
+    - it started in 2 of 16 macro games, both on Odyssey, against a hatch-first fast pool.
+
+    It remains an option in no build. While building it, a blind start was found and fixed: gt1dev's `defend_early`
+    forced the posture at 2:30. The Protoss read (B002 k7 would have triggered) is a follow-up with its own bar.
 - **Steamhammer baseline v1, B002 (2026-12-06; 28 games on 8 ladder maps, up to 20 min; docs/EXTERNAL_BENCH.md §6).**
   A benchmark and diagnosis only: no build changed, nothing trained.
   - **The map check:** all 8 maps (2- and 4-player) played 4 minutes with no crash or desync. All 28 B002 games ran

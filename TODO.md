@@ -205,10 +205,14 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
     - the gt1 reference 2-2-0.
   - Open:
     - issues for B002's ranked blind spots (§6.3):
-      1. early Zergling defence (8 games; gt1dev has no Bunker, which gt1's alarm posture builds);
+      1. early Zergling defence (8 games; gt1dev has no Bunker, which gt1's alarm posture builds). The seen-only
+         start (`seenalarm`, docs/DIRECTIVES.md §17.1) held the drill but failed two bars, so it is not adopted. Next,
+         under a new bar: a pool with one Hatchery seen, an earlier scout on four-player maps, and a Protoss posture
+         for a seen pool (B002 PvZ k7);
       2. gz1dev out-droned in ZvT (8 of 8);
       3. no main scouting, and the belief defaulting to "spire first" with no zergling-pressure read;
-      4. the contrast gate holding `PREP_VS_LURKER` and `PREP_VS_DEN` at P_pro 0.82-0.84;
+      4. the contrast gate holding `PREP_VS_LURKER` and `PREP_VS_DEN` at P_pro 0.82-0.84: audited (§16.1), and no
+         race-agnostic rule passes. That cell needs more evidence (blind spot 3), not a looser gate;
       5. money banked in long games;
       6. won PvZ positions not closed;
     - the next milestone rounds on the same maps and seeds (ZvZ; Steamhammer Protoss), and a tie rule for 20:00;

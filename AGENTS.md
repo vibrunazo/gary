@@ -272,6 +272,11 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
   rushes (v0.11-v0.18, losses 27 of 48 to the pro-timed 9-pool before it). Replace with the posture as a learned
   read of the scouting (the posture's alarm a model input). Measure: losses to early pools (eval/vs_rush.py) and
   the gap at 0-10 minutes with it off.
+  - **The seen-only start** (option `seenalarm`, in no build; `posture.py` EarlyPoolPostureSeen, docs/DIRECTIVES.md
+    §17): the same posture started only on a Spawning Pool finished by 2:40 or Zerglings seen by 3:00, never from
+    nothing seen nor from defend_early's forced 2:30. Not adopted (§17.1): it held the pool drill (7 of 8 alive with
+    10+ SCVs, gt1dev 6) but started in 2 of 16 macro games (a hatch-first fast pool seen at 2:02-2:18) and caught 10
+    of 20 rush games before the Zerglings came home. Replace and measure as above.
 - **The pros' decision history** (in gz1; off in gz1dev since gz0.12dev; `manifests.py` history "pro",
   `gary/policy/macro.py` the tracker's history). The macro model's "decisions so far" inputs are the pros' mean for its
   style at that minute, fading to its own over 12 minutes, its overlords (ownsupply) its own. Scripted because

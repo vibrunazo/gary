@@ -159,15 +159,54 @@ class ProFrequencyScorer:
         return {**f, letters[-1]: len(meta["chains"][-1]) - 1} if letters else f
 
     @staticmethod
+    def standardized(meta: dict, cells: dict, f: dict, level: int):
+        """The contrast "standardized" (docs/DIRECTIVES.md §16, C2): the low-belief rate over the scored cell's own mix
+        of the fields its level dropped. The scored cell's finest children (its fields, any value of the dropped ones),
+        each weighted by its rows, each child's low-belief cell read as "finest" reads one; p and top the weighted
+        means. At level 0, or with no child found, the "finest" contrast."""
+        fine = {**meta, "contrast_level": "finest"}
+        if level == 0:
+            return ProFrequencyScorer.contrast(fine, cells, f, level)
+        keep, finest = meta["backoff"][level], meta["backoff"][0]
+        kids = _children(cells, len(finest))
+        w = p = hi = 0.0
+        for fc, cell in kids:
+            if any(str(fc.get(k)) != str(f.get(k, "?")) for k in keep):
+                continue
+            base = ProFrequencyScorer.contrast(fine, cells, fc, 0)
+            if base is None:
+                continue
+            w += cell["rows"]
+            p += cell["rows"] * base["p"]
+            hi += cell["rows"] * base["hi"]
+        if w <= 0:
+            return ProFrequencyScorer.contrast(fine, cells, f, level)
+        return {"p": round(p / w, 3), "hi": round(hi / w, 3), "games": None, "key": "standardized:" + "|".join(
+            f"{k}={f.get(k, '?')}" for k in keep)}
+
+    @staticmethod
     def read(meta: dict, cells: dict, f: dict):
         """A moment's cell from its fields: the finest backoff level whose cell has min_n games, its contrast, and the
         take ((key, level, cell, contrast, take), or None: not enough evidence at the root). The same read for play
-        and for the offline checks (eval/table_fields.py)."""
+        and for the offline checks (eval/table_fields.py). The contrast by meta's contrast_level (docs/DIRECTIVES.md
+        §16): "finest" or "same" (ProFrequencyScorer.contrast), "standardized" (C2), "skiphigh" (C3: none at a belief
+        bucket of 2 or more, else finest), "root" (C4: a started chain against belief 0 and no chain started)."""
+        mode = meta.get("contrast_level", "same")
         for level, keys in enumerate(meta["backoff"]):
             key = "|".join(f"{k}={f.get(k, '?')}" for k in keys)
             cell = cells.get(key)
             if cell is not None and cell["games"] >= meta["min_n"]:
-                base = ProFrequencyScorer.contrast(meta, cells, f, level)
+                if mode == "standardized":
+                    base = ProFrequencyScorer.standardized(meta, cells, f, level)
+                elif mode == "root" and (int(f.get("a", 0) or 0) > 0 or int(f.get("b", 0) or 0) > 0):
+                    base = ProFrequencyScorer.contrast({**meta, "contrast_level": "finest"}, cells,
+                                                       {**f, "a": 0, "b": 0}, level)
+                elif mode in ("skiphigh", "root"):
+                    base = ProFrequencyScorer.contrast({**meta, "contrast_level": "finest"}, cells, f, level)
+                else:
+                    base = ProFrequencyScorer.contrast(meta, cells, f, level)
+                if mode == "skiphigh" and int(f.get("belief", 0)) >= 2:
+                    return key, level, cell, base, cell["p"] >= meta["threshold"]
                 return key, level, cell, base, cell["p"] >= meta["threshold"] and base is not None and cell["lo"] > base["hi"]
         return None
 
@@ -200,6 +239,24 @@ class ProFrequencyScorer:
                 out[c.name] = NotEnoughEvidence("pro_freq_table", f"{c.name}: n {root['games'] if root else 0} under "
                                                                   f"{meta['min_n']} at the root cell")
         return out
+
+
+_KIDS: dict = {}
+
+
+def _children(cells: dict, n: int) -> list:
+    """The table's cells at its finest level (n fields), parsed: [(fields, cell)] (cached by the table)."""
+    k = (id(cells), n)
+    if k not in _KIDS or _KIDS[k][0] is not cells:      # (the table itself kept: an id is reused once freed)
+        out = []
+        for key, cell in cells.items():
+            parts = key.split("|")
+            if len(parts) == n:
+                out.append(({a: b for a, b in (x.split("=", 1) for x in parts)}, cell))
+        if len(_KIDS) > 64:
+            _KIDS.clear()
+        _KIDS[k] = (cells, out)
+    return _KIDS[k][1]
 
 
 RING_HAD = 3          # a ring's positions: 0 no first building, 1 fewer units than town halls, 2 fewer than twice, 3 had
