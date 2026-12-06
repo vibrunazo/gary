@@ -282,3 +282,19 @@ Terran's plan, the scripted parts it runs are:
    - the Terran building sight radii, with a TvZ_T refit;
    - the looked/unlooked field means "mech seen" for the Zerg (§2), so a TvZ_Z table may want an army-sighting
      field instead.
+
+## 8. Step 2a (2026-12-06; 0 league games)
+
+**The adoption rule for own style (v2a) in `PREP_VS_MECH`, written before its numbers.** Own style goes into the
+pinned `PREP_VS_MECH` table only if all of these hold:
+- **Held out** (the belief's game-level folds, as eval/ceiling_audit.py): it improves log-loss, i.e. the 90% interval
+  of v1 - v2a is above 0;
+- **Bio false starts** stay at 10% or under: the share of standard-bio games where the trunk takes the branch by
+  10:00, held out;
+- **No suppression or delay on gz1dev's own games** (GT330b and GT331a; its belief computed offline with the pinned
+  model, its style from the game's chat) against the Terran's Factory plans: v2a takes the branch in no fewer of those
+  games than v1, with a median first take no later than v1's;
+- **Not one style's artefact:** held out, for every Zerg style with 25 or more Factory-plan games, v2a's take in those
+  games is no more than 10 points below v1's.
+
+Otherwise `PREP_VS_MECH` is pinned on v1. `PREP_VS_BIO` stays measured only: its contrast missed the 0.10 bar.
