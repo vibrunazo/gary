@@ -2308,6 +2308,31 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **Steamhammer baseline v1, B002 (2026-12-06; 28 games on 8 ladder maps, up to 20 min; docs/EXTERNAL_BENCH.md §6).**
+  A benchmark and diagnosis only: no build changed, nothing trained.
+  - **The map check:** all 8 maps (2- and 4-player) played 4 minutes with no crash or desync. All 28 B002 games ran
+    clean, and both sides' replays agree in every game.
+  - **Results** (W-L-T):
+    - TvZ gt1dev 0-6-2 (9.6 min on average);
+    - PvZ gp1dev 0-3-5 (16.1 min);
+    - ZvT gz1dev+trunk 0-8-0 (10.8 min; Steamhammer ended on 94-178 supply);
+    - the gt1 reference 2-2-0 (13.2 min; not paired).
+  - **Ranked blind spots:**
+    1. No early defence against Zergling pressure (8 games, all lost by 7:53). gt1dev built no Bunker in any game; gt1,
+       with its alarm posture, built one by 3:00 in all 4 games and held all 3 pool all-ins it met.
+    2. gz1dev is out-droned and over-run from the start in ZvT (8 of 8 games): 6-13 drones at 3:00 against 11-16
+       SCVs, and Vultures killing the drones in mech games.
+    3. The enemy main isn't scouted (TvZ 0 of 8, PvZ 2 of 8 by 8:00). The belief's top read was "spire first" in 16 of
+       16 Zerg games at 4:00 and 6:00, and "zergling pressure" stayed at 0.05 or less through 4:00 in 15 of 16.
+    4. `PREP_VS_LURKER` and `PREP_VS_DEN` never fired in time. The contrast gate held them at P_pro 0.82-0.84 (TvZ k7,
+       PvZ k3 and k5), and k6's anti-lurker plan came by the late-sighting path at 15:52. There were no false starts,
+       gas holds or retry pauses.
+    5. Money banked in long games (5 games).
+    6. Won PvZ positions not closed (k1 and k2: 143 and 200 supply against 2 and 12.5).
+  - **The observed directives were on time:** `PREP_VS_MECH` came on at 4:31-5:01 in all 3 mech games (once falsely,
+    for 30 s). `PREP_VS_MUTA` was right in both Mutalisk games, but on by default in the pool all-ins too.
+  - **Caveats:** 8 games per cell on Steamhammer's random openings; the reference isn't paired; command results aren't
+    reported; Steamhammer runs on BWAPI 4.2; ties aren't adjudicated.
 - **The external-bot benchmark harness: Gary against Steamhammer in a lockstep OpenBW network game (2026-12-06;
   2 games, plus 3 smoke games; docs/EXTERNAL_BENCH.md).**
   - **Feasibility:**

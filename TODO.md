@@ -198,10 +198,20 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
 - **The external-bot benchmark (docs/EXTERNAL_BENCH.md):** harness built 2026-12-06. Gary plays Steamhammer (MIT,
   outside git) in a lockstep OpenBW network game through its usual interface. Benchmark only, never trained on.
   - First games: gt1dev lost to a 10-pool Lurker rush (7:26); gp1dev beat a 9-pool speed all-in (11:57).
+  - **Baseline v1 (B002, 2026-12-06, §6), 28 games on 8 maps** (W-L-T):
+    - TvZ gt1dev 0-6-2;
+    - PvZ gp1dev 0-3-5;
+    - ZvT gz1dev+trunk 0-8-0;
+    - the gt1 reference 2-2-0.
   - Open:
-    - a 10-20 game milestone round per build;
-    - issues for the four blind spots (§5): early Zergling defence, banking in a crisis, no main scouting from 3:30
-      to 6:00, the anti-lurker plan reacting late;
+    - issues for B002's ranked blind spots (§6.3):
+      1. early Zergling defence (8 games; gt1dev has no Bunker, which gt1's alarm posture builds);
+      2. gz1dev out-droned in ZvT (8 of 8);
+      3. no main scouting, and the belief defaulting to "spire first" with no zergling-pressure read;
+      4. the contrast gate holding `PREP_VS_LURKER` and `PREP_VS_DEN` at P_pro 0.82-0.84;
+      5. money banked in long games;
+      6. won PvZ positions not closed;
+    - the next milestone rounds on the same maps and seeds (ZvZ; Steamhammer Protoss), and a tie rule for 20:00;
     - command results aren't reported in LAN mode (as live);
     - only the Windows build exists (WSL2 needs `sudo apt install build-essential cmake`).
 - **The live human games 5 and 6 (2026-12-05, docs/PROGRESS.md; gt0.58dev, gp0.41dev):** done: the Protoss's
