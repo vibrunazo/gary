@@ -792,3 +792,12 @@ A human Zerg against gp0.40dev through the live bridge (docs/PROGRESS.md has the
   sighting after 10:00; 7 of the 9 Zergs never researched Lurker Aspect. Those games banked +332 [+19, +744] more at
   15:00 than their pairs. Recommended (the user's call): LATE_SIGHT for PvZ without the Den (a Lurker or a Lurker
   Egg only), then this guardrail again.
+
+### 12.2 The Den trigger dropped: gp0.42dev, the guardrail again (2026-12-05, GP331a against GP330b, 32 games)
+
+- `trunklate`'s PvZ trigger is now a Lurker or a Lurker Egg (gary/agent/trunk.py LATE_SIGHT); `canhit` no longer holds
+  Medics (a Terran fix, inert here).
+- Same maps and seeds, the same control round: supply −0.008 [−0.055, +0.039], the critic +0.030 [−0.036, +0.106]; no
+  gap window worse; spire-first starts 2 of 31 (6%), both after the Zerg's Lurker Aspect (a Lurker Egg at 15:08, a
+  Lurker at 17:48); bank at 15:00 1,053 against 906 (paired +160 [−121, +465]), workers even; goals dropped 0. All of
+  §12.1's bars hold.

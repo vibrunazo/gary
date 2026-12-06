@@ -1586,7 +1586,9 @@ MANIFESTS["gt1dev"] = {**manifest_of("gt1+again+refresh+incontact+batch+grouping
 # strict masks only the off-card one-offs a style's card covers (a live strict game had no Comsat from 4:35 to 11:02);
 # a milestone met once is never reopened, and nothing is emitted or reserved past the card's horizon (its natural lost
 # at 10:21, it dropped a Science Vessel for "Command Center #1 due at 2:42" and held its money to 14:40)
-                       "version": "gt0.58dev"}
+# gt0.59dev (2026-12-05, Task 31): canhit leaves the Medic's fire and close in alone (gary/races.py UNARMED: Task 30's
+# guardrail GT330a against GT330b: Medics held 85 times a game, Marines lost 51.2 against 39.5, workers at 15:00 -3)
+                       "version": "gt0.59dev"}
 # gt057dev, gp040dev: the dev builds as they were before the live human games' fixes (2026-12-05, Task 29), frozen as
 # baselines for paired guardrails against gt0.58dev and gp0.41dev (docs/PROGRESS.md); no build plays them by default
 MANIFESTS["gt057dev"] = {**manifest_of("gt1+again+refresh+incontact+batch+grouping+together+rl1+unscripted+huntadvice"
@@ -1812,7 +1814,9 @@ MANIFESTS["gp1dev"] = {**manifest_of("gp1+unscripted+grouping+gamequeue+builtcou
 # held (trunkhold), PREP_VS_DEN scored on a Lurker, Lurker Egg or Hydralisk Den seen after 10:00 (trunklate) and no fire
 # for a unit that can't hit the enemy there (canhit: Corsairs sent to fire on Hydralisks)
                                      "+trunkhold+trunklate+canhit+livepower"),
-                       "version": "gp0.41dev"}
+# gp0.42dev (2026-12-05, Task 31): trunklate's PvZ trigger a Lurker or a Lurker Egg only, no Hydralisk Den (Task 30's
+# guardrail GP330a against GP330b: 9 of 31 spire-first games started PREP_VS_DEN on a late Den); canhit's Medic as gt0.59dev
+                       "version": "gp0.42dev"}
 MANIFESTS["gp040dev"] = {**manifest_of("gp1+unscripted+grouping+gamequeue+builtcount+archons+storm+pendown+place"
                                        "+fightrules+aircluster+coming+comingbuild+savecoming+tiles+transferahead+rates"
                                        "+retreatfar+trunk+trunkgoals+trunkretry"),

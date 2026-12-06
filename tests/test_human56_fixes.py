@@ -9,7 +9,7 @@
   (an order "waiting"); one given up has its money held from the dice, the reason in the decision's "over" list.
 - trunklate (gary/agent/trunk.py _late_sighting): after 10:00 a goals directive not started is scored once on a Lurker
   seen, its record the score's parent; Coach Q2/Q3 word it.
-- trunkcomsat, the manifests (gt0.58dev, gp0.41dev; gt1 and gp1 unchanged), Coach's side, matchup and supply words.
+- trunkcomsat, the manifests (gt0.59dev, gp0.42dev; gt1 and gp1 unchanged), Coach's side, matchup and supply words.
 
 Run: python -m pytest tests/test_human56_fixes.py   (or plain: python tests/test_human56_fixes.py)
 """
@@ -33,6 +33,7 @@ from gary.race import Race  # noqa: E402
 from gary.races import can_hit  # noqa: E402
 
 M = 1440
+MEDIC = 34
 CORSAIR, HYDRA, OVERLORD, VESSEL, LURKER, MARINE, GOLIATH, MUTA, ZEALOT, SCOURGE, LING = 60, 38, 42, 9, 103, 0, 3, 43, 65, 47, 37
 
 
@@ -44,6 +45,10 @@ def test_can_hit_by_weapons():
     assert can_hit(MARINE, MUTA) and can_hit(MARINE, LING) and can_hit(GOLIATH, MUTA)
     assert not can_hit(ZEALOT, MUTA) and can_hit(ZEALOT, HYDRA)
     assert not can_hit(SCOURGE, LING) and can_hit(SCOURGE, MUTA)
+    # the Medic's fire and close in are its attack-move along with its Marines: never held (Task 31)
+    assert can_hit(MEDIC, LING) and can_hit(MEDIC, MUTA) and can_hit(MEDIC, LURKER)
+    for caster in (VESSEL, 84, 67, 11, 69, 46, 45):            # Vessel, Observer, High Templar, Dropship, Shuttle, Defiler, Queen
+        assert not can_hit(caster, LING) and not can_hit(caster, MUTA), caster
 
 
 def _roles(on: bool):
@@ -75,6 +80,9 @@ def test_no_fire_for_a_unit_that_cant_hit_them():
     assert [u["type"] for u in r._targets(by_tag)] == [HYDRA, OVERLORD] and r._hits(corsair, r._targets(by_tag))
     del by_tag[2]
     assert not r._hits(corsair, r._targets(by_tag))
+    medic = {"tag": 7, "type": MEDIC}
+    assert r._hits(medic, [{"type": LING}], "FIRE") and r._hits(medic, [{"type": MUTA}], "CLOSE_IN")
+    assert not r._hits({"tag": 8, "type": VESSEL}, [{"type": LING}], "FIRE")
     off, said = _roles(False)
     assert off._hits(corsair, hydras, "FIRE") and not said                        # (without the option: as before)
 
@@ -266,9 +274,20 @@ def test_no_late_score_when_hidden_started_or_not_goals():
         assert not log.rows
 
 
+def test_a_late_hydralisk_den_alone_scores_nothing():
+    """Task 31: PvZ's late trigger a Lurker or a Lurker Egg only (a Den after 10:00 started PREP_VS_DEN in 9 of 31
+    spire-first games of Task 30's guardrail)."""
+    with tempfile.TemporaryDirectory() as tmp, Trunks() as log:
+        t, _ = _late_trunk(Path(tmp))
+        t._late_sighting({"units": [{"owner": 1, "type": 135, "x": 0, "y": 0}, {"owner": 1, "type": HYDRA, "x": 0, "y": 0}]},
+                         _ctx(11 * M))
+        assert not log.rows and not t.late_scored and not t.state.active_directives
+
+
 def test_tvz_late_sighting_and_comsat_items():
     from gary.agent.manifests import manifest_of
     assert T.LATE_SIGHT[("T", "Z")] == {"PREP_VS_LURKER": (103, 97)}
+    assert T.LATE_SIGHT[("P", "Z")] == {"PREP_VS_DEN": (103, 97)}       # (no Hydralisk Den since gp0.42dev, Task 31)
     items = manifest_of("gt1dev")["trunk"]["items"]["PREP_VS_LURKER"]
     names = [n for n, _ in items]
     assert names.index("Academy") < names.index("Comsat Station") < names.index("Science Vessel")
@@ -281,7 +300,7 @@ def test_tvz_late_sighting_and_comsat_items():
 def test_dev_builds_take_the_fixes_and_the_gates_dont():
     from gary.agent.manifests import MANIFESTS
     gt, gp = MANIFESTS["gt1dev"], MANIFESTS["gp1dev"]
-    assert gt["version"] == "gt0.58dev" and gp["version"] == "gp0.41dev"
+    assert gt["version"] == "gt0.59dev" and gp["version"] == "gp0.42dev"
     assert gt["macro"]["trunk_hold"] and gp["macro"]["trunk_hold"]
     assert gt["trunk"]["late"] and gp["trunk"]["late"] and gt["trunk"]["retry"] and gp["trunk"]["retry"]
     assert gt["fight"]["roles"]["can_hit"] and gp["fight"]["roles"]["can_hit"]

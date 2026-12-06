@@ -357,8 +357,8 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
     decision when gas comes), and the dice's spending in the 60 s after a dropped trunk goal.
 - **The late sighting** (option `trunklate`, in gt1dev and gp1dev since gt0.58dev / gp0.41dev; `gary/agent/trunk.py`
   LATE_SIGHT, `_late_sighting`). After 10:00 (the plan belief's last sample) a goals directive not yet started is
-  scored once when Gary itself sees its tech's units (PvZ PREP_VS_DEN: a Lurker, a Lurker Egg or a Hydralisk Den;
-  TvZ PREP_VS_LURKER: a Lurker or a Lurker Egg): the tech read as certain at the table's last minute. A
+  scored once when Gary itself sees its tech's units (a Lurker or a Lurker Egg: PvZ PREP_VS_DEN, TvZ PREP_VS_LURKER;
+  PvZ's Hydralisk Den dropped at gp0.42dev, it started the directive in 9 of 31 spire-first games): the tech read as certain at the table's last minute. A
   `late_sighting` record is the branch_select's parent, so Coach Q2 and Q3 tell why.
   - Why scripted: the belief and the pros' tables stop at 10:00. Human game 6 (PvZ): the Lurkers came after 10:00 and
     PREP_VS_DEN never started, so no Observer came.

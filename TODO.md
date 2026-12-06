@@ -190,10 +190,9 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
   - the commit model sends air units toward the Zerg's side (overlord hunting, as the pros do); a Corsair group near
     Hydralisks is the army layer's choice, not the fight roles', and still happens;
   - the role datasets (data/interim/roles) are not on disk: the pros' role labels for Corsairs couldn't be checked.
-  - **The paired guardrails (Task 30, 2026-12-05, 128 games, docs/PROGRESS.md) caught two regressions, for the
-    user's call:** PvZ `trunklate` starts PREP_VS_DEN on a late Hydralisk Den in spire-first games (9 of 31; drop the
-    Den from LATE_SIGHT); TvZ `canhit` holds the Medics (Marines lost +30%, workers at 15:00 −3, critic −0.06; exempt
-    the Medic). Then the guardrail again (the TvZ critic's second 32 pairs, seeds 4008-4011).
+  - The paired guardrails (Task 30) caught two regressions, fixed at gt0.59dev / gp0.42dev (the Medic out of
+    `canhit`, PvZ's late trigger without the Den) and passed again on 64 games (Task 31, docs/PROGRESS.md). Open: TvZ's
+    bank at 15:00 by the arms' medians (+278 against a 150 bar; paired +5 [−406, +422]), for the user's call.
 - **The army (narrowed in round two):** no hold on the commit model's commitments (measured as not missing); the retreat
   hold (option `retreathold`) as a pipe fix: 16 games 2026-11-24, retreats made/asked 0.13 to 0.26 (the pros 0.78), as
   written, but the units no farther from the enemy 2 s later than without it (eval/retreat_gain.py); kept off, for the

@@ -76,7 +76,9 @@ EXIT = "every item had (started); no withdrawal in this version"
 # the belief's samples had ended and PREP_VS_DEN was never scored again): after LAST_S, a goals directive not started
 # is scored once on a direct sighting of its tech's units (race-keyed: enemy unit ids), the belief read as that tech
 # certain at the table's last minute; the sighting its own record ("late_sighting"), the parent of the score
-LATE_SIGHT = {("P", "Z"): {"PREP_VS_DEN": (103, 97, 135)},     # a Lurker, a Lurker Egg, a Hydralisk Den
+# (PvZ without the Hydralisk Den since gp0.42dev: a Den after 10:00 started PREP_VS_DEN in 9 of 31 spire-first games of
+# Task 30's guardrail, 7 of those Zergs never researching Lurker Aspect)
+LATE_SIGHT = {("P", "Z"): {"PREP_VS_DEN": (103, 97)},          # a Lurker, a Lurker Egg
               ("T", "Z"): {"PREP_VS_LURKER": (103, 97)}}       # a Lurker, a Lurker Egg
 
 

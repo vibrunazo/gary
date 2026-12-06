@@ -19,7 +19,7 @@ learned Zerg opponent (Gary-Z), a humanlikeness classifier as the anchor the lea
 on, the league itself, and RL on paired branches (a moment saved and played twice, both bots live).
 Where it stands (2026-11-23): one Gary for every race (the refactor, 2026-10-20), playing Terran as `gt1`
 (gt0.22), Zerg as `gz1` (gz0.15) and Protoss as `gp1` (gp0.16, crude); learning is trained and judged in `gt1dev`
-(gt0.58dev since 2026-12-05: the tactical intent layer, the TvZ trunk and the live human games' fixes folded in), `gp1dev` (gp0.41dev since 2026-12-05, with the PvZ trunk's goals and the same fixes) and `gz1dev` (gz0.32dev: one macro model per race now in both, with every matchup's styles, each matchup's fights by its own pros' role
+(gt0.59dev since 2026-12-05: the tactical intent layer, the TvZ trunk and the live human games' fixes folded in), `gp1dev` (gp0.42dev since 2026-12-05, with the PvZ trunk's goals and the same fixes) and `gz1dev` (gz0.32dev: one macro model per race now in both, with every matchup's styles, each matchup's fights by its own pros' role
 model, the Zerg's reading its own decision history), which run without the stop-gaps over the layers being learned (AGENTS.md), and gt1dev against
 gz1dev is the TvZ self-play pairing, balanced (each side wins or leads in 38% of 96 games). The one RL run
 that held, on the Terran's fight roles (rl1), was in gt1dev from gt0.6dev to gt0.35dev: gt0.36dev replaced it with
@@ -2308,6 +2308,41 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **The two guardrail regressions fixed: gt0.59dev and gp0.42dev, the guardrail again (2026-12-05; 64 games).**
+  - **Fixes:** `canhit` no longer holds the Medic (gary/races.py UNARMED without it: its fire and close in are the
+    attack-move that takes it along with its Marines, healing); `trunklate`'s PvZ trigger is a Lurker or a Lurker Egg
+    only, no Hydralisk Den (gary/agent/trunk.py LATE_SIGHT). Unit tests: tests/test_human56_fixes.py (the Medic never
+    held, the Vessel, Observer, High Templar, Dropship, Shuttle, Defiler and Queen still are; a late Den alone scores
+    nothing). gt1dev is gt0.59dev, gp1dev gp0.42dev; gt057dev and gp040dev (the controls) untouched by either fix.
+  - **Rounds:** GT331a `gt1dev` and GP331a `gp1dev`, 32 games each on Task 30's maps and seeds, paired against the
+    same controls GT330b and GP330b (played once, on disk). Task 30's bars, as written:
+
+    | Bar | TvZ GT331a − GT330b | PvZ GP331a − GP330b |
+    |---|---|---|
+    | 1. Paired, supply | −0.016 [−0.062, +0.031] ✓ | −0.008 [−0.055, +0.039] ✓ |
+    | 1. Paired, critic | −0.006 [−0.074, +0.063] ✓ (no second 32 needed) | +0.030 [−0.036, +0.106] ✓ |
+    | 2. Gap per window | none worse; all −0.017 [−0.043, +0.006] ✓ | none worse ✓ |
+    | 3.1 Trunk goals dropped / longest goal | 0 against 3; 45 s ✓ | 0 against 0; 29 s ✓ |
+    | 3.2 Macro decisions a minute at 10-20 | 18.36 against 18.93 (−3%) ✓ | 19.07 against 17.98 ✓ |
+    | 3.2 Bank at 15:00, median of each arm | 2,027 against 1,748: **+278, over the 150 bar** | 1,053 against 906 (+147) ✓ |
+    | 3.2 Bank at 15:00, paired | +5 [−406, +422], median pair −60 | +160 [−121, +465], median pair +20 |
+    | 3.2 Workers at 15:00 | 54 against 55; paired −1.2 [−3.8, +0.9] ✓ | 51.5 against 51.5 ✓ |
+    | 3.3 Spire-first starts | 6 / 19, of which 1 without Lurker Aspect researched by then (gt0.57dev 1 / 19) ✓ | 2 / 31 (6%), both after Lurker Aspect ✓ |
+    | 3.4 Medics, Marines | Medic fire/close in 33.5 a game against 36.1; Marines lost 43.2 against 39.5, paired +3.8 [−1.1, +8.8] (was 51.2) | — |
+    | 3.4 Others | Vessel fire/close in 0; Marine, Goliath, Tank, Vulture ≥ 80% ✓ | Zealot 82%, Dragoon, Archon ≥ 100%; Corsairs 9.4 a game ✓ |
+    | 3.5 Asks in a row | at most 2 ✓ | at most 4 ✓ |
+
+  - **The bank bar:** missed as written on the arms' medians (+278); paired game by game there is no inflation (mean
+    +5, the median pair −60), and the games where a trunk goal acted bank less than their pairs (−560 [−1,333, +261],
+    n 12). Read as the medians' spread across divergent games, not the fixes holding money; reported for the user's
+    call.
+  - **TvZ's spire-first starts:** 5 of the 6 were late sightings of real Lurkers or Eggs after the Zerg's Lurker Aspect
+    (8:49-10:09); the one other is the same belief start as gt0.57dev's (Colorless Fate 4004, 7:01).
+  - **The gate** (0 league games, runs/t31/suite.log): every unit test (tests/test_human56_fixes.py, test_pvz_trunk,
+    test_trunk_retry, test_trunk_faithful among them), smoke, Zerg smoke, pairs, live (test_live_strategy and
+    test_live_protoss included), parity unchanged, all 6 matchups for the default, dev (gt0.59dev, gp0.42dev), hands_b
+    and hands_c builds. tests/test_inputs.py fails on the same inputs as at 1e16db3 (Task 29), not this change's. gt1,
+    gz1, gp1 and gz1dev unchanged (the same manifest hashes).
 - **Task 29's fixes in paired guardrails: gt0.58dev and gp0.41dev against their pre-fix builds (2026-12-05; 128
   games).** The bars, written before the games:
   - **Arms** (each 8 ladder maps × seeds 4004-4007 = 32 games, 20 minutes, `--gg 0`, against gz1dev unforced):
