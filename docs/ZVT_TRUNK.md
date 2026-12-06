@@ -420,3 +420,157 @@ vultures 2. gz1dev's styles: 1 ×32, 0 ×16, 6 ×16.
    - until then it stays measured only.
 4. **Revisit own style when there are more games per style.** Styles 2 and 3 have 43 and 75 held-out Factory games.
    A shrunk style field (backoff to v1 under a minimum count per style) could keep the gain without the suppression.
+
+### 8.5 Step 2b: `PREP_VS_MECH` as goals, the bars written before the drills (2026-12-06)
+
+**The switch.** Option `trunkgoals` gives a Zerg build `PREP_VS_MECH` as the macro's goals: a Spire, then Scourge ×2,
+started when the pinned v1 table takes it. Its PvZ part (`PREP_VS_DEN`) is unchanged. The six builds' manifest hashes
+and tests/fixtures/parity.json are unchanged; gz1dev has no trunk.
+- tests/test_zvt_trunk.py checks that the switch is Zerg-only.
+
+**The styles, decorrelated.**
+- In league rounds both bots roll their style with `random.Random(seed)`. Seed 4002 or 4005 gives gt1dev style 3
+  (Factory and Starport) and gz1dev style 6 (lurker first): §8.1's correlation.
+- The roll depends on the seed only, so every map of a round with the same seeds rolls the same Zerg style.
+- In the drills gt1dev is told its plan (`told3` Factory and Starport, `told2` Factory and vultures, `told1` standard bio),
+  so the Zerg's style is independent of the Terran's.
+- With the runner's new `--map-seeds 1` (default 0, unchanged), each map gets its own seed. Seeds 4001-4016 roll
+  gz1dev's styles 0 ×4, 1 ×4, 6 ×2, 3 ×2, and 2, 4, 5 and 8 once each.
+
+**The rounds.** Headless, 12 minutes, `--gg 0`, `--maps ladder --map-seeds 1`, parallel 3. Each round runs a goals arm
+(`gz1dev+trunk+trunkgoals`) and an observe arm (`gz1dev+trunk`) on the same maps and seeds:
+
+| Round (goals / observe) | Terran | Seeds | Games |
+|---|---|---|---|
+| ZF337g / ZF337o | `gt1dev+told3` | 4001-4008 | 8 + 8 |
+| ZV337g / ZV337o | `gt1dev+told2` | 4009-4016 | 8 + 8 |
+| ZB337g / ZB337o (the bio guard) | `gt1dev+told1` | 4001-4016 (2 seeds a map) | 16 + 16 |
+
+64 games in all, read by eval/zvt_drills.py.
+
+**Definitions:**
+- A pair counts as **mech**, **Factory and Starport** or **bio** when the Terran's plan has that label in both arms. The
+  label comes from the v2 taxonomy (`terran_style`) on the replay's commands, not from the told style.
+- **Spire / Scourge by 10:00:** the first Spire placed and the first Scourge morphed, from the replay's commands, as the
+  pros' are counted. The pros' rates by 10:00 (§8.1):
+
+  | Terran's plan | Spire | Scourge |
+  |---|---|---|
+  | Factory and Starport | 86% | 61% |
+  | Factory and vultures | 97% | 58% |
+  | bio | 96% | 10% |
+
+**The bars (all must hold):**
+1. **The lift.** On Factory-and-Starport pairs, Scourge by 10:00 rises at least 25 points over observe, and reaches at
+   least 40% (gz1dev's baseline 7%, the pros' 61%). If there are fewer than 6 such pairs, the bar reads on all mech
+   pairs (pros 58-61%). Spire by 10:00 on mech pairs stays no more than 1 game below observe's.
+2. **No false rise on bio.** `PREP_VS_MECH` starts by 10:00 in at most 2 of the 16 bio goals games. Scourge by 10:00 on
+   bio pairs is no more than 2 games (12.5 points) above observe's.
+3. **The execution join (the goals arms, 32 games):**
+   - eval/trunk_join.py's gate-3 share (each item asked, started within 120 s, the game running on) is 95% or more;
+   - 0 silent drops;
+   - no goal item asked more than 3 times in a game (a retry stall);
+   - 0 broken gas holds: no item asked and not had for more than 90 s while the gas head keeps 0 workers on gas.
+4. **No economy or supply regression.** Goals minus observe, the paired median:
+   - bio: Drones at 8:00 and at 10:00 ≥ -2, supply used at 10:00 ≥ -4;
+   - mech: Drones at 10:00 ≥ -4 (a Spire and Scourge cost about two Drones' worth).
+
+**Reported, not judged:**
+- Spire and Scourge by 10:00 and their median times, by gz1dev's style (the observe arms: the measurement §8.4 asked
+  for);
+- the read's starts and when;
+- the backoff levels;
+- the results.
+- **Coach Q1-Q5** on at least 4 drill games (2 mech goals games with a start, 1 bio goals, 1 mech observe): plain
+  Terran wording and the goal items joined to their orders.
+
+**The size.** With 16 paired yes/no games, a two-sided 0.05 test at 80% power detects about 30 points. This is a drill
+for a severalfold move (7% toward 40%+), not a close call. If bar 1 lands within 5 points of its line, a second 16
+(seeds 4017-4032) is run before the verdict.
+
+**The decision rule.** `PREP_VS_MECH` goals fold into gz1dev (gz0.33dev, `+trunk+trunkgoals`) only if bars 1-4 all
+hold. Otherwise they stay opt-in (`gz1dev+trunk+trunkgoals`), with the failed bar and its cause written in §8.6.
+
+## 9. The early Zerg economy audit (Task 37 Part A; 0 games; eval/zvt_opening.py, runs/ceiling/zvt_opening.json)
+
+**The question.** In Steamhammer's B002, `gz1dev+trunk` went 0-8 with 6-13 Drones at 3:00 against Steamhammer's 11-16
+SCVs; one game had an Extractor at 2:04 on 8 Drones and then minutes of "Drone needs money".
+
+**The method.**
+- Each replay is re-simulated to 5:00 in OpenBW and sampled every second, the same way for Gary's games and the pros'.
+- Gary's games: B002's 8 ZvT games, read only, never trained on, plus gz1dev's 64 games against gt1dev (GT330b and
+  GT331a).
+- The pros: 215 TvZ Zergs, 20 per TvZ_Z plan style (0-10), from replays that play the same in OpenBW.
+- A Drone inside an Extractor isn't seen, by either side's count.
+
+**Drones** (medians):
+
+| | 1:00 | 2:00 | 3:00 | 4:00 | 5:00 |
+|---|---|---|---|---|---|
+| Pros, all styles (215) | 9 | 11 | 11 | 13 | 17 |
+| Pros, hatchery-first styles 0/1/4/6/8 | 9 | 11 | 12 | 14-15 | 16.5-21 |
+| Pros, pool-first styles 2/3/5/7 | 9 | 10-11 | 9-11 | 11-13 | 12-18.5 |
+| gz1dev against gt1dev (64) | 9 | 9 | 12 | 15 | 19 |
+| `gz1dev+trunk` against Steamhammer (B002, 8) | 9 | 8 | 11 | 13 | 13 |
+
+**The opening's firsts** (median time, and the Drones then):
+
+| | 2nd Overlord | 2nd Hatchery | Spawning Pool | Extractor |
+|---|---|---|---|---|
+| Pros, all | 1:23 (9) | 1:55 (11) | 1:59 (10) | 2:25 (10) |
+| Pros, style 0 | 1:23 (9) | 1:46 (11) | 2:05 (10) | 3:00 (11.5) |
+| gz1dev against gt1dev | 1:24 (9) | 1:40 (9) | 2:00 (8) | 2:11 (8) |
+
+To 3:00, against the pros' medians:
+- seconds supply-blocked with a larva free: 33.5 against 33;
+- larva-capped hatchery time: 0.1 against 0.0;
+- seconds with a larva, 50 minerals and supply free and no egg started: 61 against 48 (hatchery-first pros 53);
+- the mean bank at 1:00-3:00: 131 against 147.
+
+**The causes, separated:**
+1. **Not a worker gap at 3:00.** gz1dev's Drones at 3:00 match the pros' (12 against 11; B002 11). A Zerg has fewer
+   workers than a Terran at 3:00 by race: each building costs a Drone. The 5:00 gap is B002's alone (13, against 19 in
+   gz1dev's own games).
+2. **Style rolls: 2 of B002's 8.**
+   - k2 rolled style 7 and k5 style 2, both pool first. Each had 10 Drones at 3:00 (the pros of those styles 10.5-11).
+   - Beyond the style, both took gas at 1:09-1:12 (the pros of those styles 2:21-3:00), with the second Overlord at
+     1:57-2:00 (1:23-1:25) and the second Hatchery at 2:58-3:31 (2:18-2:31).
+   - The other six rolled hatchery-first styles: 0 ×5 and 4.
+3. **Input parity: not a cause.** tests/test_inputs.py (gt1dev and gz1dev, 107 moments) differs from the data by one
+   item at most to 5:00: a Drone walking to its building counted as that building, #67's hand-off lag
+   (runs/t37/probe_decided.py).
+   - A separate fault for #67: at 6:30-8:30 play counts 5-7 Hatcheries against the replay's 3-4 (the "decided" and
+     "own" inputs). Drones walked to Hatchery sites for more than a minute, with 4-7 fewer Drones counted. That is the
+     mid-game, not the opening.
+4. **Executor and larva: no starvation.**
+   - No larva cap, and the same supply block as the pros. The macro's waits to 3:00 were "needs money" 55-92 s, "no
+     larva" 14-42 s, "supply" 10-27 s, and a parked build's money 14-26 s.
+   - About 13 s more than the pros with a larva and 50 minerals unused.
+   - The build order is the macro model's own (decided "by dice" with the pros' odds; no executor stall):
+     - the second Hatchery on 9 Drones (the pros 11);
+     - the Pool on 8 (10);
+     - the first Extractor on 8 Drones or fewer by 2:30 in 44 of 70 hatchery-first games (63%), against 7 of 100
+       pros (7%).
+
+     It costs about 2 Drones at 2:00, back by 3:00 against gt1dev.
+5. **Early pressure: the 5:00 gap.** 3 of B002's 8 lost Drones to early pressure:
+   - k3 (BunkerNatural): 19 lost by 5:00, none left;
+   - k4 (BunkerNatural): 12 lost by 5:00. It had placed a Hatchery at 1:00 on 8 Drones, a Pool at 1:12 and an Extractor
+     at 1:25 on 6;
+   - k6 (BBS): 6 lost.
+
+   In k3 the Terran was at the natural at 2:32, and Gary-Z's alarm came on at 5:13, with the Drones gone and "couldn't
+   build Creep Colony".
+
+   The other five games were lost at 10:38-14:47, not to the opening.
+
+**The next fix, recommended (none made in Task 37; no stop-gap and no retraining):**
+1. **ZvT early-pressure defense** (the 5:00 gap and 3 of B002's 8 games):
+   - measure gz1dev's alarm and its Sunken against a Bunker at its natural or two-Barracks marines, on a told drill
+     (gt1dev style 4, two-Barracks marines), from the records, before any change;
+   - the alarm's start (2:40 after the Terran arrived) is the first thing to check.
+2. **The early Extractor:** a 0-game teacher-forced read of the Zerg macro model's Extractor odds at the pros' own 8-Drone
+   opening states, by style. If the model gives it there, the dataset's opening labels or inputs are the place to look;
+   if not, the play state differs.
+3. **#67's Hatchery transit** (the mid-game miscount above): the executor's walk to a Hatchery site, read from the
+   records.

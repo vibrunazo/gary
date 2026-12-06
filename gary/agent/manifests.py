@@ -1081,9 +1081,11 @@ OPTIONS = {
     "trunkcaps": lambda m: m.update(trunk={**(m.get("trunk") or trunk_for(m)), "caps": True}),
     # trunkgoals (docs/PVZ_TRUNK.md §9): the trunk with its observed directives as the macro's goals (PvZ's PREP_VS_DEN:
     # a Robotics Facility, an Observatory and an Observer when the pros' table takes it); the trunk itself if not on
-    # yet. TvZ's PREP_VS_MUTA has no items, so it stays a read
+    # yet. TvZ's PREP_VS_MUTA has no items, so it stays a read. A Zerg's: ZvT's PREP_VS_MECH too (a Spire and two Scourge,
+    # docs/ZVT_TRUNK.md §8.5; the other races' modes unchanged)
     "trunkgoals": lambda m: m.update(trunk={**(m.get("trunk") or trunk_for(m)),
-                                            "modes": {"PREP_VS_DEN": "goals"}}),
+                                            "modes": {"PREP_VS_DEN": "goals",
+                                                      **({"PREP_VS_MECH": "goals"} if m.get("race") == "Z" else {})}}),
     # trunkretry (docs/PVZ_TRUNK.md §11, gary/agent/trunk.py RETRY_WAITS): a goal item asked again with none kept waits
     # longer each time (30, 30, 60, 120 s) and is paused after 4 asks in a row, left to the build model; its buildings
     # kept off a spot where one failed and off a base's side where its worker was lost on the way (executor.py

@@ -152,6 +152,9 @@ def main() -> None:
     ap.add_argument("--maps", default="fixtures", help="fixtures (the three 1.16 maps), ladder (every current ladder map "
                     "written by ingest/ladder_maps.py) or ladder names, comma-separated (e.g. KnockOut,Attitude SE)")
     ap.add_argument("--first", type=int, default=101)
+    ap.add_argument("--map-seeds", type=int, default=0, choices=(0, 1),
+                    help="1: each map its own seeds (map i plays first + i*seeds on), so the bots' seeded style rolls "
+                         "differ by map (drills, docs/ZVT_TRUNK.md §8.5); 0, the default: every map the same seeds")
     ap.add_argument("--minutes", type=float, default=30)
     ap.add_argument("--gg", type=float, default=0.1, help="a side types gg when its critic's win odds stay at or under "
                     "this for a minute (issue #62, the user's call of 2026-11-18: as the pros leave); 0: every game to "
@@ -190,7 +193,8 @@ def main() -> None:
         return
     jobs = [(args.vs, name, path, s, args.minutes, out, args.pairs, args.incumbent, args.candidate, args.layer, args.zerg,
              args.gg)
-            for name, path in maps.items() for s in range(args.first, args.first + args.seeds)]
+            for i, (name, path) in enumerate(maps.items())
+            for s in range(args.first + i * args.seeds * args.map_seeds, args.first + i * args.seeds * args.map_seeds + args.seeds)]
     with ThreadPoolExecutor(args.parallel) as pool:
         games = list(monitor.track(pool.map(play, jobs), len(jobs), "games"))
     for g in games:

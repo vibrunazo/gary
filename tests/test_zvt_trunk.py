@@ -169,6 +169,14 @@ def test_coach_words_a_zerg_against_the_terran():
         C._table = old
 
 
+def test_trunkgoals_makes_mech_goals_for_a_zerg_only():
+    from gary.agent.manifests import manifest_of
+    z = manifest_of("gz1dev+trunk+trunkgoals")["trunk"]["modes"]
+    assert z.get("PREP_VS_MECH") == "goals" and z.get("PREP_VS_DEN") == "goals", z
+    assert "PREP_VS_MECH" not in manifest_of("gp1dev")["trunk"]["modes"]          # (gp1dev's carries trunkgoals)
+    assert (manifest_of("gz1dev+trunk").get("trunk") or {}).get("modes") is None    # (observe: trunk.py's MODES)
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):
