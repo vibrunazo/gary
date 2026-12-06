@@ -1698,9 +1698,15 @@ MANIFESTS["gt057dev"] = {**manifest_of("gt1+again+refresh+incontact+batch+groupi
 # its own Science Vessels followed them (14 a game in TvZ; 3-6% of fight moves landed on a unit, eval/pipe_table.py)
 # gz0.28dev (2026-11-18, the user's call): rates folded in: its fight roles drawn at the model's odds, the trainer's
 # weights out (eval/pipe_table.py: made against asked 0.77-1.07 with it, 0.27-0.53 without; RR274a, TD275a)
+# gz0.33dev (2026-12-06, docs/ZVT_TRUNK.md §8.6, every pre-written bar of §8.5 held): the ZvT trunk with PREP_VS_MECH as
+# goals (trunk+trunkgoals: a Spire, then Scourge x2, when the pinned v1 table takes it; the TvZ_Z V2 belief). Told-mech
+# drills (ZF337h/ZV337h against ZF337o/ZV337o): Scourge by 10:00 in Factory-and-Starport pairs 4 of 6 against 2 of 6,
+# all mech pairs 67% against 40%; bio (ZB337h/ZB337o) 2 starts in 16, Scourge +2 games; the join 16 of 16; Drones and
+# supply at 8:00 and 10:00 the same (paired medians 0)
 MANIFESTS["gz1dev"] = {**manifest_of("gz1+unscripted+eggs+allstyles+gaswaits+parkmany"
-                                     "+pvzroles+mirrorroles+ownhist+builtcount+pendown+tiles+place+transferahead+rates"),
-                       "version": "gz0.32dev"}
+                                     "+pvzroles+mirrorroles+ownhist+builtcount+pendown+tiles+place+transferahead+rates"
+                                     "+trunk+trunkgoals"),
+                       "version": "gz0.33dev"}
 
 # gp0.4dev: gp1 without the stop-gaps over its learned layers (unscripted: the hunt, a Pylon ahead of production) and
 # its army on control groups by type (grouping, as gt1dev's and gz1's): the Protoss's dev build, where its learning is

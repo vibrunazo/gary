@@ -574,3 +574,88 @@ To 3:00, against the pros' medians:
    if not, the play state differs.
 3. **#67's Hatchery transit** (the mid-game miscount above): the executor's walk to a Hatchery site, read from the
    records.
+
+### 8.6 Step 2b's results (96 games; eval/zvt_drills.py, runs/ceiling/zvt_drills.json)
+
+**Played as written in §8.5:** 64 games. The told plans held:
+- `told3` was labelled Factory and Starport in 6 pairs, Factory and vultures in 1, and standard bio in 1;
+- `told2` was Factory and vultures in all 8;
+- `told1` was standard bio in all 16.
+
+That makes 15 mech pairs, 6 of them Factory and Starport, and 16 bio pairs.
+
+**A pipe defect, found by the drill's own join check.**
+- In the first goals arms (ZF337g, ZV337g, ZB337g), the directive started 10 times. Each start asked only its Spire,
+  never its Scourge.
+- **The cause:** the trunk named a Zerg unit as a TRAIN. The Zerg executor morphs larva units (MORPH) and refused it
+  ("not a decision Gary-Z carries out", runs/t37/probe_goal.py).
+- Every Scourge in those games was the build model's own. A difference against observe came only from a Spire goal or
+  a different dice roll, not from the directive.
+- **The fix** (gary/agent/trunk.py, Zerg only; tests/test_zvt_trunk.py):
+  - a Zerg's larva and unit morphs are asked as MORPH, and its building morphs as BMORPH;
+  - a Zerg item that waits only for a larva stays the goal and waits, as the macro's own goals do.
+- The other races' items and waits are unchanged, and so are gp1dev's play and hash. The observe arms never ask a goal,
+  so they stand as played.
+- **The goals arms, played again:** ZF337h, ZV337h and ZB337h, on the same maps, seeds and opponents (32 games). The
+  bars below are read on them, unchanged.
+
+| Bar (§8.5, as written) | Goals | Observe | Held |
+|---|---|---|---|
+| 1. Scourge by 10:00, Factory-and-Starport pairs (6): ≥ +25 points and ≥ 40% | **4 of 6 (67%)** | 2 of 6 (33%) | yes (+33) |
+| 1. Spire by 10:00, mech pairs (15): no more than 1 game below | 12 of 15 (80%) | 11 of 15 (73%) | yes |
+| 2. Starts by 10:00 in the 16 bio goals games: ≤ 2 | 2 | — | yes, at the line |
+| 2. Scourge by 10:00, bio pairs: ≤ 2 games above | 3 of 16 | 1 of 16 | yes, at the line (+2) |
+| 3. trunk_join gate 3: ≥ 95% | 16 of 16 (Scourge 10, Spire 6) | — | yes |
+| 3. Silent drops / an item asked > 3 times / gas holds > 90 s | 0 / 0 (at most 2) / 0 | — | yes |
+| 4. Bio: Drones at 8:00 and 10:00 ≥ -2, supply at 10:00 ≥ -4 (paired medians) | 0, 0, 0 | — | yes |
+| 4. Mech: Drones at 10:00 ≥ -4 | 0 (supply at 10:00 in Factory-and-Starport pairs -1.8) | — | yes |
+
+**Notes on the bars:**
+- Bar 1 is 8 points over its line, so no second 16 was due (§8.5).
+- Across all 15 mech pairs, Scourge by 10:00 was 10 against 6 (67% against 40%; the pros 58-61%).
+- Where goals and observe differ, the Scourge was the trunk's own goal (the replay's first Scourge):
+  - KnockOut, Factory and Starport: 6:30, against none;
+  - Colorless Fate: 8:17, against 11:29;
+  - the told2 KnockOut and Fighting Spirit: 5:38 and 7:52, against none.
+
+**Reported, not judged:**
+- **Starts.** The trunk started in 7 of the 15 mech pairs (median 5:31; the same moments in both arms until the start).
+  - At 5:03-5:34 the cell was `belief=3|looked=0|a=1` (the pros 67% of 439 games).
+  - At 6:04-6:34 it was `belief=1-2|looked=0|a=0` (81% of 669-1761).
+  - Every start ended "completed" within 24-152 s.
+  - **The 2 bio starts** (Backrooms, Octagon, at 6:04) were at `belief=1|looked=0|a=0|b=0`. That cell is the pros' base
+    rate (81% of 1,761), above its low-belief contrast. The belief there was bio 52%, Factory and vultures 44%, and the
+    Terran's Factory came at about 6:30.
+- **Reads:** 876 at backoff level 0, 25 at level 1, 5 at level 2.
+- **gz1dev's own Spire and Scourge by 10:00, by style** (the observe arms, styles decorrelated). The Scourge gap sits in
+  the lurker and hydralisk styles (4, 5, 6, 8), with a late Spire or none; n is 1-4 a style.
+
+  | Style | Mech games | Spire | Scourge | Bio games | Spire | Scourge |
+  |---|---|---|---|---|---|---|
+  | 0 | 4 | 100% | 75% | 4 | 75% | 0% |
+  | 1 | 4 | 75% | 50% | 4 | 100% | 0% |
+  | 3 | 2 | 100% | 50% | 2 | 100% | 50% |
+  | 6 | 2 | 50% | 0% | 2 | 0% | 0% |
+  | 2, 4, 5, 8 | 1 each | 2 of 4 (2, 8) | 1 of 4 (2) | 1 each | 2 of 4 | 0 of 4 |
+
+- **Coach Q1-Q5** on 4 games (runs/t37/coach_*.txt):
+  - **ZF337h KnockOut, Q3 at 6:00:** "6:29: Scourge, chosen by the anti-mech read (67% of 439 pro games in that spot did
+    it) ... then started", with its chain to the 5:01 belief ("Factory play (vultures, or vultures and wraiths) rated
+    80%-100% likely, the Terran main not scouted, Spire built").
+  - **ZV337h Fighting Spirit** and **ZB337h Backrooms:** the same at 7:50 and 7:29. The bio game names the read's
+    20%-50% belief honestly.
+  - **ZF337o KnockOut** (observe): the read "watched only, the build model's own".
+  - The words are all Terran's. One slip was fixed: "a Engineering Bay" now reads "an".
+  - eval/trunk_join.py now reports a ZvT start against the Terran's Factory, no longer against a Zerg's Lurker Aspect.
+
+**Verdict: every bar of §8.5 held, so `PREP_VS_MECH` goals fold into gz1dev (gz0.33dev, `+trunk+trunkgoals`).**
+- gt1, gz1, gp1, gt1dev and gp1dev, and tests/fixtures/parity.json, are unchanged.
+- **The caveats, as measured:**
+  - 6 Factory-and-Starport pairs;
+  - the bio bars at their lines (2 false starts, each a Scourge pair at about 7:30);
+  - starts in only 7 of 15 mech pairs. The belief rarely sees the Terran main (looked=0 in every start), the scouting
+    limit of §8.1.
+- **Next:**
+  - the scouting that would let more mech games start;
+  - `PREP_VS_BIO` as measured (§8.4 point 3);
+  - B003's ZvT lane when the user calls for one.

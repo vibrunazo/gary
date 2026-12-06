@@ -19,7 +19,7 @@ learned Zerg opponent (Gary-Z), a humanlikeness classifier as the anchor the lea
 on, the league itself, and RL on paired branches (a moment saved and played twice, both bots live).
 Where it stands (2026-11-23): one Gary for every race (the refactor, 2026-10-20), playing Terran as `gt1`
 (gt0.22), Zerg as `gz1` (gz0.15) and Protoss as `gp1` (gp0.16, crude); learning is trained and judged in `gt1dev`
-(gt0.59dev since 2026-12-05: the tactical intent layer, the TvZ trunk and the live human games' fixes folded in), `gp1dev` (gp0.42dev since 2026-12-05, with the PvZ trunk's goals and the same fixes) and `gz1dev` (gz0.32dev: one macro model per race now in both, with every matchup's styles, each matchup's fights by its own pros' role
+(gt0.59dev since 2026-12-05: the tactical intent layer, the TvZ trunk and the live human games' fixes folded in), `gp1dev` (gp0.42dev since 2026-12-05, with the PvZ trunk's goals and the same fixes) and `gz1dev` (gz0.33dev since 2026-12-06 with the ZvT trunk's `PREP_VS_MECH` goals; gz0.32dev: one macro model per race now in both, with every matchup's styles, each matchup's fights by its own pros' role
 model, the Zerg's reading its own decision history), which run without the stop-gaps over the layers being learned (AGENTS.md), and gt1dev against
 gz1dev is the TvZ self-play pairing, balanced (each side wins or leads in 38% of 96 games). The one RL run
 that held, on the Terran's fight roles (rl1), was in gt1dev from gt0.6dev to gt0.35dev: gt0.36dev replaced it with
@@ -2308,6 +2308,30 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **ZvT Step 2b and the early Zerg economy audit (2026-12-06; docs/ZVT_TRUNK.md §8.5-§9; 96 games, 0 against
+  Steamhammer). gz1dev is gz0.33dev, with `PREP_VS_MECH` as goals (`+trunk+trunkgoals`).**
+  - **The audit (§9, eval/zvt_opening.py; 72 of Gary's games and 215 pros, re-simulated to 5:00).** gz1dev's Drones
+    at 3:00 match the pros' (12 against 11; B002's 11). B002's 5:00 gap (13 against gz1dev's own 19) has three parts:
+    - early-pressure Drone losses in 3 of its 8 games (BunkerNatural ×2, BBS; 19, 12 and 6 lost);
+    - two pool-first style rolls;
+    - an Extractor on 8 Drones or fewer, which the macro model chooses (63% of hatchery-first games, the pros 7%).
+
+    Not the cause: input parity (within one item to 5:00; a separate mid-game Hatchery miscount was found for #67),
+    larva, supply and the executor. No stop-gap, no retraining.
+  - **Step 2b (§8.5 bars, committed before the drills; §8.6 results).**
+    - Setup: styles decorrelated (gt1dev told its plan, `--map-seeds 1`); 16 told-mech and 16 bio pairs against
+      `gz1dev+trunk` observing.
+    - The drill's join check found the Zerg goal act wrong. Scourge was asked as a TRAIN, which the Zerg executor
+      refuses: 0 of 10 starts asked it. Fixed (MORPH and BMORPH for Zerg, and a larva wait kept as the goal), and the
+      goals arms were played again.
+    - Every bar held:
+      - Scourge by 10:00 in Factory-and-Starport pairs 4 of 6 against 2 of 6 (all mech 10 of 15 against 6);
+      - bio: 2 starts in 16 and Scourge +2 games, both at the line;
+      - the join 16 of 16, with no stalls or gas holds;
+      - Drones and supply the same.
+    - Coach reads the Scourge's chain in plain Terran words.
+    - gt1, gz1, gp1, gt1dev, gp1dev and parity.json are unchanged.
+    - Limit: starts in only 7 of 15 mech pairs (the belief never saw the Terran main).
 - **The contrast gate audit and an evidence-only early-pool alarm (2026-12-06; docs/DIRECTIVES.md §16-17; 0 + 48
   games). Nothing adopted: gt1dev, gp1dev and the playing builds are unchanged, and B003 was not played.**
   - **The contrast gate (§16.1, eval/contrast_audit.py):** four race-agnostic alternatives to the finest low-belief

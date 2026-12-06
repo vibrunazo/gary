@@ -83,6 +83,40 @@ def test_mech_is_observed_on_the_merged_tech():
         assert [r["transition"] for r in out if r["kind"] == "strategy_state"] == ["observe_off"]
 
 
+def test_mech_as_goals_starts_with_spire_and_two_scourge():
+    """Option trunkgoals on a Zerg (§8.5): the take starts PREP_VS_MECH with its items as the macro's goals."""
+    with tempfile.TemporaryDirectory() as tmp:
+        t = _trunk(Path(tmp))
+        t.modes = {"PREP_VS_MECH": "goals"}                  # (as Trunk.__init__ reads cfg "modes")
+        t.state, out = t.step_state(_belief(0.5, 0.35, 5 * M), t.state, _ctx(5 * M, {"Hatchery": 2}), None)
+        st = [r for r in out if r["kind"] == "strategy_state"]
+        assert st and st[0]["transition"] == "start" and st[0]["items"] == [["Spire", 1], ["Scourge", 2]], st
+        assert [d.id for d in t.state.active_directives] == ["PREP_VS_MECH"]
+
+
+def test_a_larva_unit_goal_waits_for_its_larva():
+    """§8.6: a Zerg directive's Scourge, waiting only for a larva, is asked as the goal (as the macro's own goals wait);
+    a wait for anything else is skipped, and another race's waits as before."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for race, why, asked in (("Z", "no larva", True), ("Z", "its Hydralisk Den is busy", False),
+                                 ("T", "no larva", False)):
+            t = _trunk(Path(tmp))
+            t.modes = {"PREP_VS_MECH": "goals"}
+            t.retry = False
+            t.state, _ = t.step_state(_belief(0.5, 0.35, 5 * M), t.state, _ctx(5 * M, {"Hatchery": 2}), None)
+            mac = NS(why_not=why, plan=lambda *a: {"kind": "wait"},
+                     count=lambda mine, uid: 1 if Z.names.get(uid) == "Spire" else 0)
+            t.g.macro = mac
+            t.g.race = Z if race == "Z" else Race.of("T")
+            t._ids = None
+            if race == "T":                                  # (the same item ids, under another race's letter)
+                t.g.race = NS(letter="T", names=Z.names, tech_names=Z.tech_names)
+            goal = t.next_goal({"frame": 5 * M}, [], [], {})
+            assert (goal is not None and goal["name"] == "Scourge (PREP_VS_MECH)") == asked, (race, why, goal)
+            if race == "Z" and asked:                       # (morphed from a larva: the act the Zerg executor takes)
+                assert (goal["act"], goal["id"]) == (T.MORPH, IDS["Scourge"]) and t._item("Spire") == (T.BUILD, IDS["Spire"])
+
+
 def test_zerg_items_counted_as_the_pros_are():
     """A Scourge pair still in its egg (the executor's own morph order), a Spire under a Greater Spire, a Lair under a
     Hive; a Hatchery not counted twice (the executor's count has its Lairs and Hives); an item once had kept."""
@@ -174,7 +208,8 @@ def test_trunkgoals_makes_mech_goals_for_a_zerg_only():
     z = manifest_of("gz1dev+trunk+trunkgoals")["trunk"]["modes"]
     assert z.get("PREP_VS_MECH") == "goals" and z.get("PREP_VS_DEN") == "goals", z
     assert "PREP_VS_MECH" not in manifest_of("gp1dev")["trunk"]["modes"]          # (gp1dev's carries trunkgoals)
-    assert (manifest_of("gz1dev+trunk").get("trunk") or {}).get("modes") is None    # (observe: trunk.py's MODES)
+    assert manifest_of("gz1dev")["trunk"]["modes"] == z and manifest_of("gz1dev")["version"] == "gz0.33dev"   # (§8.6)
+    assert manifest_of("gz1").get("trunk") is None
 
 
 if __name__ == "__main__":

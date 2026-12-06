@@ -59,7 +59,7 @@ RETRY_WAITS = (30 * 24, 30 * 24, 60 * 24, 120 * 24)
 RETRY_ASKS = 4
 LOOK_EVERY = 48                              # frames between the trunk's own sighting looks (without scansample's)
 SCAN_LASTS = 7 * 24                          # frames a scan's point is an eye (ingest/sighting_dataset.py's)
-TRAIN, BUILD, RESEARCH = 0, 3, 4             # the macro's acts (gary/agent/macro.py)
+TRAIN, MORPH, BMORPH, BUILD, RESEARCH = 0, 1, 2, 3, 4   # the macro's acts (gary/agent/macro.py)
 DIRECTIVES = {
     ("T", "Z"): {"PREP_VS_LURKER": (("Factory", 1), ("Machine Shop", 1), ("Siege Mode", 1),
                                     ("Siege Tank", 2), ("Starport", 1), ("Control Tower", 1),
@@ -276,6 +276,12 @@ class Trunk:
         uid = self._ids["unit"].get(name)
         if uid is None:
             return None
+        if race.letter == "Z":                    # (a Zerg morphs its units, from a larva or another unit, and its
+            from gary import zerg as Z            # Lair, Greater Spire and colonies from a building: as TRAIN the Zerg
+            if uid in Z.BUILDING_MORPH:           # executor refused ZvT's Scourge in every start, docs/ZVT_TRUNK.md §8.6)
+                return BMORPH, uid
+            if uid in Z.FROM_LARVA or uid in Z.UNIT_MORPH:
+                return MORPH, uid
         return (BUILD if is_building(uid) else TRAIN), uid
 
     def _have(self, act: int, uid: int, mine: list[dict]) -> int:
@@ -478,7 +484,12 @@ class Trunk:
                 elif f - self.asked.get(item, -ASK_AGAIN) < ASK_AGAIN:
                     continue
                 plan = mac.plan(*item, obs, mine, done, me)
-                if not isinstance(plan, dict) or plan.get("kind") == "wait":
+                if not isinstance(plan, dict):
+                    continue
+                if plan.get("kind") == "wait" and not (g.race.letter == "Z" and mac.why_not == "no larva"):
+                    # (a Zerg's larva unit is the goal waiting for its larva, as the macro's own goals wait: skipped
+                    # instead, the dice's goals held every larva and ZvT's Scourge was asked in 0 of 10 starts,
+                    # docs/ZVT_TRUNK.md §8.6; the other races' waits as before)
                     continue
                 if self.retry:
                     self._retry_ask(d, item, have, f)

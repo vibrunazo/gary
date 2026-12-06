@@ -179,18 +179,22 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
   (it sees the Spire half as often, twice as late), then `PREP_VS_DEN` in observe mode, an "enemy hydralisks seen"
   field checked first; no anti-mutalisk directive (base rate). Follow-up: the Terran building sight radii (9 against
   the game's 8 or 10) with a TvZ_T refit (the Zerg's were fixed 2026-12-05 in ZvT Step 1).
-- **The trunk's third race, ZvT Zerg (docs/ZVT_TRUNK.md):** Step 1 offline done 2026-12-05. Step 2a done 2026-12-06
-  (§8).
+- **The trunk's third race, ZvT Zerg (docs/ZVT_TRUNK.md):** Step 1 offline done 2026-12-05. Steps 2a and 2b done
+  2026-12-06 (§8): `PREP_VS_MECH` as goals in gz1dev since gz0.33dev.
   - Done: the data, the Zerg sight radii, the TvZ_Z V2 belief, scouting, the pros' choices, the ceiling audit.
   - Step 2a:
     - gz1dev's games read offline: Scourge against Factory and Starport 7% against the pros' 61%, Lurkers against bio
       23% against 70%;
     - own style rejected by its per-style bar, so `PREP_VS_MECH` is pinned on v1;
     - `gz1dev+trunk` observes it (opt-in; the default and dev builds unchanged).
-  - **Step 2b, waiting on the user (§8.4):**
-    - decorrelate the bots' style rolls in drills (gz1dev's mech games were all style 6);
-    - then `PREP_VS_MECH` as goals on told-mech drills (gt1dev styles 2/3), paired with observe.
+  - Step 2b (§8.5-8.6), with the bars written first:
+    - styles decorrelated (gt1dev told its plan; `eval/league.py --map-seeds 1`);
+    - 96 drill games: Scourge by 10:00 in Factory-and-Starport pairs 4 of 6 against 2 of 6;
+    - bio at its bars (2 starts in 16);
+    - the join 16 of 16, after fixing the Zerg goal act (MORPH, not TRAIN);
+    - folded in.
   - Open:
+    - starts in only 7 of 15 mech pairs: the belief never saw the Terran main (looked=0), so scouting comes first;
     - `PREP_VS_BIO` (under the contrast bar);
     - a shrunk own-style field once there are more games per style;
     - an army-sighting field for the TvZ_Z tables;
@@ -209,7 +213,13 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
          start (`seenalarm`, docs/DIRECTIVES.md §17.1) held the drill but failed two bars, so it is not adopted. Next,
          under a new bar: a pool with one Hatchery seen, an earlier scout on four-player maps, and a Protoss posture
          for a seen pool (B002 PvZ k7);
-      2. gz1dev out-droned in ZvT (8 of 8);
+      2. gz1dev out-droned in ZvT (8 of 8). Audited (docs/ZVT_TRUNK.md §9, Task 37), 0 games:
+         - at 3:00 its Drones match the pros' (12 against 11);
+         - B002's 5:00 gap is early-pressure losses (3 of 8: BunkerNatural ×2, BBS);
+         - two pool-first rolls;
+         - an Extractor on 8 Drones or fewer, which the macro model chooses in 63% of games (the pros 7%).
+
+         Next: a told two-Barracks drill reading gz1dev's alarm, and a teacher-forced check of the Extractor odds;
       3. no main scouting, and the belief defaulting to "spire first" with no zergling-pressure read;
       4. the contrast gate holding `PREP_VS_LURKER` and `PREP_VS_DEN` at P_pro 0.82-0.84: audited (§16.1), and no
          race-agnostic rule passes. That cell needs more evidence (blind spot 3), not a looser gate;

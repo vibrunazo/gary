@@ -538,7 +538,7 @@ def q2(g: Game, minute: float) -> Answer:
             for t in ([r["type"]] if r.get("type") else [t for t in r["types"] if t in tech_seen]):
                 firsts.setdefault(t, r)
         if firsts:
-            a.say("What Gary had seen: " + "; ".join(f"a {t} at {clock(r['f'])} "
+            a.say("What Gary had seen: " + "; ".join(f"{'an' if t[:1] in 'AEIOU' else 'a'} {t} at {clock(r['f'])} "
                                                      + ("at a base" if str(r.get("near", "")).startswith("base") else
                                                         "out on the map")
                                                      for t, r in firsts.items()) + ".", *firsts.values())

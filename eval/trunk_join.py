@@ -76,13 +76,18 @@ def main() -> None:
                         card_out["not ordered in 120 s"] += 1
             if not any(r.get("kind") == "strategy_state" and r.get("transition") == "start" for r in rows):
                 continue
-            Z = items_of(rec.replace(".records.jsonl", ".rep"))["Z"]
+            its = items_of(rec.replace(".records.jsonl", ".rep"))
+            Z, T = its.get("Z", {}), its.get("T", {})
             for st in (r for r in rows if r.get("kind") == "strategy_state" and r.get("transition") == "start"):
                 t = secs(st["f"])                       # (the replay items' clock: 42 ms a frame, not frame / 24)
-                truth = min(Z.get("Lurker Aspect", 1e9), max(Z.get("Hydralisk Den", 1e9), Z.get("Lair", 1e9))) <= t
+                if args.side == "Z":                    # (ZvT's PREP_VS_MECH: the Terran's Factory, its tech)
+                    truth, key, first = T.get("Factory", 1e9) <= t, "Factory", T.get("Factory")
+                else:
+                    truth = min(Z.get("Lurker Aspect", 1e9), max(Z.get("Hydralisk Den", 1e9), Z.get("Lair", 1e9))) <= t
+                    key, first = "Lurker Aspect", Z.get("Lurker Aspect")
                 ended = next((e for e in kids[st["id"]] if e.get("kind") == "strategy_state"), None)
                 sel = by_id.get(st.get("parent"), {})
-                starts.append((rnd, game, st["directive"], t, truth, Z.get("Lurker Aspect"), sel.get("p_pro"),
+                starts.append((rnd, game, st["directive"], t, truth, f"{key} {first}", sel.get("p_pro"),
                                sel.get("n"), sel.get("cell"), ended["after_s"] if ended else None))
                 decs = [d for d in kids[st["id"]] if d.get("kind") == "decision"]
                 first = {}
@@ -101,11 +106,11 @@ def main() -> None:
                     by_item[item][out] += 1
     print(f"directive starts: {len(starts)}")
     for rnd, game, d, t, truth, la, p, n, cell, after in starts:
-        print(f"  {rnd} {game}: {d} at {int(t) // 60}:{int(t) % 60:02d} (P_pro {p}, n {n}, {cell}); the lurker tech by "
-              f"then {'yes' if truth else 'NO (a false start)'}, Lurker Aspect {la}; ended {after} s after"
+        print(f"  {rnd} {game}: {d} at {int(t) // 60}:{int(t) % 60:02d} (P_pro {p}, n {n}, {cell}); the enemy's tech by "
+              f"then {'yes' if truth else 'NO (a false start)'}, {la}; ended {after} s after"
               if after is not None else
-              f"  {rnd} {game}: {d} at {int(t) // 60}:{int(t) % 60:02d} (P_pro {p}, n {n}, {cell}); the lurker tech by "
-              f"then {'yes' if truth else 'NO (a false start)'}, Lurker Aspect {la}; not ended")
+              f"  {rnd} {game}: {d} at {int(t) // 60}:{int(t) % 60:02d} (P_pro {p}, n {n}, {cell}); the enemy's tech by "
+              f"then {'yes' if truth else 'NO (a false start)'}, {la}; not ended")
     n_items = sum(item_out.values())
     print(f"per item ({n_items}): " + ", ".join(f"{k} {v}" for k, v in item_out.most_common()))
     for item, c in by_item.items():
