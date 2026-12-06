@@ -39,7 +39,11 @@ SIGHT = {0: 7, 1: 9, 2: 8, 3: 8, 5: 10, 30: 10, 7: 7, 8: 7, 9: 10, 11: 8, 12: 11
          106: 10, 124: 11, 131: 9, 132: 10, 133: 11, 154: 11, 156: 8, 162: 11, 144: 10, 146: 10,
          # the Protoss buildings at Brood War's 10 (they fell to BUILDING_SIGHT's 9 until 2026-12-03, docs/PVZ_TRUNK.md)
          155: 10, 157: 10, 159: 10, 160: 10, 163: 10, 164: 10, 165: 10, 166: 10, 167: 10, 169: 10, 170: 10, 171: 10,
-         172: 10}
+         172: 10,
+         # the Zerg's at Brood War's (units.dat; docs/ZVT_TRUNK.md §1): the tech buildings 8, a Creep Colony 10, an
+         # Extractor 7, a Broodling / an Infested Terran 5, a Cocoon 4. Only the player's own eyes take SIGHT, so the
+         # Terran's and the Protoss' states (TvZ_T, PvZ_P) are unchanged; the Terran buildings' own gaps stay (TvZ_T V2)
+         40: 5, 50: 5, 59: 4, 134: 8, 135: 8, 136: 8, 137: 8, 138: 8, 139: 8, 140: 8, 141: 8, 142: 8, 143: 10, 149: 7}
 DEFAULT_SIGHT, BUILDING_SIGHT = 7, 9
 RECENT = 180                  # s: the other regions looked at within this
 CAP = 600                     # s: since a look, at most (never: CAP)

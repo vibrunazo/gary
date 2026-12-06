@@ -62,7 +62,10 @@ ENEMY_FIRST = {"Z": {"lair": 132, "den": 135, "spire": 141}, "T": {"factory": 11
                "P": {"robotics": 155, "citadel": 163, "stargate": 167}}
 OWN_NAMED = {"T": {"workers": 7, "command centers": 106, "barracks": 111, "factories": 113, "starports": 114,
                    "engineering bays": 122, "turrets": 124, "bunkers": 125, "marines": 0, "tanks": 5},
-             "Z": {"workers": 41, "hatcheries": 131, "lairs": 132, "spires": 141, "dens": 135, "zerglings": 37},
+             # (the Zerg's static defense and first answers added 2026-12-05, docs/ZVT_TRUNK.md: the Zerg as the player)
+             "Z": {"workers": 41, "hatcheries": 131, "lairs": 132, "spires": 141, "dens": 135, "zerglings": 37,
+                   "evolution chambers": 139, "creep colonies": 143, "sunkens": 146, "spores": 144, "hydralisks": 38,
+                   "mutalisks": 43},
              "P": {"workers": 64, "nexuses": 154, "gateways": 160, "cannons": 162, "zealots": 65, "dragoons": 66}}
 
 

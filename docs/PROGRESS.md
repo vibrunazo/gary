@@ -2308,6 +2308,36 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **The trunk's third race, ZvT Zerg, Step 1 offline (2026-12-05; 0 games; docs/ZVT_TRUNK.md).**
+  - **Data:**
+    - every modern TvZ game already had the detected view (2,426), so nothing was rebuilt;
+    - 15 Zerg sight radii fixed to Brood War's (tech buildings 8, Creep Colony 10, Extractor 7, Broodling and
+      Infested Terran 5, Cocoon 4); the Terran's gaps were left for a TvZ_T refit;
+    - the PvZ_P and TvZ_T states are unchanged (150 games each rebuilt, 0 samples differ);
+    - sighting states for 2,424 games. The Zerg pros know the Terran's main at 4:00 in 30% of games (the Terran
+      pros: 76%), and only 23-29% on 4-player maps.
+  - **The belief** (TvZ_Z V2, cross-fitted, not pinned): the Brier against the floor is -0.185 / -0.427 / -0.478 at
+    4:00 / 6:00 / 8:00, ECE 0.008-0.013. The Terran's plan shows in its army in the field (Medics, Vultures, Wraiths),
+    so unlooked it is not at the base rate: top-1 right 95% at 6:00, calibrated. Plans: bio 64%, Factory and vultures
+    22%, Factory and Starport 13%, two-Barracks 1%.
+  - **Scouting:** gz1dev sees the Terran's tech about as the pros do (Factory by 8:00 39% / 42%, Starport 40% / 30%,
+    Wraiths 88% / 82%), mostly with Mutalisks.
+  - **The pros' choices:**
+    - no candidate passed every bar on one plan;
+    - Spire, Mutalisks, Sunkens and a third Hatchery are base rate;
+    - Lurker Aspect against bio: taken 95%, false starts 9.2%, but P_pro 0.40 against 0.32 (+0.08, under 0.10);
+    - Scourge against the two Factory plans merged (exploratory): taken 68%, false starts 2.6%, +0.15;
+    - Spores against Wraiths: rare (19% of Factory-and-Starport games), and the table can't take it.
+
+    `PREP_VS_MECH` and `PREP_VS_BIO` are in BRANCHES_BY[("TvZ","Z")], measured, not wired. TvZ_T's and PvZ_P's
+    tables rebuild cell-identical.
+  - **The ceiling audit:**
+    - the gaps are 0.165 and 0.142 nats (AUC +0.10 / +0.14);
+    - both are closed cleanly by two facts: own style and time (55%), own style and own Drones (53%);
+    - no discovery.
+  - **gz1dev's stop-gaps:** it has no plan read, and the trunk would replace none of them, only add goals.
+  - Step 2 proposal (§7): read gz1dev's own games offline, then the own-style field, then `PREP_VS_MECH` in observe
+    mode. Nothing wired; parity unchanged; the unit tests, smoke, zerg smoke and matchups pass.
 - **The two guardrail regressions fixed: gt0.59dev and gp0.42dev, the guardrail again (2026-12-05; 64 games).**
   - **Fixes:** `canhit` no longer holds the Medic (gary/races.py UNARMED without it: its fire and close in are the
     attack-move that takes it along with its Marines, healing); `trunklate`'s PvZ trigger is a Lurker or a Lurker Egg

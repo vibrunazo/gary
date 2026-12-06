@@ -46,12 +46,26 @@ CANDIDATES = {
         "citadel, zealot speed": {"kind": "chains", "chains": (("Citadel of Adun", "Leg Enhancement (Zealot Speed)"),)},
         "stargate, air weapons": {"kind": "chains", "chains": (("Stargate", "Protoss Air Weapons"),)},
     },
+    # (2026-12-05, docs/ZVT_TRUNK.md §4: the Zerg's reactions to the Terran's four plans; "Hatchery #2": the second
+    # ordered, the third with the starting one)
+    ("TvZ", "Z"): {
+        "hydralisk den, hydralisk": {"kind": "chains", "chains": (("Hydralisk Den", "Hydralisk"),), "raw": ("Hydralisk",)},
+        "hydralisk den, lurker aspect": {"kind": "chains", "chains": (("Hydralisk Den", "Lurker Aspect"),)},
+        "spire, mutalisk": {"kind": "chains", "chains": (("Spire", "Mutalisk"),), "raw": ("Mutalisk",)},
+        "spire, scourge": {"kind": "chains", "chains": (("Spire", "Scourge"),), "raw": ("Scourge",)},
+        "evolution chamber, spore colony": {"kind": "chains", "chains": (("Evolution Chamber", "Spore Colony"),)},
+        "creep colony, sunken colony": {"kind": "chains", "chains": (("Creep Colony", "Sunken Colony"),)},
+        "third hatchery": {"kind": "chains", "chains": (("Hatchery #2",),)},
+    },
     ("TvZ", "T"): {                    # (the first matchup's two, for a check against its pinned tables)
         "PREP_VS_LURKER": None, "PREP_VS_MUTA": None,
     },
 }
 TECH_BUILDING = {"spire first": "Spire", "hydralisks": "Hydralisk Den", "lurker first": "Hydralisk Den",
-                 "zergling pressure": "Spawning Pool"}
+                 "zergling pressure": "Spawning Pool",
+                 # (the Terran's plans, taxonomy v2 TvZ_T: the building each shows first)
+                 "standard bio": "Academy", "Factory and vultures": "Factory", "Factory and Starport": "Starport",
+                 "two-Barracks marines": "Barracks"}
 NEAR_LINE = 10 * 32
 
 
@@ -182,7 +196,8 @@ def main() -> None:
     # each candidate's items by +150 s / +300 s from the enemy's tech building's start, by plan
     timing = defaultdict(lambda: defaultdict(list))
     items = sorted({it for c in cands.values() if c.get("kind") == "chains" for ch in c["chains"] for it in ch}
-                   | {c["ring"]["first"] for c in cands.values() if c.get("kind") == "ring"} | {"Photon Cannon"})
+                   | {c["ring"]["first"] for c in cands.values() if c.get("kind") == "ring"}
+                   | ({"Photon Cannon"} if args.race == "P" else set()))
     geo = {}
     for rel, plan in plan_of.items():
         if rel not in rows or rel not in opp or plan == "other":
@@ -194,7 +209,9 @@ def main() -> None:
         mine = [it for it in rows[rel]["items"] if it.get("conf") in ("confirmed", "ordered")]
         tr = trained.get(rel, {})
         for item in items:
-            fr = sorted([it["frame"] for it in mine if it["name"] == item] + ([tr[item]] if item in tr else []))
+            base, _, k = item.partition(" #")                     # ("<name> #k": the k-th of that name)
+            fr = sorted([it["frame"] for it in mine if it["name"] == base] + ([tr[item]] if item in tr else []))
+            fr = fr[int(k) - 1:int(k)] if k else fr
             for w in (150, 300):
                 timing[plan][f"{item} by +{w}s"].append(sum(1 for x in fr if x <= t0 + 24 * w) if item == "Photon Cannon"
                                                        else float(any(x <= t0 + 24 * w for x in fr)))

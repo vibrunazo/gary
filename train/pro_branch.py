@@ -89,6 +89,16 @@ BRANCHES_BY = {
         "PREP_VS_DEN": {"tech": "lurker first+hydralisks", "kind": "chains", "raw": ("Observer",),
                         "chains": (("Robotics Facility", "Observatory", "Observer"),)},
     },
+    # (2026-12-05, docs/ZVT_TRUNK.md §4: measured offline, not wired) the Zerg against the Terran's plans. No candidate
+    # passed every bar on one plan. PREP_VS_MECH: the Spire then Scourge against either Factory plan (merged,
+    # exploratory: taken in 68% of 849 games, 2.6% false starts, P_pro 0.46 / 0.31). PREP_VS_BIO: the Den then
+    # Lurker Aspect against standard bio (the rule's own plan: taken 95%, false starts 9.2%, P_pro 0.40 / 0.32, under
+    # the 0.10 contrast)
+    ("TvZ", "Z"): {
+        "PREP_VS_MECH": {"tech": "Factory and vultures+Factory and Starport", "kind": "chains", "raw": ("Scourge",),
+                         "chains": (("Spire", "Scourge"),)},
+        "PREP_VS_BIO": {"tech": "standard bio", "kind": "chains", "chains": (("Hydralisk Den", "Lurker Aspect"),)},
+    },
 }
 
 
@@ -118,6 +128,13 @@ def game_state(r: dict, spec: dict) -> dict:
         n = rename.get(it["name"])
         if n is not None and n not in raw and n not in have:
             have[n] = it["frame"]
+    # (an item "<name> #k": the k-th of that name, by its frame; TvZ_Z's "Hatchery #2", the third hatchery with the
+    # starting one, 2026-12-05 docs/ZVT_TRUNK.md)
+    for n in {n for ch in spec["chains"] for n in ch if " #" in n}:
+        base, k = n.rsplit(" #", 1)
+        frames = sorted(it["frame"] for it in r["items"] if it["name"] == base)
+        if len(frames) >= int(k):
+            have[n] = frames[int(k) - 1]
     return {"have": have}
 
 
@@ -127,8 +144,8 @@ def ring_labels(rg: dict) -> tuple:
 
 
 def first_trains(job):
-    """The player's first Train command of each named unit (frame) from the raw commands: {name: frame}, or None if
-    unreadable."""
+    """The player's first Train command (a Zerg's: Unit Morph, from a larva or a Hydralisk) of each named unit (frame)
+    from the raw commands: {name: frame}, or None if unreadable."""
     rel, sha1, name, units = job
     from cmdcache import F, N, P, T, load_game
     from inventory import data_root, find_screp
@@ -139,7 +156,7 @@ def first_trains(job):
     pid = next((p["id"] for p in game["players"] if p["name"] == name and not p["observer"]), None)
     out = {}
     for c in game["cmds"]:
-        if c[P] == pid and c[T] == "Train" and c[N] in units and c[N] not in out:
+        if c[P] == pid and c[T] in ("Train", "Unit Morph") and c[N] in units and c[N] not in out:
             out[c[N]] = c[F]
     return out
 

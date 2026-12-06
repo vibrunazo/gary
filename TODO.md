@@ -177,8 +177,16 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
   main tiles (Backrooms 4008), the commit question's timing (Coach Q5's supply wording fixed 2026-12-05, gp0.41dev). Step 2's
   original plan: gp1dev's scouting
   (it sees the Spire half as often, twice as late), then `PREP_VS_DEN` in observe mode, an "enemy hydralisks seen"
-  field checked first; no anti-mutalisk directive (base rate). Follow-up: the Terran and Zerg building sight radii
-  (9 against the game's 10) with a TvZ refit.
+  field checked first; no anti-mutalisk directive (base rate). Follow-up: the Terran building sight radii (9 against
+  the game's 8 or 10) with a TvZ_T refit (the Zerg's were fixed 2026-12-05 in ZvT Step 1).
+- **The trunk's third race, ZvT Zerg (docs/ZVT_TRUNK.md):** Step 1 offline done 2026-12-05.
+  - Done: the data, the Zerg sight radii, the TvZ_Z V2 belief (passing Gate 1, strong because the Terran's plan shows
+    in its army), scouting (gz1dev is about the pros'), the pros' choices and the ceiling audit.
+  - `PREP_VS_MECH` (Scourge against either Factory plan, exploratory) and `PREP_VS_BIO` (Lurker Aspect against bio,
+    under the contrast bar) are measured, not wired.
+  - The audit's gaps are closed by own style plus time or Drones.
+  - Step 2 waits on the user (§7): gz1dev's games read offline, then the own-style field, then `PREP_VS_MECH`
+    observed in an opt-in `gz1dev+trunk`.
 - **The live human games 5 and 6 (2026-12-05, docs/PROGRESS.md; gt0.58dev, gp0.41dev):** done: the Protoss's
   unpowered build spots live (`livepower`), no fire for units that can't hit the enemy (`canhit`), a trunk goal's money
   kept and held (`trunkhold`), a late Lurker sighting scoring the anti-lurker directives (`trunklate`), an Academy and

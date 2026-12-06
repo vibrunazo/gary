@@ -99,6 +99,73 @@ def test_tech_sighting_first_frames():
     assert f["Spire"] == (48, 96) and f["Lurker"] == (None, None)
 
 
+def test_tech_sighting_a_second_command_center():
+    """TvZ_Z (docs/ZVT_TRUNK.md): a (type, k) stands once k stood and is seen at the first sight since."""
+    from eval.tech_sighting import _firsts
+    frames = np.arange(1, 7) * 24
+    true = np.zeros((6, 228), int)
+    seen = np.zeros((6, 228), int)
+    true[:, 106] = 1
+    true[3:, 106] = 2                                   # the second from the fourth row
+    seen[1, 106] = seen[4, 106] = 1                     # the main's seen in the second, a CC again in the fifth
+    true[2:, 113] = 1
+    f = _firsts(frames, true, seen, "T")
+    assert f["Command Center #2"] == (96, 120) and f["Factory"] == (72, None)
+
+
+def test_the_zerg_s_branches_against_the_terran():
+    """TvZ_Z's two (docs/ZVT_TRUNK.md §4, measured, not wired): the Scourge from the raw Unit Morphs, the TvZ_T and
+    PvZ_P branches as they were."""
+    zvt = pb.branches("TvZ", "Z")
+    assert set(zvt) == {"PREP_VS_MECH", "PREP_VS_BIO"}
+    assert pb.is_tech("Factory and Starport", zvt["PREP_VS_MECH"]["tech"]) and not pb.is_tech("standard bio", zvt["PREP_VS_MECH"]["tech"])
+    assert zvt["PREP_VS_BIO"]["chains"] == (("Hydralisk Den", "Lurker Aspect"),)
+    row = {"items": [{"name": "Spire", "frame": 5 * M}, {"name": "Scourge", "frame": 6 * M},
+                     {"name": "Hydralisk Den", "frame": 7 * M}, {"name": "Lurker Aspect", "frame": 8 * M}]}
+    st = pb.game_state(row, zvt["PREP_VS_MECH"])
+    assert st["have"] == {"Spire": 5 * M}                                  # (the Scourge: first_trains' Unit Morph)
+    assert pb.game_state(row, zvt["PREP_VS_BIO"])["have"] == {"Hydralisk Den": 7 * M, "Lurker Aspect": 8 * M}
+    assert set(pb.branches("TvZ", "T")) == {"PREP_VS_LURKER", "PREP_VS_MUTA"}
+    assert set(pb.branches("PvZ", "P")) == {"PREP_VS_LURKER", "PREP_VS_DEN"}
+
+
+def test_a_zerg_chain_with_a_kth_item():
+    """'<name> #k': the k-th of that name by its frame (TvZ_Z's third hatchery, docs/ZVT_TRUNK.md)."""
+    spec = {"kind": "chains", "chains": (("Hatchery #2",),)}
+    row = {"items": [{"name": "Hatchery", "frame": 2 * M, "conf": "ordered"},
+                     {"name": "Hatchery", "frame": 5 * M, "conf": "ordered"},
+                     {"name": "Hatchery", "frame": 9 * M, "conf": "ordered"}]}
+    st = pb.game_state(row, spec)
+    assert st["have"] == {"Hatchery #2": 5 * M}
+    assert pb.moment(spec, st, 4 * M) == ([0, 0], True) and pb.moment(spec, st, 6 * M) is None
+    assert pb.game_state({"items": row["items"][:1]}, spec)["have"] == {}
+    # (a chain without '#' items is as before)
+    plain = {"kind": "chains", "chains": (("Spire", "Mutalisk"),), "raw": ("Mutalisk",)}
+    got = pb.game_state({"items": [{"name": "Spire", "frame": 6 * M}, {"name": "Mutalisk", "frame": 7 * M}]}, plain)
+    assert got["have"] == {"Spire": 6 * M}
+
+
+def test_plan_parts_of_a_one_part_plan():
+    """A Terran's plan (taxonomy v2 TvZ_T, no commas) is its own tech; the Zerg's three parts are as before."""
+    from train.plan_belief import TECH_BUILDINGS, TECH_BUILDINGS_BY, parts, to_parts
+    assert parts("Factory and vultures") == ("Factory and vultures",) * 3
+    assert parts("pool first, 3 hatcheries, spire first") == ("pool first", "3 hatcheries", "spire first")
+    assert parts("other") == ("other",) * 3
+    names = {0: "standard bio", 1: "Factory and vultures", 2: "Factory and Starport", 3: "two-Barracks marines"}
+    assert to_parts(np.eye(4), names)["tech"][1] == sorted(names.values())
+    assert TECH_BUILDINGS_BY["Z"] is TECH_BUILDINGS and TECH_BUILDINGS_BY["T"] == [113, 114]
+
+
+def test_zerg_sight_radii_and_the_terran_s_unchanged():
+    """The Zerg's at Brood War's (units.dat; docs/ZVT_TRUNK.md §1); the Terran buildings' as TvZ_T V2 was trained."""
+    from gary.policy.sightings import sight_px
+    for t, r in {135: 8, 141: 8, 142: 8, 139: 8, 143: 10, 149: 7, 131: 9, 132: 10, 133: 11, 144: 10, 146: 10, 42: 9,
+                 59: 4, 40: 5, 50: 5}.items():
+        assert sight_px(t) == r * 32, t
+    for t, r in {111: 9, 113: 9, 114: 9, 106: 10, 124: 11, 125: 9, 0: 7, 1: 9}.items():   # (left as they were)
+        assert sight_px(t) == r * 32, t
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

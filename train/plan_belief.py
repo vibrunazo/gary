@@ -68,6 +68,8 @@ LAIR, HIVE, SPIRE, GREATER_SPIRE, DEN = 132, 133, 141, 137, 135
 MUTALISK, LURKER = 43, 103
 TECH_BUILDINGS = [135, 137, 141]   # a Hydralisk Den, a Greater Spire or a Spire: a sight of the enemy's tech (a Lair or a
                                    # Hive tells no plan: counted as tech until 2026-11-23, docs/REFOCUS.md §3.1)
+TECH_BUILDINGS_BY = {"Z": TECH_BUILDINGS, "T": [113, 114]}   # a Terran's: a Factory or a Starport (the sighting
+                                                            # states' PLAN_TECH["T"]; docs/ZVT_TRUNK.md)
 ECE_BINS = 10
 
 
@@ -82,9 +84,10 @@ def ece(P: np.ndarray, y: np.ndarray, bins: int = ECE_BINS) -> float:
 
 
 def parts(name: str) -> tuple[str, str, str]:
-    """A plan's (opening, hatcheries, tech); "other" is other in each."""
-    if name == "other":
-        return "other", "other", "other"
+    """A plan's (opening, hatcheries, tech); "other" is other in each. A plan of one part (a Terran's, taxonomy v2
+    TvZ_T: "standard bio", "Factory and vultures"...) is that plan in each: its tech is the plan."""
+    if name == "other" or "," not in name:
+        return name, name, name
     o, h, t = [p.strip() for p in name.split(",")]
     return o, h, t
 
@@ -131,7 +134,7 @@ def load(job: tuple):
     idx = np.arange(FIRST, min(n, LAST + 1), SAMPLE)
     ever = np.maximum.accumulate(seen.astype(np.int32), axis=0)
     reads = [answers_read(ever[t]) for t in idx]
-    tech_seen = ever[idx][:, TECH_BUILDINGS].sum(1) > 0
+    tech_seen = ever[idx][:, TECH_BUILDINGS_BY.get(enemy, TECH_BUILDINGS)].sum(1) > 0
     return Xs[idx], Xt[idx], idx, reads, n, tech_seen
 
 
@@ -192,7 +195,7 @@ def gary_game(job: tuple):
     idx = np.arange(FIRST, min(n, LAST + 1), SAMPLE)
     ever = np.maximum.accumulate(seen.astype(np.int32), axis=0)
     reads = [answers_read(ever[t]) for t in idx]
-    tech_seen = ever[idx][:, TECH_BUILDINGS].sum(1) > 0
+    tech_seen = ever[idx][:, TECH_BUILDINGS_BY.get(enemy, TECH_BUILDINGS)].sum(1) > 0
     try:
         name = next(p["name"] for p in header["players"] if p["slot"] == d["slots"][1 - i])
         plan = enemy_plan(replay, enemy, matchup, name, float(n))
@@ -526,7 +529,7 @@ def main() -> None:
                             t=A["t"][m], odds=oof[m].astype(np.float32), y=A["y"][m],
                             names=np.array([names[k] for k in range(K)]), modern=A["modern"][m], fold=fold[m])
     for minute, res in report["minutes"].items():
-        print(f"{minute}:00  {res['samples']} modern samples (other left out), no Zerg tech building seen yet in {res['no_tech_seen_share']:.0%}")
+        print(f"{minute}:00  {res['samples']} modern samples (other left out), no tech building of the enemy's plan seen yet in {res['no_tech_seen_share']:.0%}")
         for part in ("joint", "opening", "hatcheries", "tech"):
             r = res[part]
             cells = ", ".join(f"{k} {v['brier']:.3f}/{v['logloss']:.2f}/{v['ece']:.3f}" for k, v in r.items()

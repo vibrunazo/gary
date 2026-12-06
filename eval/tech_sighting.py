@@ -31,7 +31,11 @@ from eval import monitor, priority  # noqa: E402
 
 # the plan tech of each race that a player looks for (taxonomy/label_all.py's plans), with the units that show it
 TYPES = {"Z": {"Spire": 141, "Hydralisk Den": 135, "Lurker": 103, "Mutalisk": 43, "Lair": 132},
-         "T": {"Factory": 113, "Starport": 114, "Siege Tank": 5, "Science Vessel": 9},
+         # (a Terran's, 2026-12-05 docs/ZVT_TRUNK.md §3: its tech buildings, the second Command Center and the first
+         # units of its plans; a (type, k) is the k-th of the type: stood once k stood, seen at the first sight of the
+         # type since, an upper bound, the arrays keeping counts and no positions: that sight may be the first one's)
+         "T": {"Factory": 113, "Starport": 114, "Armory": 123, "Academy": 112, "Engineering Bay": 122,
+               "Command Center #2": (106, 2), "Vulture": 2, "Wraith": 58, "Siege Tank": 5, "Science Vessel": 9},
          "P": {"Robotics Facility": 155, "Stargate": 167, "Citadel of Adun": 163, "Templar Archives": 165}}
 MINUTES = (5, 6, 7, 8, 10)
 LOOK = 24
@@ -52,8 +56,11 @@ def _arrays(job):
 def _firsts(frames, true, seen, enemy):
     out = {}
     for name, t in TYPES[enemy].items():
-        st = np.nonzero(true[:, t] > 0)[0]
+        t, k = t if isinstance(t, tuple) else (t, 1)
+        st = np.nonzero(true[:, t] >= k)[0]
         se = np.nonzero(seen[:, t] > 0)[0]
+        if k > 1:                                   # (the k-th: a sight since it stood)
+            se = se[se >= st[0]] if len(st) else se[:0]
         out[name] = (int(frames[st[0]]) if len(st) else None, int(frames[se[0]]) if len(se) else None)
     return out
 
@@ -70,9 +77,29 @@ def _gary(job):
         enemy = races[d["slots"][1 - i]]
         if "seen_detected" not in d:
             return None
-        return _firsts(d["frames"], d["units"][:, 1 - i, :, 0], d["seen_detected"][:, i], enemy)
+        return {**_firsts(d["frames"], d["units"][:, 1 - i, :, 0], d["seen_detected"][:, i], enemy),
+                "_slot": int(d["slots"][i]), "_enemy": enemy}       # (for --by-unit on Gary's replays)
     except Exception:  # noqa: BLE001
         return None
+
+
+def by_unit_table(bu: list[dict], enemy: str) -> dict:
+    """Each type's first sight by the player's unit: the shares by unit name ("none in range": no own unit in reach)."""
+    from gary.race import Race
+    names_all = {k: v for r in "TZP" for k, v in Race.of(r).names.items()}
+    by = defaultdict(Counter)
+    for b in bu:
+        for t, (f, u) in b.items():
+            by[t][names_all.get(u, "none in range") if u is not None else "none in range"] += 1
+    out = {}
+    for name, t in TYPES[enemy].items():
+        if isinstance(t, tuple):
+            continue
+        c = by.get(t, Counter())
+        tot = sum(c.values())
+        out[name] = {k: round(v / tot, 3) for k, v in c.most_common()} if tot else {}
+        print(f"  {name:16s} n {tot:4d}: " + ", ".join(f"{k} {v / tot:.0%}" for k, v in c.most_common(5)))
+    return out
 
 
 def _by_unit(job):
@@ -84,7 +111,7 @@ def _by_unit(job):
         g = Game.scenario(path)
     except Exception:  # noqa: BLE001
         return None
-    out, want = {}, set(TYPES[enemy].values())
+    out, want = {}, {t for t in TYPES[enemy].values() if not isinstance(t, tuple)}   # (a k-th: by the arrays only)
     try:
         while g.frame < 12 * 1440 and want:
             g.step(LOOK)
@@ -155,24 +182,19 @@ def main() -> None:
             sel = jobs[:: max(1, len(jobs) // args.by_unit)][:args.by_unit]
             bu = [b for b in monitor.track(pool.map(_by_unit, [(str(raw / j[2]), j[5], enemy) for j in sel]), len(sel), "re-played")
                   if b is not None]
-            from gary.race import Race
-            NAMES_ALL = {k: v for r in "TZP" for k, v in Race.of(r).names.items()}
-            by = defaultdict(Counter)
-            for b in bu:
-                for t, (f, u) in b.items():
-                    by[t][NAMES_ALL.get(u, "none in range") if u is not None else "none in range"] += 1
-            report["by_unit"] = {"games": len(bu), "first_sight_by": {}}
             print(f"\nfirst sight by the player's unit ({len(bu)} re-played games)")
-            for name, t in TYPES[enemy].items():
-                c = by.get(t, Counter())
-                tot = sum(c.values())
-                report["by_unit"]["first_sight_by"][name] = {k: round(v / tot, 3) for k, v in c.most_common()} if tot else {}
-                print(f"  {name:16s} n {tot:4d}: " + ", ".join(f"{k} {v / tot:.0%}" for k, v in c.most_common(5)))
+            report["by_unit"] = {"games": len(bu), "first_sight_by": by_unit_table(bu, enemy)}
         if args.rounds:
             reps = [r for rnd in args.rounds for r in glob.glob(str(REPO / "runs" / "league" / rnd / "*" / "*.rep"))]
-            gg = [g for g in monitor.track(pool.map(_gary, [(r, args.race) for r in reps]), len(reps), "Gary's games") if g is not None]
+            got_g = list(monitor.track(pool.map(_gary, [(r, args.race) for r in reps]), len(reps), "Gary's games"))
+            gg = [g for g in got_g if g is not None]
             report["gary"] = {"rounds": args.rounds, "games": len(gg), "skipped": len(reps) - len(gg),
                               **summary(f"Gary ({', '.join(args.rounds)})", gg, enemy)}
+            if args.by_unit:                     # (Gary's replays re-played as the pros' are, from its own slot)
+                jobs_g = [(r, g["_slot"], enemy) for r, g in zip(reps, got_g) if g is not None and g["_enemy"] == enemy]
+                bg = [b for b in monitor.track(pool.map(_by_unit, jobs_g), len(jobs_g), "Gary re-played") if b is not None]
+                print(f"\nGary's first sight by its unit ({len(bg)} re-played games)")
+                report["gary"]["by_unit"] = {"games": len(bg), "first_sight_by": by_unit_table(bg, enemy)}
     out = Path(args.out) if args.out else REPO / "runs" / "ceiling" / f"tech_sighting_{args.matchup}_{args.race}.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(report, indent=1), encoding="utf-8")
