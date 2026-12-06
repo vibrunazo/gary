@@ -17,6 +17,8 @@
 #include "replay_saver.h"
 #include "replay_stream.h"
 #include "scr_replay.h"
+#include "sync.h"                    // (LAN mode: a lockstep peer of another OpenBW client, docs/EXTERNAL_BENCH.md)
+#include "sync_server_asio_tcp.h"
 
 #include <cstdio>
 #include <cstring>
@@ -78,8 +80,21 @@ struct saved_game {
 	int dropped_as = 7;
 };
 
+// LAN mode (gary_env_create_lan): this game is one client of a two-player OpenBW network game, in lockstep with
+// another OpenBW client (an external bot's BWAPILauncher: docs/EXTERNAL_BENCH.md). Commands go through OpenBW's
+// sync protocol (the same replay-format bytes), each side runs the same simulation, and the game saved is the
+// network game's own replay.
+struct lan_game {
+	sync_state sync_st;
+	sync_functions funcs;
+	sync_server_asio_tcp server;
+	replay_saver_state saver;
+	lan_game(state& st, action_state& action_st) : funcs(st, action_st, sync_st) {}
+};
+
 struct env {
 	game_player player;
+	std::unique_ptr<lan_game> lan;        // (LAN mode only)
 	std::unique_ptr<saved_game> saved;
 	action_state action_st;
 	replay_state replay_st;
@@ -962,4 +977,135 @@ GARY_API const char* gary_env_start_locations(void* h) {
 	}
 	o += "]";
 	return o.c_str();
+}
+
+// --- LAN mode: a lockstep peer of another OpenBW client (docs/EXTERNAL_BENCH.md) -------------------------------
+// The other client is an OpenBW BWAPILauncher with OPENBW_LAN_MODE=TCP (an external bot, for benchmarks): each side
+// listens on one port and connects to the other's. Both load the same map data; this side takes a free start slot
+// with its race and starts the game once both slots are taken (as BWAPI's auto menu does). The state, queries and
+// observation are the same as a headless game's; commands are sent through the network (they run after the sync
+// latency, on both sides); stepping waits for the other client.
+
+GARY_API void* gary_env_create_lan(const char* data_dir, const char* map_path, int race, const char* name,
+                                   const char* listen_host, int listen_port, const char* connect_host, int connect_port,
+                                   int latency, int timeout_ms) {
+	try {
+		auto e = std::make_unique<env>(data_dir);
+		e->map_data = read_map(map_path);
+		state& st = e->player.st();
+		e->funcs.emplace(st, e->action_st, e->replay_st);
+		e->lan = std::make_unique<lan_game>(st, e->action_st);
+		lan_game& L = *e->lan;
+		L.sync_st.latency = latency;
+		L.sync_st.local_client->name = name;
+		L.sync_st.save_replay = &L.saver;
+		L.saver.map_data = e->map_data.data();
+		L.saver.map_data_size = e->map_data.size();
+		auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
+		game_load_functions load(st);
+		load.load_map_data(e->map_data.data(), e->map_data.size(), [&]() {
+			load.setup_info.victory_condition = 1;   // melee, as BWAPI's multiplayer game
+			load.setup_info.starting_units = 2;
+			load.setup_info.resource_type = 1;
+			L.sync_st.game_type_melee = true;
+			L.sync_st.setup_info = &load.setup_info;
+			L.server.bind(listen_host, listen_port);
+			L.server.connect(connect_host, connect_port);
+			while (!L.sync_st.game_started) {
+				L.funcs.sync(L.server);
+				int slot = L.sync_st.local_client->player_slot;
+				if (slot == -1) {
+					for (int i = 0; i != 8; ++i) {
+						if (st.players[i].controller == player_t::controller_open) {
+							L.funcs.switch_to_slot(L.server, i);
+							break;
+						}
+					}
+				} else if ((int)st.players[slot].race != race) {
+					L.funcs.set_local_client_race(L.server, (race_t)race);
+				} else {
+					int taken = 0;
+					for (int i = 0; i != 8; ++i) taken += st.players[i].controller == player_t::controller_occupied;
+					if (taken >= 2) L.funcs.start_game(L.server);
+				}
+				if (std::chrono::steady_clock::now() > deadline) error("LAN game: no game started in %d ms (is the other client running?)", timeout_ms);
+			}
+			L.sync_st.setup_info = nullptr;
+		});
+		for (int i = 0; i != 12; ++i) e->replay_st.player_name[i] = L.sync_st.player_names[i];
+		e->replay_st.end_frame = 0x7fffffff;
+		L.funcs.bwapi_compatible_next_frame(L.server);   // (the first frame: synced, not advanced; as the other side)
+		return e.release();
+	} catch (const std::exception& ex) {
+		g_create_error = ex.what();
+		return nullptr;
+	}
+}
+
+// LAN mode: this client's slot (-1 before the game starts).
+GARY_API int gary_env_lan_slot(void* h) {
+	auto* e = (env*)h;
+	return e->lan ? e->lan->sync_st.local_client->player_slot : -1;
+}
+
+// LAN mode: advances n frames in lockstep (each waits for the other client). Returns false on error (the other
+// client gone: the game is over).
+GARY_API bool gary_env_lan_step(void* h, int n) {
+	auto* e = (env*)h;
+	try {
+		if (!e->lan) error("not a LAN game");
+		for (int i = 0; i != n; ++i) {
+			if (e->lan->funcs.connected_player_count() < 2) error("LAN game: the other client left");
+			e->lan->funcs.bwapi_compatible_next_frame(e->lan->server);
+		}
+		return true;
+	} catch (const std::exception& ex) {
+		e->last_error = ex.what();
+		return false;
+	}
+}
+
+// LAN mode: sends one command as this client (replay-format bytes, no player byte). It runs after the sync latency
+// on both sides; whether the game took it is not known here. Returns false on error.
+GARY_API bool gary_env_lan_act(void* h, const uint8_t* data, int size) {
+	auto* e = (env*)h;
+	try {
+		if (!e->lan) error("not a LAN game");
+		e->lan->funcs.input_action(e->lan->server, data, (size_t)size);
+		return true;
+	} catch (const std::exception& ex) {
+		e->last_error = ex.what();
+		return false;
+	}
+}
+
+// LAN mode: the network game's counts of commands the game took and refused (both sides; the sync check's).
+GARY_API void gary_env_lan_counts(void* h, int* out) {
+	auto* e = (env*)h;
+	out[0] = e->lan ? (int)e->lan->sync_st.successful_action_count : 0;
+	out[1] = e->lan ? (int)e->lan->sync_st.failed_action_count : 0;
+}
+
+// LAN mode: leaves the game (the other side sees this player leave).
+GARY_API void gary_env_lan_leave(void* h) {
+	auto* e = (env*)h;
+	try {
+		if (e->lan) e->lan->funcs.leave_game(e->lan->server);
+	} catch (const std::exception& ex) {
+		e->last_error = ex.what();
+	}
+}
+
+// LAN mode: saves the network game's replay (both players' commands as run). Returns false on error.
+GARY_API bool gary_env_lan_save_replay(void* h, const char* path) {
+	auto* e = (env*)h;
+	try {
+		if (!e->lan) error("not a LAN game");
+		data_loading::file_writer<> w(path);
+		replay_saver_functions(e->lan->saver).save_replay(e->player.st().current_frame, w);
+		return true;
+	} catch (const std::exception& ex) {
+		e->last_error = ex.what();
+		return false;
+	}
 }

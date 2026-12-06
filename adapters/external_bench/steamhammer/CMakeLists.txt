@@ -1,0 +1,51 @@
+# Builds the third-party Steamhammer bot (its own source release, MIT) as an AI module of OpenBW's BWAPI fork
+# (BWAPI 4.2 headers, BWAPILIB.lib), for the external-bot benchmark (docs/EXTERNAL_BENCH.md). Gary's own build script:
+# no third-party code here. The sources and the build stay outside the repository (external/bench, gitignored).
+#
+#   cmake -S adapters/external_bench/steamhammer -B external/bench/build-sh -G Ninja -DCMAKE_BUILD_TYPE=Release
+#         -DSTEAMHAMMER_DIR=external/bench/steamhammer -DBWAPI_DIR=external/bench/bwapi
+#         -DBWAPI_BUILD=external/bench/build-bwapi
+cmake_minimum_required(VERSION 3.16)
+project(steamhammer_openbw CXX)
+set(CMAKE_CXX_STANDARD 17)
+set(STEAMHAMMER_DIR "" CACHE PATH "Steamhammer's unpacked source release (Steamhammer_source.zip)")
+set(BWAPI_DIR "" CACHE PATH "OpenBW's BWAPI fork checkout")
+set(BWAPI_BUILD "" CACHE PATH "That fork's build folder (lib/BWAPILIB.lib)")
+foreach(v STEAMHAMMER_DIR BWAPI_DIR BWAPI_BUILD)
+  if(NOT EXISTS "${${v}}")
+    message(FATAL_ERROR "${v} not found: ${${v}} (docs/EXTERNAL_BENCH.md)")
+  endif()
+endforeach()
+set(SH "${STEAMHAMMER_DIR}")
+set(BW "${BWAPI_DIR}/bwapi")
+
+# the evaluator's reservoir-computing library (its own subproject: its Common.h is not the bot's)
+file(GLOB RCSRC "${SH}/RC/Source/*.cpp")
+add_library(RC STATIC ${RCSRC})
+target_include_directories(RC PRIVATE "${SH}/RC/Source" "${BW}/include")
+target_compile_definitions(RC PRIVATE WIN32 NDEBUG _WINDOWS NOMINMAX _CRT_SECURE_NO_WARNINGS)
+if(MSVC)
+  target_compile_options(RC PRIVATE /EHsc /W1)
+endif()
+
+# the bot: the files its Visual Studio project compiles (the release's folder holds others it doesn't)
+file(READ "${SH}/Steamhammer/VisualStudio/UAlbertaBot.vcxproj" PROJ)
+string(REGEX MATCHALL "ClCompile Include=\"[^\"]+\"" ITEMS "${PROJ}")
+set(SRC)
+foreach(item ${ITEMS})
+  string(REGEX REPLACE "ClCompile Include=\"(.*)\"" "\\1" f "${item}")
+  string(REPLACE "\\" "/" f "${f}")
+  string(REGEX REPLACE "^\\.\\./[Ss]ource/" "" f "${f}")
+  list(APPEND SRC "${SH}/Steamhammer/Source/${f}")
+endforeach()
+list(REMOVE_DUPLICATES SRC)
+add_library(Steamhammer SHARED ${SRC})
+target_include_directories(Steamhammer PRIVATE "${SH}/Steamhammer/Source" "${SH}/RC/Source" "${BW}/include")
+target_compile_definitions(Steamhammer PRIVATE WIN32 NDEBUG _WINDOWS _USRDLL NOMINMAX _CRT_SECURE_NO_WARNINGS)
+if(MSVC)
+  # (C4716, a missing return in an unused helper: an error by default in this toolchain, a warning in the release's)
+  target_compile_options(Steamhammer PRIVATE /bigobj /EHsc /W1 /wd4716)
+  target_link_libraries(Steamhammer PRIVATE RC "${BWAPI_BUILD}/lib/BWAPILIB.lib")
+else()
+  target_link_libraries(Steamhammer PRIVATE RC)
+endif()

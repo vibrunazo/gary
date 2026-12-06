@@ -195,6 +195,15 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
     - a shrunk own-style field once there are more games per style;
     - an army-sighting field for the TvZ_Z tables;
     - the Terran building sight radii with a TvZ_T refit.
+- **The external-bot benchmark (docs/EXTERNAL_BENCH.md):** harness built 2026-12-06. Gary plays Steamhammer (MIT,
+  outside git) in a lockstep OpenBW network game through its usual interface. Benchmark only, never trained on.
+  - First games: gt1dev lost to a 10-pool Lurker rush (7:26); gp1dev beat a 9-pool speed all-in (11:57).
+  - Open:
+    - a 10-20 game milestone round per build;
+    - issues for the four blind spots (§5): early Zergling defence, banking in a crisis, no main scouting from 3:30
+      to 6:00, the anti-lurker plan reacting late;
+    - command results aren't reported in LAN mode (as live);
+    - only the Windows build exists (WSL2 needs `sudo apt install build-essential cmake`).
 - **The live human games 5 and 6 (2026-12-05, docs/PROGRESS.md; gt0.58dev, gp0.41dev):** done: the Protoss's
   unpowered build spots live (`livepower`), no fire for units that can't hit the enemy (`canhit`), a trunk goal's money
   kept and held (`trunkhold`), a late Lurker sighting scoring the anti-lurker directives (`trunklate`), an Academy and

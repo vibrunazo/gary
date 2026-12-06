@@ -16,6 +16,9 @@ Python code can play through a small C API. The Python side is [`gary/env.py`](.
   while the other keeps replaying what it did in the real game. `eval/scenarios.py` uses this.
 - Saves and restores a moment exactly (`game.save()`, `game.restore()`, OpenBW's own state copy),
   so a scenario is loaded and replayed up to the takeover once, then restored for every play.
+- LAN mode (`gary_env_create_lan`, `gary/lan_env.py`): one client of a two-player OpenBW network game, in lockstep
+  over OpenBW's sync protocol with another OpenBW client (an external bot's BWAPILauncher, for benchmarks:
+  [docs/EXTERNAL_BENCH.md](../docs/EXTERNAL_BENCH.md)).
 - Answers "what's under this pixel" and "what does this drag box select" the way the game
   does (v1: each sprite's clickable rectangle, draw depth, then smaller footprint), so the human
   interface can turn screen clicks into commands.

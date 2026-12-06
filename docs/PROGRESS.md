@@ -2308,6 +2308,34 @@ plan and the full log).
   ([L<line> <time>], #<id>) and the facts are unchanged; tests/test_trunk_faithful.py passes; a sweep of all five
   answers at 3, 6, 9, 12 and 15 minutes over 31 games of G4299a and DR300a\* (4,096 lines) finds no internal name left.
   The blind pack BE297 keeps the old wording (it was built before).
+- **The external-bot benchmark harness: Gary against Steamhammer in a lockstep OpenBW network game (2026-12-06;
+  2 games, plus 3 smoke games; docs/EXTERNAL_BENCH.md).**
+  - **Feasibility:**
+    - WSL2 has no compiler and no passwordless sudo, so the build is native Windows.
+    - OpenBW's BWAPI fork (LGPL-3.0) builds unchanged with MSVC against `external/openbw`.
+    - Steamhammer 6.2.4 (MIT, from its source release) compiles unchanged against the fork's BWAPI 4.2 headers.
+    - Both live in `external/bench` (gitignored), and git holds no third-party files.
+    - Game data comes from Gary's extracted files (there is no 1.16.1 install), packed by the new `eval/mpq_write.py`
+      into `data/bench`; the ladder maps go there too, as `.scm`.
+    - A single-player Steamhammer test game played and saved a replay.
+  - **Gary's side:**
+    - `env/gary_env.dll` gained a LAN mode: OpenBW's own sync protocol over TCP, a lockstep peer of the bot's
+      `BWAPILauncher`.
+    - `gary/lan_env.py` `LanGame` is `gary.env.Game` with networked `act`/`step`. Gary plays through the
+      HumanInterface as in headless games, saving the replay, POV, trace and records.
+    - `eval/external_bench.py` covers setup, the bot folder, the runner and the summary.
+    - `adapters/external_bench` has the build scripts.
+    - Lockstep was checked: Gary's and the bot's replays play back identically.
+  - **First games** (Fighting Spirit 1.4, Steamhammer Zerg):
+    - gt1dev **lost** at 7:26 to 11Gas10PoolLurker. Five Marines died one at a time; six Zerglings killed the
+      Barracks and natural; money banked into research; four Lurkers at 5:30. The belief read Mutalisks with the
+      main never looked at, and the anti-lurker plan stayed under its bar.
+    - gp1dev **won** at 11:57 against 9PoolHatchSpeedAllIn: Zealots and up to 6 Cannons held it; then an expansion,
+      Corsairs and Zealots.
+    - Coach Q1-Q5 answer cleanly on both. Smoke games ran Steamhammer as Terran and Protoss against `gz1dev+trunk`.
+  - **Tests:** tests/test_external_bench.py (9 cases: the MPQ writer, the launcher's settings, the bot's record, the
+    result, LanGame on a stand-in). The full suite passes with parity unchanged (the rebuilt `gary_env.dll` adds
+    functions only).
 - **ZvT Zerg Step 2a: gz1dev's games read offline, own style rejected, `gz1dev+trunk` observes `PREP_VS_MECH`
   (2026-12-06; 0 league games; docs/ZVT_TRUNK.md §8).**
   - **gz1dev's games** (GT330b + GT331a, 64; eval/style_field.py). The Terran's plans come from the v2 taxonomy, via
