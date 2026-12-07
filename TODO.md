@@ -221,12 +221,16 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
 
          Next: a told two-Barracks drill reading gz1dev's alarm, and a teacher-forced check of the Extractor odds;
       3. no main scouting, and the belief defaulting to "spire first" with no zergling-pressure read. Audited across
-         all 3 races (docs/SCOUTING_AUDIT.md, Task 39a, 0 games). Next is Task 39b (§4 there), awaiting review:
-         - bugs: the stuck scout on Colorless Fate (a progress check, a blocker-aware route) and Posts' main look on
-           2-start maps; tag the worker scout, `watch` and Posts as STOP-GAPs;
-         - then: a Comsat under pressure (count the pros' first), `watch` screened in gt1dev/gp1dev, and Corsair main
-           checks;
-         - about 128 drill games plus 24 seeded Steamhammer games;
+         all 3 races (docs/SCOUTING_AUDIT.md, Task 39a, 0 games). Task 39b done (§4.0-4.6 there): `comsatdue` in
+         gt0.60dev, `scoutpath` and `flyercheck` in gp0.43dev. Left open:
+         - `watchpro` lifts the plan tech seen (TvZ 20 / 40% to 53 / 73%) but costs workers at 8:00 (SCVs -2, -5
+           against told9; Probes -3.5): a stay that leaves when chased (the pros' scouts mostly die there) or a later
+           draw, re-drilled with more pairs;
+         - `scoutpath` for the Terran: 2 of 3 on Colorless Fate (the miss a Zergling kill on the route): a re-check;
+         - `postsmain`: the Overlord leaves at 4:30, before the Protoss's tech; a later leave (the pros' Overlord at
+           the main 31 s at 4-6 min) needs its own drill; ZvZ undrilled;
+         - the draws (`watchpro`, `comsatdue`) are seeded by game seed and slot only, so a league round's maps share
+           one draw a seed;
       4. the contrast gate holding `PREP_VS_LURKER` and `PREP_VS_DEN` at P_pro 0.82-0.84: audited (§16.1), and no
          race-agnostic rule passes. That cell needs more evidence (blind spot 3), not a looser gate;
       5. money banked in long games;

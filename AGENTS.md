@@ -277,13 +277,17 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
     off a move order), and is routed by waypoints around the neutral blockers (`gary/terrain.py` detour): those it has
     seen, and a 2-tile disk where it got nearest (a wall in the fog isn't in the view); a leg of the route not walked in
     12 s is routed again at once, the disk where it got nearest that leg's waypoint. On Colorless Fate the game's
-    pathfinder planned through the Zerg Eggs by each main's back way: 0 of 16 scouts got there.
+    pathfinder planned through the Zerg Eggs by each main's back way: 0 of 16 scouts got there. In gp1dev since
+    gp0.43dev (the Probe there by 4:00 in 2 of 2, SB39i); an option for the Terran (2 of 3: one SCV routed, then killed
+    by told9's Zerglings short of the main; docs/SCOUTING_AUDIT.md §4.6).
   - **Option `watch`** (in no build): the scout stays in the enemy's main and natural, touring them, until 5:00, three
     enemy fighters near it or 60% HP; then a post outside Gary's natural; replaced once if lost by 4:30. Option
     **`watchpro`** (Task 39b): the stay ends at a minute drawn from the pros' scouts' last minute at the main (army.py
     LEAVE_AT, by matchup; the same leaving rules otherwise), then home to mine; no post, no second scout. The
     non-mirrors only (TvZ, TvP, PvZ, PvT): in TvT and PvP `watchpro` does nothing. Measure: worker
     look-seconds at the main at 4-6 min (the pros 6.2 TvZ, 4.8 PvZ), the plan tech seen, and the workers at 6:00 and 8:00.
+    Task 39b's drills (§4.6): plan tech seen TvZ 20 / 40% to 53 / 73% by 6:00 / 8:00, but SCVs at 8:00 -2 (-5 against
+    told9) and Probes -3.5; not folded. `watch`'s hurt share is of the scout's own HP since Task 39b (a Probe left at once).
 - **The Comsat due** (option `comsatdue`, Task 39b; `gary/agent/scouting.py` ComsatDue). A bio Terran's (an Academy
   before any Factory) first Comsat Station as a macro goal at a minute drawn from the pros' TvZ first Comsats, by the
   Zerglings seen by 4:00 (`python -m eval.scouting_audit comsat`: by 6:00 in 88%, 81% and 59% of bio games for 0-2,
@@ -291,7 +295,8 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
   the build model's dice left it out under early pressure (B002 TvZ: an Academy by 2:40-3:30 and no Comsat before the
   game's end in 3 of 4) and the scan sampler needs it. Replace with the macro model weighing the Comsat by what it has
   (not) seen, or a scouting directive of the trunk. Measure: the Comsat by 6:00 and 7:00 against the pros' row for the
-  same pressure, with the rule off.
+  same pressure, with the rule off. In gt1dev since gt0.60dev (SB39e: by 7:00 in 5 of 5 bio games alive against
+  told9; gt1dev without it had the same, so the rule is a floor, a goal in 3 of 24 drill games).
 - **Gary-Z's overlord posts** (`posts`, every Zerg build; `gary/agent/army_rules.py` Posts). Before the enemy's home is
   known, one Overlord to each enemy start; then two posts outside the enemy's natural, toward the map's middle and
   halfway back; one lost is replaced after a minute. Scripted because no model moves Overlords (the army model's types
@@ -302,13 +307,16 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
   - **Option `postsmain`** (Task 39b): one Overlord over the enemy main's edge first, on 2-start maps too, until 4:30,
     under 75% of its HP, or with the enemy's anti-air seen within 8 tiles; then to the natural's post. By matchup:
     ZvP only (ZvT keeps the posts: the pros' Zerg looks at a Terran main mostly with Mutalisks; ZvZ waits for a drill).
+    Not folded (SB39h, §4.6): the main looked by 6:00 on 2-start maps 4 of 4 from 0 and the Overlord's look-seconds at
+    4-6 min 9.2 to 42.5, but the plan tech seen 13 / 38% against 13 / 50%: it leaves at 4:30, before the Protoss's tech.
 - **The flyer's main check** (option `flyercheck`, Task 39b; `gary/agent/army_rules.py` FlyerCheck). The matchup's
   first scouting flyer (PvZ: the first Corsair), held by the rule, flies over the enemy's main, then its natural (25 s a
   leg at most), then is the army model's again; ends early under 60% of its hull and shields. Scripted because the
   army model's air clusters seldom send it there (a Corsair over the Zerg's main by 8:00 in 14% of gp1dev's games, the
   pros' 55%; docs/PVZ_TRUNK.md §8.1) and the pros first see the plan tech by Corsair (78 of 114 games). Replace with
   the army model's own scouting targets for its flyers. Measure: a Corsair over the main by 7:00 and 8:00, the plan
-  tech seen given it stood, and Corsairs lost, against the pros' (eval/air_scout.py, eval/scouting_audit.py).
+  tech seen given it stood, and Corsairs lost, against the pros' (eval/air_scout.py, eval/scouting_audit.py). In gp1dev
+  since gp0.43dev (SB39i: a Corsair over the main by 8:00 in 12 of 12 games with one by 7:30, from 3; Corsairs lost not up).
 - **The early-pool posture's builds** (in gt1; off in gt1dev since gt0.18dev, option noalarm: it went to rush defense in
   every game, half of them blind, and held the opening's gas and natural back; rush defense from scouting: bunker at the ramp, marines first, no
   expansion). Forces 454 decisions and blocks expansion 145 times in 48 games. Scripted for 9-pool and 12-pool

@@ -19,7 +19,7 @@ learned Zerg opponent (Gary-Z), a humanlikeness classifier as the anchor the lea
 on, the league itself, and RL on paired branches (a moment saved and played twice, both bots live).
 Where it stands (2026-11-23): one Gary for every race (the refactor, 2026-10-20), playing Terran as `gt1`
 (gt0.22), Zerg as `gz1` (gz0.15) and Protoss as `gp1` (gp0.16, crude); learning is trained and judged in `gt1dev`
-(gt0.59dev since 2026-12-05: the tactical intent layer, the TvZ trunk and the live human games' fixes folded in), `gp1dev` (gp0.42dev since 2026-12-05, with the PvZ trunk's goals and the same fixes) and `gz1dev` (gz0.33dev since 2026-12-06 with the ZvT trunk's `PREP_VS_MECH` goals; gz0.32dev: one macro model per race now in both, with every matchup's styles, each matchup's fights by its own pros' role
+(gt0.60dev since 2026-12-07: the tactical intent layer, the TvZ trunk, the live human games' fixes and Task 39b's Comsat due folded in), `gp1dev` (gp0.43dev since 2026-12-07, with the PvZ trunk's goals, the same fixes and Task 39b's routed scout and Corsair main check) and `gz1dev` (gz0.33dev since 2026-12-06 with the ZvT trunk's `PREP_VS_MECH` goals; gz0.32dev: one macro model per race now in both, with every matchup's styles, each matchup's fights by its own pros' role
 model, the Zerg's reading its own decision history), which run without the stop-gaps over the layers being learned (AGENTS.md), and gt1dev against
 gz1dev is the TvZ self-play pairing, balanced (each side wins or leads in 38% of 96 games). The one RL run
 that held, on the Terran's fight roles (rl1), was in gt1dev from gt0.6dev to gt0.35dev: gt0.36dev replaced it with
@@ -2380,6 +2380,25 @@ plan and the full log).
   fixed.
 
   No Gary build changed: the 6 manifest hashes and parity are unchanged.
+- **The cross-race scouting upgrade (Task 39b, 2026-12-07; 120 drill games, 24 seeded Steamhammer games;
+  docs/SCOUTING_AUDIT.md §4.0-4.6).** At 0 games: the pros' first Comsat under Zergling pressure (bio Terrans keep it:
+  by 6:00 in 88 / 81 / 59% for 0-2 / 3-5 / 6+ Zergling orders by 4:00; mech Terrans 8%) and their scouts' last minute at
+  the main. Five options, pre-registered with per-race bars before the drills: `scoutpath` (the stuck scout routed
+  around neutral blockers, `gary/terrain.py` detour, a unit test on the Colorless Fate start pair), `watchpro`,
+  `comsatdue`, `flyercheck`, `postsmain`, each a tagged STOP-GAP. Drills, paired on the same maps and seeds:
+  - Terran: plan tech seen by 6:00 / 8:00 20 / 40% to 53 / 73%, but SCVs at 8:00 -2 (-5 against told9), traced to
+    `watchpro`; the told9 Colorless Fate SCV was routed and then killed short of the main. Folded: `comsatdue`
+    (gt0.60dev).
+  - Protoss: a Corsair over the main by 8:00 in 12 of 12 (from 3), plan tech by 8:00 31 to 75%, the Probe at the
+    Colorless Fate main 2 of 2 (from 0); Probes at 8:00 -3.5 with `watchpro`. Folded: `scoutpath`, `flyercheck`
+    (gp0.43dev). A `watch` bug found and fixed on the way: a Probe's hurt share was taken of an SCV's HP.
+  - Zerg (ZvP): the main looked by 6:00 on 2-start maps 4 of 4 (from 0), but plan tech seen not up (the Overlord leaves
+    at 4:30). Not folded; gz1dev unchanged, and `postsmain` does nothing in ZvT (SB39c frame-identical).
+
+  gt1, gz1, gp1 and parity unchanged. The Steamhammer read is in docs/EXTERNAL_BENCH.md §8 (B003): TvZ 1-5-2, PvZ
+  0-6-2, ZvT 1-7-0 (B002 0-6-2, 0-3-5, 0-8-0, unseeded, so not paired); TvZ's main looked by 8:00 100% (B002 50%).
+  The gate: every test passes but tests/test_inputs.py, which fails the same way at the commit before Task 39b (the
+  Zerg's macro and placement inputs off at 23-50% of moments; gz1 untouched here).
 - **The cross-race scouting audit (Task 39a, 2026-12-07; 0 games; docs/SCOUTING_AUDIT.md).** `eval/scouting_audit.py`
   re-plays 1,498 held-out pro player-games and 440 of Gary's (the GT/GP 330b-331a rounds, the Z*337 style drills and
   B002). For each it records looks at the enemy main and tech at 2-8 min, by means, and the first worker scout.

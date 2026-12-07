@@ -300,7 +300,7 @@ def test_tvz_late_sighting_and_comsat_items():
 def test_dev_builds_take_the_fixes_and_the_gates_dont():
     from gary.agent.manifests import MANIFESTS
     gt, gp = MANIFESTS["gt1dev"], MANIFESTS["gp1dev"]
-    assert gt["version"] == "gt0.59dev" and gp["version"] == "gp0.42dev"
+    assert gt["version"] == "gt0.60dev" and gp["version"] == "gp0.43dev"     # (Task 39b: gt0.60dev, gp0.43dev)
     assert gt["macro"]["trunk_hold"] and gp["macro"]["trunk_hold"]
     assert gt["trunk"]["late"] and gp["trunk"]["late"] and gt["trunk"]["retry"] and gp["trunk"]["retry"]
     assert gt["fight"]["roles"]["can_hit"] and gp["fight"]["roles"]["can_hit"]

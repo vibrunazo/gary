@@ -211,7 +211,7 @@ def test_the_option_in_the_manifests():
     for name in ("gt1", "gz1", "gp1", "gz1dev"):
         assert not (MANIFESTS[name].get("trunk") or {}).get("retry"), name
     assert MANIFESTS["gt1dev"]["trunk"]["retry"]                         # (folded in at gt0.58dev, Task 29)
-    assert MANIFESTS["gp1dev"]["trunk"]["retry"] and MANIFESTS["gp1dev"]["version"] == "gp0.42dev"   # (§11; gp0.42dev: Task 31)
+    assert MANIFESTS["gp1dev"]["trunk"]["retry"] and MANIFESTS["gp1dev"]["version"] == "gp0.43dev"   # (§11; gp0.42dev: Task 31; gp0.43dev: Task 39b)
 
 
 if __name__ == "__main__":

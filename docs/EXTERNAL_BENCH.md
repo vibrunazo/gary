@@ -471,3 +471,43 @@ before testing, never on Steamhammer games.
     (Steamhammer Protoss) still to come;
   - a tie rule for 20:00 timeouts (supply or a resources score), so ties count;
   - other open-source bots with BWAPI 4.2-compatible sources, which would plug into the same harness.
+
+## 8. B003: Task 39b's dev builds, seeded (2026-12-07; 24 games; up to 20 min)
+
+A secondary read for Task 39b (docs/SCOUTING_AUDIT.md §4.6), not a gate: nothing was trained on these games. The
+builds: `gt1dev` gt0.60dev (`comsatdue` folded in), `gp1dev` gp0.43dev (`scoutpath`, `flyercheck`), `gz1dev` gz0.33dev
+(unchanged; B002 played it as `gz1dev+trunk` at gz0.32dev). Seeded by k (§4.1), the maps by k as B002; three lanes
+with fresh bot folders built from the current DLLs (`bot-dir`), so Steamhammer's `read/` was empty in every game.
+
+**B002 was unseeded, so its openings differ: the two aren't paired, and with 8 games a lane the win counts can't tell
+the builds apart** (0 of 8 fits a true rate up to about 32%).
+
+| Matchup | B002 W-L-T, average length | B003 W-L-T, average length | B003 final supply / workers, Gary against the bot |
+|---|---|---|---|
+| TvZ | 0-6-2, 9.6 min | 1-5-2, 12.4 min | 54 / 20 against 33 / 15 |
+| PvZ | 0-3-5, 16.1 min | 0-6-2, 14.8 min | 48 / 11 against 50 / 25 |
+| ZvT | 0-8-0, 10.8 min | 1-7-0, 9.6 min | 3 / 2 against 82 / 35 |
+
+- The timeouts at 20:00: TvZ k2 132 against 80 supply, k3 200 against 7; PvZ k2 185 against 8.5, k7 200 against 10.5
+  (both against 3HatchLingExpo). The win: TvZ k8 against 9PoolLurker (11:42); ZvT k6 against VultureWraith (7:18).
+- The losses are early pressure and timing attacks again: TvZ k6 4PoolHard at 4:06, k5 6PoolSpeed; PvZ k5 6PoolSpeed,
+  k6 4PoolHard; ZvT 11Rax, ProxyBBS, 1RaxAcademy, BunkerNatural.
+
+**The scouting read** (`eval/scouting_audit.py gary --bench`; plan tech seen given it stood, n in brackets; the games
+alive fall fast, so these are small):
+
+| group | main looked 4 / 6 / 8 | plan tech seen 6:00 / 8:00 | belief's looked 6 / 8 |
+|---|---|---|---|
+| gt1dev TvZ, B002 | 88 / 80 / 50% | 0 (3) / 0 (2) | 0 / 0% |
+| gt1dev TvZ, B003 | 88 / 100 / 100% | 40 (5) / 33 (6) | 29 / 29% |
+| gp1dev PvZ, B002 | 88 / 88 / 83% | 0 (4) / 17 (6) | 0 / 17% |
+| gp1dev PvZ, B003 | 75 / 75 / 88% | 0 (5) / 29 (7) | 0 / 25% |
+| gz1dev ZvT, B002 | 50 / 75 / 83% | 100 (3) / 60 (5) | 38 / 50% |
+| gz1dev ZvT, B003 | 50 / 50 / 71% | 67 (3) / 67 (6) | 25 / 57% |
+
+- `comsatdue` set its goal in 2 of 8 TvZ games (k7, k8; a Comsat Station ordered at 4.8 and 5.5 min). k2 and k4 were mech (a Factory
+  first: no goal by design), k5 and k6 had no Academy before the game was lost.
+- `flyercheck` flew its Corsair over the main and the natural in 6 of 8 PvZ games; one was lost on the way (k1); k5
+  and k6 built no Stargate. No Probe route was needed (Colorless Fate's k6 went into 4PoolHard).
+- B002's blind spots (§6.3) stand: these builds change scouting, not the answers to early pressure.
+

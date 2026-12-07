@@ -424,6 +424,71 @@ Terran drills stand. A fix is a new pair: SB39i, `gp1dev+scoutpath+watchpro+flye
 maps and seeds, paired against SB39f, read by the same Protoss bars and the same adoption rule; SB39g is reported but
 no longer decides. 120 games in all.
 
+### 4.6 The drills' results (2026-12-07; 120 games, 12 min, gg 0)
+
+Read by `eval/scouting_audit.py gary`, the replays re-played for workers, Overlords, Corsairs and the Comsat
+(`runs/t39b/counts.py`, outside git), `train/plan_belief.py --gary` and `eval/paired.py`. Shares are of the games
+running; "seen" is plan tech seen given it stood.
+
+**Terran** (SB39b against SB39a, 16 pairs; SB39e against SB39d, 8 told9 pairs):
+
+| bar | baseline | options | pass |
+|---|---|---|---|
+| 1 plan tech seen 6:00 / 8:00 ≥ 35 / 55% | 20 / 40% (n 15) | **53 / 73%** | ✓ |
+| 2 2-start main looked by 6:00 ≥ 75% | 3 of 4; told9 2 of 2 | 4 of 4; 2 of 2 | ✓ |
+| 3 Colorless Fate: at the main by 4:00, every game | 0 of 2; 0 of 1 | 2 of 2 (3.0, 3.3 min); **0 of 1** (routed, killed by Zerglings 2 waypoints short at 3:23) | ✗ |
+| 4 worker look-s at the main 4-6 min ≥ 3 | 0 | 5.0 (the stay 49 s, the pros' 30) | ✓ |
+| 5 told9: Comsat by 7:00, bio games alive ≥ 60%; alive at 8:00 | 5 of 5; 5 | 5 of 5; 5 | ✓ (no lift: gt1dev had it already) |
+| 6 TvZ_T Brier (joint) 6:00 / 8:00 ≤ +0.02; looked; directives | 1.095 / 0.760; looked 8:00 38%; right 10, wrong 9 | 0.988 / **0.816**; 75%; 11, 8 (told9: 1.117 / 1.121 to 1.113 / 1.110; looked 3 to 2 of 7) | ✗ (8:00) |
+| 7 median SCVs 6:00 / 8:00 down ≤ 1 | 28 / 34; told9 26 / 33 | 27 / **32**; **24 / 28** | ✗ |
+| 8 paired score's 95% interval reaches 0 | | -0.062 ± 0.084; told9 0.000 (same grades) | ✓ |
+
+The misses traced: the paired games' SCVs at 8:00 differ by -2.8 on average in the 11 games where `watchpro` was the
+only option that acted (no detour, no Comsat goal), and the told9 Backrooms game (-5, `watchpro` alone); the Brier and
+"looked" moves come from the same games. So bars 6 and 7 are `watchpro`'s; `comsatdue` set a goal in 3 games, 2 of them
+SCVs +5 and +6, the third after its SCV losses. Folded: **`comsatdue` into gt0.60dev**. Opt-in: `watchpro` (bars 6, 7),
+`scoutpath` for the Terran (bar 3: the one miss was the Zergling pack, not the route; a re-check could fold it).
+
+**Protoss** (SB39i against SB39f, 16 pairs; SB39g, before watch's Probe fix, reported):
+
+| bar | SB39f | SB39g | SB39i | pass (SB39i) |
+|---|---|---|---|---|
+| 1 plan tech seen 6:00 / 8:00 ≥ 30 / 70% | 6 / 31% | 12 / 69% | **19** / 75% | ✗ (6:00) |
+| 2 2-start main looked by 6:00 ≥ 75% | 2 of 4 | 4 of 4 | 4 of 4 | ✓ |
+| 3 Colorless Fate: at the main by 4:00 | 0 of 2 | 2 of 2 | 2 of 2 (3.7, 3.1 min) | ✓ |
+| 4 Probe look-s at the main 4-6 min ≥ 3 | 0 | 0 | **2.8** | ✗ |
+| 5 Corsair over the main by 8:00 ≥ 40% (with one by 7:30); lost not up > 1 median | 3 of 12; 3 | 12 of 12; 4 | 12 of 12; 2 | ✓ |
+| 6 PvZ_P Brier (joint) 6:00 / 8:00 ≤ +0.02; looked | 0.776 / 0.604; 38% at 8:00 | 0.831 / 0.722; 69% | 0.781 / 0.624; 75% | ✓ (tech Brier 0.138 / 0.001 to 0.097 / 0.000) |
+| 7 median Probes 6:00 / 8:00 down ≤ 1 | 31 / 40 | 31 / 39.5 | 31 / **36.5** | ✗ |
+| 8 paired score | | -0.016 ± 0.054 | -0.016 ± 0.054 | ✓ |
+
+Traced: SB39g is the same options with `watchpro` doing nothing (the bug), and there the Probes are -0.5 and plan tech
+by 8:00 69%; SB39i adds only the stay, and the Probes go -3.5 (3 of 4 2-start scouts died there, from 0). Bars 1 (6:00),
+4 and 7 are `watchpro`'s. Folded: **`scoutpath` and `flyercheck` into gp0.43dev**. Opt-in: `watchpro`.
+
+**Zerg** (SB39h against SB39f's Zerg, 16 pairs, ZvP; ZvT: SB39b against SB39a, SB39c):
+
+| bar | baseline | `postsmain` | pass |
+|---|---|---|---|
+| 1 ZvP plan tech seen 6:00 / 8:00 ≥ 35 / 60% | 13 / 50% | **13 / 38%** | ✗ |
+| 2 2-start main looked by 6:00 ≥ 75% | 0 of 4 | 4 of 4 | ✓ |
+| 3 Overlords lost by 8:00, median up ≤ 1 | 1 (19 in all) | 1 (23) | ✓ |
+| 4 median Drones 6:00 / 8:00 down ≤ 1 | 18 / 20.5 | 20 / 21 | ✓ |
+| 5 paired score (the Zerg's) | | +0.031 ± 0.042 | ✓ |
+| 6 ZvT plan tech seen ≥ 18 / 40%; TvZ_Z Brier ≤ +0.02 | 30 / 56%; 0.325 / 0.050 | 33 / 57%; 0.387 / 0.150 | ✓ / ✗ |
+
+The Overlord's look-seconds at the main at 4-6 min went 9.2 to 42.5 (the pros' 31), but it leaves at 4:30, before the
+Protoss's plan tech stands (ZvP tech seen by 6:00 stayed 13%). Bar 6's Brier is the Terran's options' (the other side);
+`postsmain` does nothing in ZvT: SB39c's 8 games are SB39a's frame for frame (the Zerg's records identical). Opt-in:
+`postsmain` (bar 1). gz1dev unchanged.
+
+**Coach Q1-Q5** on SB39b and SB39e Colorless Fate (T), SB39g Fighting Spirit (P) and SB39h Odyssey (Z): the answers
+cite the records, and the moments checked agree with the replays (the SCV killed short of the main, the stays).
+Three findings, not fixed: Q2 at 6:00 says Gary "had not really scouted the Zerg main" (its last look at 3:50, 5%)
+while its own evidence line lists a Spire and Lair seen at 5:51 and the trunk's cell at 6:01 reads the main scouted;
+Q2 for a ZvP Zerg says it "makes its first [guess] at 2:30", but there is no ZvP belief; Q3 names a parked item's
+chooser "parked".
+
 ## 5. Files
 
 - `eval/scouting_audit.py`: the audit.
