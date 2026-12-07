@@ -183,6 +183,101 @@ def test_lan_game_surface():
     g._h = None                                           # (no DLL behind the stand-in: nothing to destroy)
 
 
+def test_seed_env_sets_both_seeds_from_the_game_seed():
+    base = {"PATH": "p", "OPENBW_GAME_SEED": "9", "STEAMHAMMER_SEED": "9"}
+    e = X.seed_env(base, 101)
+    assert e["PATH"] == "p" and base["OPENBW_GAME_SEED"] == "9"          # (a copy: the caller's untouched)
+    assert e["OPENBW_GAME_SEED"] == str(X.derived_seed(101, "OPENBW_GAME_SEED"))
+    assert e["STEAMHAMMER_SEED"] == str(X.derived_seed(101, "STEAMHAMMER_SEED"))
+    assert e == X.seed_env(base, 101)                                     # (the same seed, the same values)
+    assert e["OPENBW_GAME_SEED"] != X.seed_env(base, 102)["OPENBW_GAME_SEED"]
+    assert e["OPENBW_GAME_SEED"] != e["STEAMHAMMER_SEED"]
+    plain = X.seed_env(base, None)                                        # (unseeded: inherited ones dropped too)
+    assert plain == {"PATH": "p"}
+
+
+def test_derived_seeds_spread_neighbouring_game_seeds():
+    vals = [X.derived_seed(k, "OPENBW_GAME_SEED") for k in range(100, 140)]
+    assert len(set(vals)) == len(vals) and all(0 <= v < 2 ** 32 for v in vals)
+    assert len({v >> 28 for v in vals}) >= 8                              # (high bits differ, not only low ones)
+
+
+def test_run_is_seeded_by_default_and_unseeded_on_request():
+    calls = []
+    saved = X.play_one, X.bot_dir, X.summarize, sys.argv
+    X.play_one = lambda *a, **k: calls.append((a, k)) or {"game": a[6]}
+    X.bot_dir = lambda arg: Path(".")
+    X.summarize = lambda out: {}
+    try:
+        base = ["external_bench", "run", "--gary", "gt1dev", "--out", "runs/x", "--priority", "normal"]
+        for extra in ([], ["--unseeded"], ["--bot-opening", "9PoolSpeed", "--first", "7", "--games", "2"]):
+            sys.argv = base + extra
+            X.main()
+    finally:
+        X.play_one, X.bot_dir, X.summarize, sys.argv = saved
+    (a0, k0), (a1, k1), (a2, k2), (a3, k3) = calls
+    assert k0["seeded"] is True and k0["opening"] is None and a0[7] == 1
+    assert k1["seeded"] is False
+    assert k2["opening"] == "9PoolSpeed" and k2["seeded"] is True and [a2[7], a3[7]] == [7, 8]
+
+
+def test_pin_opening_fixes_the_matchup_and_skips_the_model():
+    cfg = {"IO": {"ReadOpponentModel": True}, "Strategy": {
+        "ZvT": {"Zerg": [{"Weight": 5, "Strategy": "9PoolSpeed"}]},
+        "Strategies": {"9PoolSpeed": {}, "ZvT_2HatchMuta": {}}, "StrategyCombos": {"FastPool": {}}}}
+    out = X.pin_opening(cfg, "ZvT", "ZvT_2HatchMuta")
+    assert out["Strategy"]["ZvT"] == "ZvT_2HatchMuta" and out["IO"]["ReadOpponentModel"] is False
+    assert cfg["Strategy"]["ZvT"] != "ZvT_2HatchMuta" and cfg["IO"]["ReadOpponentModel"] is True   # (a copy)
+    assert X.pin_opening(cfg, "ZvT", "FastPool")["Strategy"]["ZvT"] == "FastPool"   # (a combination's name too)
+    try:
+        X.pin_opening(cfg, "ZvT", "NoSuchOpening")
+        raise AssertionError("pinned an opening the bot doesn't have")
+    except SystemExit:
+        pass
+
+
+def _patch_module():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("patch_seed", REPO / "adapters" / "external_bench" / "patch_seed.py")
+    P = importlib.util.module_from_spec(spec)
+    sys.modules["patch_seed"] = P                         # (its dataclass looks its module up)
+    spec.loader.exec_module(P)
+    return P
+
+
+def test_patch_seed_round_trip_keeps_line_ends():
+    """The third-party edits on stand-in files (each edit's anchor line, nothing else of the real sources): applied
+    once (idempotent), with the replaced lines kept for --revert, which gives the files back byte for byte."""
+    P = _patch_module()
+    for _, edits in P.targets(Path("x")):
+        for nl in ("\r\n", "\n"):
+            src = nl.join(["// head"] + [e.anchor for e in edits] + ["// tail", ""])
+            once = P.patch_text(src, edits)
+            assert P.is_patched(once) and P.patch_text(once, edits) == once
+            assert (nl == "\n") == ("\r\n" not in once)
+            assert P.revert_text(once) == src
+            for e in edits:
+                if e.kind == "replace":
+                    assert e.anchor not in once.split(nl) and P.WAS + e.anchor in once.split(nl)
+    try:
+        P.patch_text("nothing here\n", P.SYNC_EDITS)
+        raise AssertionError("patched a file without its anchors")
+    except ValueError:
+        pass
+    assert any("OPENBW_GAME_SEED" in x for e in P.SYNC_EDITS for x in e.lines)
+    assert any("OPENBW_GAME_SEED" in x for e in P.BWAPI_EDITS for x in e.lines)
+    assert any("STEAMHAMMER_SEED" in x for e in P.RANDOM_EDITS for x in e.lines)
+
+
+def test_patch_seed_files_are_outside_git():
+    """The files it edits are under external/, which git ignores (no third-party file is ever tracked)."""
+    P = _patch_module()
+    ignore = (REPO / ".gitignore").read_text(encoding="utf-8").splitlines()
+    assert "/external/" in ignore
+    for path, _ in P.targets(REPO):
+        assert path.relative_to(REPO).parts[0] == "external"
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_"):

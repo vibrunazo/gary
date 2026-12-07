@@ -67,7 +67,9 @@ class LanGame(Game):
                 timeout_s: float = 120.0, gamedata: str | Path | None = None, lib=None) -> "LanGame":
         """Join the network game on this map (its MPQ file, the same the other client loads) as this race; returns once
         both players are in and the game has started. map_path: a .scm/.scx (gary.env's map_chk data written by
-        eval/external_bench.py setup), the file the other side loads too."""
+        eval/external_bench.py setup), the file the other side loads too. With OPENBW_GAME_SEED in the environment,
+        the game is seeded (docs/EXTERNAL_BENCH.md §4.1): this side takes its slot after the other's and sends a start
+        seed that fixes the game's random state."""
         d = lib or _lib()
         h = d.gary_env_create_lan(str(gamedata or E._gamedata_dir()).encode(), str(map_path).encode(),
                                   RACE_CODES[race.upper()[0]], name.encode()[:24], listen_host.encode(), int(listen_port),

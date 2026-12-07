@@ -47,7 +47,7 @@ flowchart LR
 
 | Part | License | Where |
 |---|---|---|
-| Gary's adapter, runner, tests, docs, build scripts | the repository's | `env/gary_env.cpp` (LAN mode), `gary/lan_env.py`, `eval/external_bench.py`, `eval/mpq_write.py`, `adapters/external_bench/`, `tests/test_external_bench.py` |
+| Gary's adapter, runner, tests, docs, build scripts | the repository's | `env/gary_env.cpp` (LAN mode), `gary/lan_env.py`, `eval/external_bench.py`, `eval/mpq_write.py`, `adapters/external_bench/` (with `patch_seed.py`, §4.1), `tests/test_external_bench.py` |
 | OpenBW's BWAPI fork | LGPL-3.0 | `external/bench/bwapi` and its build `external/bench/build-bwapi` (gitignored) |
 | Steamhammer 6.2.4 (Jay Scott; fork of UAlbertaBot) | MIT (its `licenses/` folder) | `external/bench/steamhammer` and its build `external/bench/build-sh` (gitignored) |
 | Game data and maps | the user's own game files | packed on the user's machine into `data/bench` (gitignored) |
@@ -59,6 +59,9 @@ flowchart LR
   repository all the same.
 - `adapters/external_bench/steamhammer/CMakeLists.txt` is Gary's own build script for the release, which ships only
   a Visual Studio project. It reads the project's own file list.
+- `adapters/external_bench/patch_seed.py` holds only Gary's own added lines and the single lines it anchors on
+  (13, e.g. `#include <chrono>`, `if (b) delete b;`). It edits the fetched files in place, outside git; no patched
+  file is committed.
 
 ## 3. Setup (once; Windows, Visual Studio C++ tools)
 
@@ -76,7 +79,15 @@ The fail-fast check found:
    - It builds OpenBW's BWAPI fork against `external/openbw`, the same OpenBW as `gary_env`, 64-bit, without the UI.
      The fork's CMake floor is raised with `CMAKE_POLICY_VERSION_MINIMUM=3.5`.
    - It then builds Steamhammer against the fork's BWAPI 4.2 headers.
-   - Both build with no source changes. The only flag is `/wd4716`, for one unused helper with a missing return.
+   - Both built with no source changes until 2026-12-06. The only flag is `/wd4716`, for one unused helper with a
+     missing return.
+   - Since then, it first runs `adapters/external_bench/patch_seed.py`. That script adds the opt-in seeding blocks of
+     §4.1 to three third-party files, in place: `external/` is gitignored, so they never reach git.
+     - The blocks do nothing unless their environment variable is set.
+     - Running it again changes nothing. `--check` reports whether the files are patched, and `--revert` gives the
+       files back as fetched.
+   - `env\build.bat` must be run again too: `gary_env` compiles the same `external/openbw/sync.h`, and its LAN mode
+     reads `OPENBW_GAME_SEED`.
 3. **Assemble the bot's folder:** `python -m eval.external_bench bot-dir --out external/bench/run_steamhammer`.
    - It holds the launcher and its DLLs, plus `bwapi-data/AI/Steamhammer.dll` with its JSON config.
    - `read/` and `write/` start empty.
@@ -108,15 +119,88 @@ python -m eval.external_bench summary runs/bench/B002
   - both sides' final supply, workers, army, buildings and bank;
   - the bot's opening, from its own game record in `write/om_<Gary's name>.txt`;
   - the launcher's exit code and the commands Gary sent.
-- **Openings vary by themselves.** Steamhammer picks a random opening per game from its JSON.
+- **Openings vary by seed.** Steamhammer draws its opening for each game from its JSON's weighted mix, with dice set by
+  the game's seed (§4.1).
+  - `--bot-opening <name>` pins one opening from its book instead, for the games of that call. A copy of the bot's
+    JSON is used for the run, with that matchup's mix set to the name and its opponent model not read. The original
+    is put back after the game.
   - Its opponent model learns only if `write/` is copied to `read/`, which this harness never does. So every game is
     a fresh Steamhammer, and games are comparable across milestones.
-- **For 10-20 games,** run them in one call with `--games N`. `--first` sets the first game's number, which is also
-  Gary's seed.
+- **For 10-20 games,** run them in one call with `--games N`. `--first` sets the first game's number k.
+  - k is Gary's seed.
+  - Unless `--unseeded` is given, k also seeds the game and the bot (§4.1).
   - For games in parallel, give each run its own `--port`: the bot listens on that port, Gary on the next one.
   - Mind the shared machine (`--priority low` is the default).
 - **The rules:** Gary's builds are used as they are, with no option and no training on these games. Each run needs
   a specific `GARY_RUN_NOTE` and `GARY_RUN_SUCCESS`.
+
+### 4.1 Repeatable games (seeds; 2026-12-06)
+
+`run` is seeded by default, so game k can be played again as the same game. `--unseeded` gives the old behaviour,
+where the clocks choose. B002 (§6) was played unseeded: its games can't be replayed.
+
+**The random sources and how each is pinned.** Every pin is opt-in through an environment variable. With the
+variable unset, the code runs exactly as before.
+
+| Source | Unseeded | Seeded | Where |
+|---|---|---|---|
+| The network game's random state: the slot shuffle that sets the spawns, and the engine's dice | the start message's seed comes from the clocks, xor a checksum of both clients' clock-made ids; either client's start message can count, whichever arrives first | `OPENBW_GAME_SEED`: both clients send a seed that cancels the ids' checksum, so the game's random state is that number | Gary's side: `env/gary_env.cpp`; the bot's side: OpenBW's `sync.h`, patched |
+| The slots before the shuffle | each client takes the first free slot as it joins, so who joins first decides | Gary waits until the bot has its slot | `env/gary_env.cpp` |
+| Steamhammer's dice: its opening mix and in-game coin flips | `std::random_device` | `STEAMHAMMER_SEED` | `Source/Random.cpp`, patched |
+| The order in which the bot walks containers keyed by BWAPI objects (`Unitset` hashes unit pointers; `std::map<BWAPI::Unit, …>` sorts them) | heap addresses, which differ from run to run | under `OPENBW_GAME_SEED`, BWAPI's unit, player and bullet objects sit in one block at a fixed address | the BWAPI fork's `GameInternals.cpp`, patched |
+| Gary's dice | already fixed: `build_gary(seed=k)`; `HumanInterface(seed=Gary's slot)`, and seeding fixes the slot | — | `eval/external_bench.py` |
+
+- **The values.** Each variable gets the first 4 bytes of sha256(`"<VARIABLE>:<k>"`).
+  - OpenBW's slot shuffle draws from a linear congruential generator, so neighbouring raw seeds shuffle the slots
+    alike.
+  - The engine's shuffle was replayed offline, counting slot pairs without playing. It assumes the bot holds slot 0
+    and Gary slot 1 before the shuffle; that matches the played games, where seed 101 gave Gary slot 2 and the bot
+    slot 3.
+  - Raw seeds 100, 101 and 102 all give that same pair. Small raw seeds repeat a period-3 pattern.
+  - The hashed values spread over all 12 slot pairs: 12 to 24 of seeds 1-200 each.
+  - The summary line records the values used (`seeds`).
+- **What else was audited.** None of these can vary a seeded game:
+  - Steamhammer's `TimerManager` only draws debug bars.
+  - Steamhammer makes no `rand()` or wall-clock decisions.
+  - `read/` is empty, and its evaluator and opponent model read only `read/` (then `AI/prepared/`, which is absent).
+  - BWAPI's own `rand()` only picks random races and maps, which the bench never asks for.
+- **What is not pinned.** Steamhammer's own containers ordered by its own heap pointers: `std::set<Zone *>`
+  neighbours (GridZone) and `std::set<const UnitInfo *>` (CombatCommander). They are the likely source of the
+  residual drift below.
+
+**The check** (gt1dev against Steamhammer Zerg on Fighting Spirit 1.4, game 101, an 8-minute cap):
+- **6 games were played.** All 6 ended in Steamhammer's 4PoolSoft beating Gary at about 4:20.
+- **These games ran with the raw seed:** `OPENBW_GAME_SEED` = `STEAMHAMMER_SEED` = 101. The sha256 values came
+  afterwards, from the shuffle analysis above, and no game has been played with them yet.
+- **How runs were compared.** Both replays are played back in Gary's engine, frame by frame, until the units
+  (owner, type, position, hit points) or the players' bank and supply first differ.
+- **No game at seed 102.** The game cap was reached. Two of the 6 games went to a patch bug (S101c/d below).
+
+| Runs | Pins | Slots (Gary, bot) | Opening | First differing frame |
+|---|---|---|---|---|
+| S101a / S101b | game seed, bot dice | 2, 3 / 2, 3 | 4PoolSoft / 4PoolSoft | 7 (0:00): a bot drone 1 pixel apart, from its first worker orders (walked in heap order) |
+| S101c / S101d | as above. The fixed block was refused: the patch's one-try flag was kept per object type, so the second type's try hit the block already taken | 2, 3 / 2, 3 | 4PoolSoft / 4PoolSoft | 8 |
+| **S101e / S101f** | **all** | 2, 3 / 2, 3 | 4PoolSoft / 4PoolSoft | **5736 (3:59)**: two bot zerglings a few pixels apart, in its micro |
+
+- **S101e and S101f are the same game for 3:59:**
+  - the same spawns and opening;
+  - the same state on both sides every frame up to 5735;
+  - the same Gary minute lines: 1:00 supply 9, 8 SCVs, 112 minerals; 2:00 supply 13, 12 SCVs, 100; 3:00 supply 14,
+    13 SCVs, 422; 4:00 supply 7, 6 SCVs, 300;
+  - Gary's decision records identical up to 4:13;
+  - the same end at frame 6420, with the same final counts on both sides.
+- **The drift after 3:59 is small and from the bot's side.** Gary's replay files differ as files, since their
+  compressed sections hold the later frames.
+- **Coach reads a seeded game cleanly:** `python -m eval.coach <S101e records> --minute 4 --side T` answers Q1-Q5.
+- **Before the pins,** two runs of the same game drifted from frame 7.
+
+**Rebuild after fetching or updating the sources:**
+1. `adapters\external_bench\build.bat` (it patches, then builds);
+2. `env\build.bat`;
+3. `python -m eval.external_bench bot-dir --out <the bot folder>`, so the folder gets the new DLLs.
+
+The launcher's log (`<id>.bot.log`) prints `OPENBW_GAME_SEED: BWAPI objects at fixed addresses` when the block is in
+place. If instead it says the block could not be had, the game is still seeded, but its pointer orders are not pinned.
 
 ## 5. First results (2026-12-06; Fighting Spirit 1.4; Steamhammer Zerg; up to 20 min)
 
@@ -377,6 +461,10 @@ before testing, never on Steamhammer games.
   behaviour difference can't be ruled out.
 - **Only Windows was built.** A Linux build in WSL2 needs `sudo apt install build-essential cmake` first; the user has
   to run that.
+- **Seeded games drift after about 4 minutes** (§4.1): the bot's containers keyed by its own heap pointers aren't
+  pinned. The next step is to give those sets a comparator by id (zone id, unit id) in `patch_seed.py`, then two runs
+  of one seed to find the next first-differing frame. Also to play: one game with the sha256 seed values, and a second
+  seed to show the variety.
 - **Next:**
   - issues for B002's ranked blind spots (§6.3), each to be judged by its own gate before any change;
   - the next milestone rounds on the same 8 maps and seeds, so they compare with B002: ZvZ and the other bot races

@@ -226,6 +226,11 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
       5. money banked in long games;
       6. won PvZ positions not closed;
     - the next milestone rounds on the same maps and seeds (ZvZ; Steamhammer Protoss), and a tie rule for 20:00;
+    - seeded games (Task 38, §4.1): seeding is the default and is the same game to 3:59 (frame 5735), then a bot-side
+      drift. Next:
+      - a comparator by id for Steamhammer's `std::set<Zone *>` and `std::set<const UnitInfo *>` (via
+        `patch_seed.py`), then two runs of one seed;
+      - one game with the sha256 seed values, and a second seed for variety (not played: the 6-game cap);
     - command results aren't reported in LAN mode (as live);
     - only the Windows build exists (WSL2 needs `sudo apt install build-essential cmake`).
 - **The live human games 5 and 6 (2026-12-05, docs/PROGRESS.md; gt0.58dev, gp0.41dev):** done: the Protoss's

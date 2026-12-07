@@ -14,6 +14,10 @@ The third-party code (OpenBW's BWAPI, the bot) is built and kept outside this re
     python -m eval.external_bench run --gary gt1dev --bot-race Z --map "Fighting Spirit 1.4" --games 1 \
         --minutes 20 --out runs/bench/B001
     python -m eval.external_bench summary runs/bench/B001
+
+Games are seeded by default (docs/EXTERNAL_BENCH.md §4.1): game k's seed fixes the network game's random state
+(spawns), the bot's dice and Gary's, so k can be played again; --unseeded leaves the first two to the clocks.
+--bot-opening pins the bot's opening.
 """
 from __future__ import annotations
 
@@ -136,6 +140,41 @@ def bot_env(base: dict, *, bot_dll: str, race: str, map_rel: str, replay_rel: st
     return env
 
 
+SEED_VARS = ("OPENBW_GAME_SEED", "STEAMHAMMER_SEED")
+
+
+def derived_seed(seed: int, var: str) -> int:
+    """The 32-bit value of one seed variable for a game's seed (sha256 of both): neighbouring game seeds get unrelated
+    values (OpenBW's slot shuffle draws from a linear congruential generator, which gives close seeds the same
+    spawns: 100, 101 and 102 alike)."""
+    import hashlib
+    return int.from_bytes(hashlib.sha256(f"{var}:{int(seed)}".encode()).digest()[:4], "little")
+
+
+def seed_env(base: dict, seed: int | None) -> dict:
+    """The environment with the repeatable game's seeds (docs/EXTERNAL_BENCH.md, "Repeatable games"):
+    OPENBW_GAME_SEED (the network game's random state: slots, spawns, the engine's dice; read by both clients' OpenBW,
+    Gary's env/gary_env.cpp and the bot's patched sync.h and BWAPI) and STEAMHAMMER_SEED (the bot's dice: its
+    patched Random.cpp), each derived from the game's seed. seed None: neither (an unseeded game, as before)."""
+    env = {k: v for k, v in base.items() if k not in SEED_VARS}
+    if seed is not None:
+        env.update({k: str(derived_seed(seed, k)) for k in SEED_VARS})
+    return env
+
+
+def pin_opening(config: dict, matchup: str, opening: str) -> dict:
+    """The bot's configuration (Steamhammer's JSON) with its opening for this matchup (e.g. "ZvT": its race, then
+    Gary's) fixed to one name of its own book, and its opponent model not read (so the pin is the opening played)."""
+    strat = config.get("Strategy", {})
+    book = set(strat.get("Strategies", {})) | set(strat.get("StrategyCombos", {}))
+    if opening not in book:
+        raise SystemExit(f"{opening!r} is not an opening of the bot's configuration")
+    out = json.loads(json.dumps(config))
+    out["Strategy"][matchup] = opening
+    out.setdefault("IO", {})["ReadOpponentModel"] = False
+    return out
+
+
 def bot_opening(write_dir: Path, opponent: str) -> str | None:
     """The opening the bot says it played in its last game against this opponent (Steamhammer's game record:
     bwapi-data/write/om_<name>.txt, the 6th line of each record), or None."""
@@ -177,7 +216,12 @@ def races_of(obs: dict) -> dict[int, int]:
 # --- one game ---------------------------------------------------------------------------------------------------
 
 def play_one(gary_name: str, bot: Path, bot_race: str, map_name: str, minutes: float, out: Path, game_id: str,
-             seed: int, port: int, bot_dll: str, bot_name: str = "Steamhammer", style=None, verbose: bool = False) -> dict:
+             seed: int, port: int, bot_dll: str, bot_name: str = "Steamhammer", style=None, verbose: bool = False,
+             seeded: bool = True, opening: str | None = None,
+             bot_config: str = "bwapi-data/AI/Steamhammer_6.2.4.json") -> dict:
+    """One game. seeded (the default): the game's seed fixes its random state on both clients and the bot's dice
+    (seed_env), so the same seed replays the same game; else they come from the clocks. opening: the bot's opening
+    pinned (pin_opening) in its configuration file (bot_config, under the bot's folder) for this game only."""
     from gary.agent.manifests import build_gary, manifest_of
     from gary.decision_log import LOG
     from gary.env import GameError
@@ -201,14 +245,29 @@ def play_one(gary_name: str, bot: Path, bot_race: str, map_name: str, minutes: f
     base = out / game_id
     bot_replay = f"maps/replays/{game_id}.rep"
     name = f"Gary {m['version']}"[:24]
-    env = bot_env(os.environ, bot_dll=bot_dll, race=bot_race, map_rel=f"maps/gary_bench/{scm.name}",
-                  replay_rel=bot_replay, mpq_dir=MPQ_DIR.resolve(), port=port, name=bot_name)
+    seeds = seed_env({}, seed if seeded else None)
+    env = bot_env(seed_env(os.environ, seed if seeded else None), bot_dll=bot_dll, race=bot_race,
+                  map_rel=f"maps/gary_bench/{scm.name}", replay_rel=bot_replay, mpq_dir=MPQ_DIR.resolve(), port=port,
+                  name=bot_name)
+    saved_env = {k: os.environ.get(k) for k in SEED_VARS}   # (Gary's client reads OPENBW_GAME_SEED as it connects)
+    os.environ.pop("STEAMHAMMER_SEED", None)
+    if seeded:
+        os.environ["OPENBW_GAME_SEED"] = seeds["OPENBW_GAME_SEED"]
+    else:
+        os.environ.pop("OPENBW_GAME_SEED", None)
+    config_path, config_bytes = bot / bot_config, None
+    if opening:
+        config_bytes = config_path.read_bytes()
+        pinned = pin_opening(json.loads(config_bytes.decode("utf-8")), f"{bot_race}v{race}", opening)
+        config_path.write_text(json.dumps(pinned, indent=1), encoding="utf-8")
     exe = bot / ("BWAPILauncher.exe" if os.name == "nt" else "BWAPILauncher")
     log = open(base.with_suffix(".bot.log"), "w", encoding="utf-8", errors="replace")
     proc = subprocess.Popen([str(exe.resolve())], cwd=str(bot), env=env, stdout=log, stderr=subprocess.STDOUT)
     t0 = time.time()
     summary = {"game": game_id, "gary": gary_name, "version": m["version"], "race": race, "bot": bot_name,
-               "bot_race": bot_race, "map": map_name, "seed": seed, "minutes_asked": minutes}
+               "bot_race": bot_race, "map": map_name, "seed": seed, "seeded": seeded, "seeds": seeds,
+               "opening_pinned": opening,
+               "minutes_asked": minutes}
     game = hi = gary = None
     ended, error = "time", None
     last = None
@@ -265,6 +324,13 @@ def play_one(gary_name: str, bot: Path, bot_race: str, map_name: str, minutes: f
             proc.kill()
             proc.wait()
         log.close()
+        if config_bytes is not None:
+            config_path.write_bytes(config_bytes)                 # (the bot's own configuration back)
+        for k, v in saved_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
     if (bot / bot_replay).exists():
         shutil.copyfile(bot / bot_replay, base.with_suffix(".bot.rep"))
     bot_slot = summary.get("bot_slot")
@@ -308,7 +374,13 @@ def main() -> None:
     r.add_argument("--map", default="Fighting Spirit 1.4", help="a ladder map's name (data/maps/ladder)")
     r.add_argument("--games", type=int, default=1)
     r.add_argument("--minutes", type=float, default=20)
-    r.add_argument("--first", type=int, default=1, help="the first game's number (its seed: Gary's dice)")
+    r.add_argument("--first", type=int, default=1,
+                   help="the first game's number (its seed: Gary's dice, the game's and the bot's unless --unseeded)")
+    r.add_argument("--unseeded", action="store_true",
+                   help="the game's random state (spawns) and the bot's dice from the clocks, as a real game's")
+    r.add_argument("--bot-opening", help="pin the bot's opening (a name of its configuration's book) for these games")
+    r.add_argument("--bot-config", default="bwapi-data/AI/Steamhammer_6.2.4.json",
+                   help="the bot's configuration file, under --bot-dir (for --bot-opening)")
     r.add_argument("--port", type=int, default=6112, help="the bot listens here, Gary on the next port")
     r.add_argument("--style", help="Gary's build style over its manifest's choice")
     r.add_argument("--out", required=True)
@@ -339,7 +411,8 @@ def main() -> None:
         for k in range(args.first, args.first + args.games):
             gid = f"{Path(args.out).name}_{args.gary.replace('+', '-')}_vs_{args.bot_name}{args.bot_race}_{k}"
             res = play_one(args.gary, bot, args.bot_race, args.map, args.minutes, out, gid, k, args.port,
-                           args.bot_dll, args.bot_name, args.style, args.verbose)
+                           args.bot_dll, args.bot_name, args.style, args.verbose, seeded=not args.unseeded,
+                           opening=args.bot_opening, bot_config=args.bot_config)
             print(json.dumps({x: res.get(x) for x in ("game", "result", "minutes", "ended", "bot_opening", "error")}),
                   flush=True)
         print(json.dumps(summarize(out), indent=1))

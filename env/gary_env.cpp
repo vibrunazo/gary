@@ -21,6 +21,7 @@
 #include "sync_server_asio_tcp.h"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <map>
@@ -985,6 +986,31 @@ GARY_API const char* gary_env_start_locations(void* h) {
 // with its race and starts the game once both slots are taken (as BWAPI's auto menu does). The state, queries and
 // observation are the same as a headless game's; commands are sent through the network (they run after the sync
 // latency, on both sides); stepping waits for the other client.
+//
+// The seeded game (OPENBW_GAME_SEED set: eval/external_bench.py's repeatable benchmark). By default OpenBW draws the
+// game's random state from the clocks (the start message's seed, xor a checksum of the clients' clock-made ids) and
+// each client takes the first free slot as it joins (who joins first is a race). With OPENBW_GAME_SEED set, this side
+// lets the other client take its slot first (its auto menu takes the first free one) and sends a start seed that
+// cancels the ids' checksum, so the game's random state is that number: the same slots, spawns and engine dice each
+// time. The other client sends its own start message too (whichever comes first counts): its OpenBW build needs the
+// same rule (adapters/external_bench/patch_seed.py), or its seed can win the race.
+
+static bool lan_game_seed(uint32_t& out) {
+	const char* s = std::getenv("OPENBW_GAME_SEED");
+	if (!s || !*s) return false;
+	out = (uint32_t)std::strtoul(s, nullptr, 0);
+	return true;
+}
+
+static void lan_start_seeded(lan_game& L, uint32_t seed) {
+	if (L.sync_st.game_started) return;
+	a_string ids;
+	for (auto& c : L.sync_st.clients) ids += c.uid.str();
+	sync_functions::writer<5> w;
+	w.put<uint8_t>(sync_messages::id_start_game);
+	w.put<uint32_t>(seed ^ data_loading::crc32_t()((const uint8_t*)ids.data(), ids.size()));
+	L.funcs.get_syncer(L.server).send(w);
+}
 
 GARY_API void* gary_env_create_lan(const char* data_dir, const char* map_path, int race, const char* name,
                                    const char* listen_host, int listen_port, const char* connect_host, int connect_port,
@@ -1002,6 +1028,8 @@ GARY_API void* gary_env_create_lan(const char* data_dir, const char* map_path, i
 		L.saver.map_data = e->map_data.data();
 		L.saver.map_data_size = e->map_data.size();
 		auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeout_ms);
+		uint32_t game_seed = 0;
+		const bool seeded = lan_game_seed(game_seed);
 		game_load_functions load(st);
 		load.load_map_data(e->map_data.data(), e->map_data.size(), [&]() {
 			load.setup_info.victory_condition = 1;   // melee, as BWAPI's multiplayer game
@@ -1014,8 +1042,10 @@ GARY_API void* gary_env_create_lan(const char* data_dir, const char* map_path, i
 			while (!L.sync_st.game_started) {
 				L.funcs.sync(L.server);
 				int slot = L.sync_st.local_client->player_slot;
+				bool other_in = false;
+				for (auto& c : L.sync_st.clients) other_in |= &c != L.sync_st.local_client && c.player_slot != -1;
 				if (slot == -1) {
-					for (int i = 0; i != 8; ++i) {
+					for (int i = 0; i != 8 && (!seeded || other_in); ++i) {   // (seeded: the other client's slot first)
 						if (st.players[i].controller == player_t::controller_open) {
 							L.funcs.switch_to_slot(L.server, i);
 							break;
@@ -1026,7 +1056,10 @@ GARY_API void* gary_env_create_lan(const char* data_dir, const char* map_path, i
 				} else {
 					int taken = 0;
 					for (int i = 0; i != 8; ++i) taken += st.players[i].controller == player_t::controller_occupied;
-					if (taken >= 2) L.funcs.start_game(L.server);
+					if (taken >= 2) {
+						if (seeded) lan_start_seeded(L, game_seed);
+						else L.funcs.start_game(L.server);
+					}
 				}
 				if (std::chrono::steady_clock::now() > deadline) error("LAN game: no game started in %d ms (is the other client running?)", timeout_ms);
 			}

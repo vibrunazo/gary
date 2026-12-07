@@ -14,6 +14,8 @@ call "%VSDIR%\VC\Auxiliary\Build\vcvars64.bat" >nul || exit /b 1
 set "HERE=%~dp0"
 set "EXT=%HERE%..\..\external"
 if not exist "%EXT%\bench\bwapi\CMakeLists.txt" (echo no external\bench\bwapi: see docs/EXTERNAL_BENCH.md & exit /b 1)
+rem (the opt-in seeding blocks, off unless OPENBW_GAME_SEED / STEAMHAMMER_SEED are set: patch_seed.py, idempotent)
+python "%HERE%patch_seed.py" || exit /b 1
 rem (the fork asks for CMake 3.1; current CMake needs the policy floor raised to configure it unchanged)
 cmake -S "%EXT%\bench\bwapi" -B "%EXT%\bench\build-bwapi" -G Ninja -DCMAKE_BUILD_TYPE=Release -DOPENBW_DIR="%EXT%\openbw" -DOPENBW_ENABLE_UI=0 -DCMAKE_POLICY_VERSION_MINIMUM=3.5 || exit /b 1
 cmake --build "%EXT%\bench\build-bwapi" || exit /b 1

@@ -2355,6 +2355,31 @@ plan and the full log).
 
     It remains an option in no build. While building it, a blind start was found and fixed: gt1dev's `defend_early`
     forced the posture at 2:30. The Protoss read (B002 k7 would have triggered) is a follow-up with its own bar.
+- **Seeded Steamhammer benchmark (Task 38, 2026-12-06; 6 games; docs/EXTERNAL_BENCH.md §4.1).** `external_bench run`
+  is seeded by default: game k's seed fixes the game, the bot and Gary. `--unseeded` gives the old behaviour, and
+  `--bot-opening` pins the bot's opening. The pins:
+  - OpenBW's start seed, which also cancels the clients' clock-made ids. `OPENBW_GAME_SEED` is read by Gary's
+    `env/gary_env.cpp` and by the bot's patched `sync.h`.
+  - Gary lets the bot take its slot first, so the slots before the shuffle are fixed.
+  - Steamhammer's dice (`STEAMHAMMER_SEED`, in its patched `Random.cpp`).
+  - BWAPI's unit, player and bullet objects at a fixed address, so the bot's pointer-keyed sets and maps keep one
+    order.
+
+  The third-party edits are opt-in blocks that `adapters/external_bench/patch_seed.py` adds outside git;
+  `build.bat` runs it.
+
+  The check: gt1dev against Steamhammer Z, Fighting Spirit, game 101, played twice with every pin.
+  - The same game to 3:59 (frame 5735): the same spawns and opening (4PoolSoft), the same per-frame state on both
+    sides, the same minute lines, end frame and final counts.
+  - Then two of the bot's Zerglings drift a few pixels. The likely cause is Steamhammer's own sets keyed by heap
+    pointers, which aren't pinned (follow-up).
+  - Before the pins, two runs of the same game drifted from frame 7.
+
+  The seed values are now sha256 of the seed, because OpenBW's LCG gives raw seeds 100-102 the same spawns. That
+  change and a second seed are unplayed: the 6-game cap was hit, and 2 of the 6 games went to a patch bug found and
+  fixed.
+
+  No Gary build changed: the 6 manifest hashes and parity are unchanged.
 - **Steamhammer baseline v1, B002 (2026-12-06; 28 games on 8 ladder maps, up to 20 min; docs/EXTERNAL_BENCH.md §6).**
   A benchmark and diagnosis only: no build changed, nothing trained.
   - **The map check:** all 8 maps (2- and 4-player) played 4 minutes with no crash or desync. All 28 B002 games ran
