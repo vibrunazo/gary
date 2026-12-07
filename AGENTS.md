@@ -328,6 +328,12 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
     nothing seen nor from defend_early's forced 2:30. Not adopted (§17.1): it held the pool drill (7 of 8 alive with
     10+ SCVs, gt1dev 6) but started in 2 of 16 macro games (a hatch-first fast pool seen at 2:02-2:18) and caught 10
     of 20 rush games before the Zerglings came home. Replace and measure as above.
+  - Task 40a (docs/EARLY_DEFENSE_AUDIT.md, 0 games) found that no race reads a rush in time:
+    - gt1dev and gp1dev have no rush posture;
+    - gz1dev's alarm reads only fighter supply: it ignored a proxy Barracks and a Bunker at its natural, and flaps.
+
+    The Task 40b blueprint replaces each race's trigger with one race-keyed `RushSignals` read (§4 there), with
+    MacroNet inputs as the learned successor.
 - **The pros' decision history** (in gz1; off in gz1dev since gz0.12dev; `manifests.py` history "pro",
   `gary/policy/macro.py` the tracker's history). The macro model's "decisions so far" inputs are the pros' mean for its
   style at that minute, fading to its own over 12 minutes, its overlords (ownsupply) its own. Scripted because
@@ -354,6 +360,9 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
     in its fight data). Measure: the home defenses against the pros' (where they pull, when, how many, for how long;
     in the rule's docstring Gary pulled in 44 of 239 where the pros didn't, at 3.0 s against their 7.6, 7.5 SCVs
     against 6.5, 89 SCV-seconds against 62).
+    Task 40a (docs/EARLY_DEFENSE_AUDIT.md §3.2) found the cap of 8 enemy supply (set for human game 1's mutalisks)
+    also stands down against 9+ early Zerglings (12 of 20 Terran early losses). Only completed town halls count, so a
+    natural with no town hall calls no pull.
   - *Load* (always: every finished bunker kept loaded): marines into a bunker that isn't full. Replace with a
     bunker role (enter, leave) for marines in the role model. Measure: marines in bunkers per minute against the
     pros' (their right-clicks on a bunker), and bunker deaths with marines outside.

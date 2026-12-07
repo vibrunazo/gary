@@ -2380,6 +2380,38 @@ plan and the full log).
   fixed.
 
   No Gary build changed: the 6 manifest hashes and parity are unchanged.
+- **The early rush and cheese defense audit (Task 40a, 2026-12-07; 0 games; docs/EARLY_DEFENSE_AUDIT.md).**
+  `eval/early_defense_audit.py` classes the attacker's rush from its own build items, by one rule for the pros and for
+  Gary:
+  - Z: `pool_4`, `pool_9`, `ling_flood`;
+  - T: `rax_rush`, `bunker_rush`;
+  - P: `gate_rush`.
+
+  It reads Gary's records around the door (the first enemy fighters at its buildings). It covered 504 of Gary's games
+  (28 rounds plus Steamhammer B002/B003) and 1,598 held-out modern pro games. It found 38 early losses.
+  - **Detection:**
+    - The rush building was seen only 0:45-0:51 before the door in the losses.
+    - gt1dev (`noalarm`) and gp1dev have no rush posture.
+    - ZvT's alarm came 88 s after the door (median). It ignores the proxy Barracks and the Bunker it saw at its
+      natural, and it flaps on and off.
+    - Colorless Fate is a 2-start map: §17.1 said 4, now corrected. Its rush building was never seen.
+  - **Macro:**
+    - MacroNet has no threat or place input. Its top-1 was an SCV in half the Terran's crisis decisions.
+    - Static defense came by door+60 s in 2 of 20 Terran losses, against 14 of 23 games held.
+    - The Protoss went Nexus first on a pool it had seen, where the pros' first Zealot comes at 1:57.
+    - The Zerg's alarm forbids drones.
+  - **Fight:**
+    - The Terran's Marines died alone (58 of 64).
+    - The pull came 42-53 s late. Its `max_enemy: 8` cap stands down against 9+ Zerglings (12 of 20 losses), and it
+      skips a natural with no town hall.
+    - gz1dev has no pull at all.
+  - **Next:** the Task 40b blueprint, with bars written before any drill:
+    1. one race-keyed `RushSignals` (STOP-GAP postures on it, MacroNet inputs as the learned successor);
+    2. a 0-game trigger dry-run on the 504 games;
+    3. rush drills, macro guardrails, and mirrors kept identical;
+    4. seeded Steamhammer last.
+
+  No build changed: the 6 manifest hashes and parity are unchanged.
 - **The cross-race scouting upgrade (Task 39b, 2026-12-07; 120 drill games, 24 seeded Steamhammer games;
   docs/SCOUTING_AUDIT.md §4.0-4.6).** At 0 games: the pros' first Comsat under Zergling pressure (bio Terrans keep it:
   by 6:00 in 88 / 81 / 59% for 0-2 / 3-5 / 6+ Zergling orders by 4:00; mech Terrans 8%) and their scouts' last minute at

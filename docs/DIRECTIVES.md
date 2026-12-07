@@ -1539,7 +1539,8 @@ Why the misses:
   (0-3 ordered by 4:00), the second Hatchery at 1:44-2:27. They count as rush games under the pool-before-1:45 clause,
   but Gary's scout reached that base only after its Zerglings had come and gone. The other two: B002 k4 (above),
   and B002's reference k1, whose start came at the moment its Zerglings reached home (2:55).
-- **Drill.** The 3 drill games with no start are Colorless Fate, KnockOut and Octagon (four-player maps): Gary's scout
+- **Drill.** The 3 drill games with no start are Colorless Fate, KnockOut and Octagon (KnockOut and Octagon are four-player;
+  Colorless Fate has two starts and its pool was never seen, docs/EARLY_DEFENSE_AUDIT.md §3.2): Gary's scout
   reached the Zerg base at 3:28-3:32, after 5-11 Zerglings were already at its natural at 3:14-3:32. One was lost (the
   same game gt1dev lost); the other two lived with 26 and 12 SCVs. Where it started (1:49-1:55, all on a finished
   pool), it held: a Bunker by 5:00 in 5 of 5, back to normal by 3:29-8:01.

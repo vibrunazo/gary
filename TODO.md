@@ -213,6 +213,15 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
          start (`seenalarm`, docs/DIRECTIVES.md §17.1) held the drill but failed two bars, so it is not adopted. Next,
          under a new bar: a pool with one Hatchery seen, an earlier scout on four-player maps, and a Protoss posture
          for a seen pool (B002 PvZ k7);
+         Audited across all 3 races (docs/EARLY_DEFENSE_AUDIT.md, Task 40a, 0 games). Next is Task 40b, with its bars
+         written in §5 there:
+         - one race-keyed `RushSignals`: the pool and hatcheries seen, proxy production, enemy static defense near
+           Gary's bases, and enemy supply at the door;
+         - a trigger dry-run on 504 games' records;
+         - the TvZ seenalarm v2, a PvZ Gateway posture, and the ZvT alarm read from buildings, with hysteresis and
+           drones allowed;
+         - the pull's cap time-keyed, a natural with no town hall counted, and a Zerg drone pull;
+         - rallying to the Bunker while the posture is on;
       2. gz1dev out-droned in ZvT (8 of 8). Audited (docs/ZVT_TRUNK.md §9, Task 37), 0 games:
          - at 3:00 its Drones match the pros' (12 against 11);
          - B002's 5:00 gap is early-pressure losses (3 of 8: BunkerNatural ×2, BBS);

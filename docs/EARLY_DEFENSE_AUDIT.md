@@ -1,0 +1,318 @@
+# Early rush and cheese defense: the 0-game audit (Task 40a)
+
+This audit covers all three races, and it played no new games and changed no bot code. It looks at every early loss
+in Gary's existing games and splits it into three layers:
+
+1. **Detection:** what Gary saw, and when.
+2. **Macro:** what Gary built in the crisis.
+3. **Fight:** how its units and workers fought.
+
+It then compares each layer with what held-out modern pros do against the same rush. Section 5 is the blueprint for
+Task 40b, with its bars written before any drill.
+
+**Source:**
+- the tool: `eval/early_defense_audit.py`;
+- its tests: `tests/test_early_defense_audit.py`;
+- the data (outside git): `runs/t40a/` (`pros.json`, `gary.json`, `report.txt`).
+
+```
+python -m eval.early_defense_audit pros
+python -m eval.early_defense_audit gary --rounds T36Da T36Db T36Ga T36Gb SB39a ... SB39i GT330a GT330b GT331a \
+    GP330a GP330b GP331a ZB337g ZB337h ZB337o ZF337g ZF337h ZF337o ZV337g ZV337h ZV337o \
+    --bench runs/t39b/B003_tvz runs/t39b/B003_pvz runs/t39b/B003_zvt runs/t35/B002_tvz runs/t35/B002_pvz runs/t35/B002_zvt
+python -m eval.early_defense_audit report
+```
+
+## 1. Method
+
+**The rush class.** It is read from the attacker's own build items: the replay's commands, through
+`ingest/build_orders.py`. The same rule applies to the pros' games and to Gary's. The cut-offs were set on
+Steamhammer's named openings:
+
+| Opening | Pool ordered at |
+|---|---|
+| 4 pool | 36 s |
+| 6 pool | 42 s |
+| 9 pool | 54–55 s |
+| overpool | 66 s |
+| 12 pool | 84 s or later |
+
+The classes:
+- **Z `pool_4`:** a Spawning Pool by 45 s, before a second Hatchery.
+- **Z `pool_9`:** a Spawning Pool by 70 s, before a second Hatchery.
+- **Z `ling_flood`:** 12 Zerglings by 3:00, or 16 by 4:00.
+- **T `rax_rush`:** a second Barracks by 2:00 with no Refinery by 2:30, or 8 fighters by 3:30 with no second
+  Command Center by 4:00. This covers BBS, proxy BBS and 11 Rax.
+- **T `bunker_rush`:** a Bunker by 2:30 against an opponent that is not rushing.
+- **P `gate_rush`:** a second Gateway by 2:30 with no Assimilator, or 4 Zealots by 3:30 with no second Nexus by 4:00.
+- Everything else is **`macro`**, the baseline.
+
+**The defender's measures** come from its own items:
+- its first static defense, and its first fighter;
+- its fighters by 3:30 and 4:30;
+- workers ordered from 2:00 to 5:00;
+- its second town hall, first gas and first tech building;
+- cancels.
+
+**Gary's records add three readings:**
+- **The door:** the first enemy fighters seen within 10 tiles of one of Gary's buildings, or at its main or natural.
+- **Seen before the door:** the rush building, and the first enemy fighters.
+- **In the window from 30 s before the door to 90 s after:**
+  - the posture's start, and the pull rule's notes;
+  - the macro decisions, both chosen and top-1 odds, by kind;
+  - the bank, supply blocks, and the deaths of its own fighters (with the `alone` flag).
+
+**An early loss** is either of these:
+- eliminated before 8:00, unless Gary typed gg;
+- workers down to half of the most it had before, at any point from the door to 8:00, from 8 workers or more.
+
+**The games:**
+- **Gary's:** 504 games — 28 league rounds plus Steamhammer B002 and B003. Steamhammer is used read-only and never
+  trained on.
+- **The pros':** 1,598 held-out modern games, 3,196 defender-games.
+
+Gary's own early-pool drills give the Terran 16 rush games: T36Da/Db (`gz1dev+told9`) and SB39d/e. The other rush
+games come from Steamhammer. Gary's own rushes don't reach the Protoss's base in GP330 or SB39f–i (door at 8:00 or
+later), so those count as "held".
+
+## 2. What the pros do against a rush
+
+These rows come from the held-out modern games. Each row compares the defender against a rush class with the same
+defender against `macro`.
+
+| Defender vs | Rush class (games) | First fighter | Fighters by 3:30 | Workers 2–5 min | Second hall | Gas | Tech | Static by 5:00 |
+|---|---|---|---|---|---|---|---|---|
+| PvZ | pool_9 (33) | 1:57 (macro 3:22) | 5 (1.5) | 14 (24) | 3:04 (2:31) | 3:44 (3:10) | 4:14 (3:39) | 79% (92%) |
+| PvZ | ling_flood (29) | 1:56 | 8 | 14 | 2:53 | 4:12 | 4:54 | 66% |
+| TvZ | pool_9 (16) | 2:18 (2:17) | 6 (5) | 30 (20) | 2:58 (2:44) | 3:13 (2:53) | 3:49 (3:32) | 12% (20%) |
+| ZvT | rax_rush (20) | 2:53 (2:53) | 4 lings (2) | 14.5 (16) | 1:37 (1:38) | 2:00 | 2:53 | **90% (60%)** |
+| ZvT | bunker_rush (6) | 2:54 | 5 | 16 | 1:36 | 2:00 | 2:52 | 83% |
+| ZvP | gate_rush (31) | 2:06 (2:07) | 12 lings (4) | 5 (14) | 2:02 (1:59) | 2:42 | 5:10 (3:40) | 39% (6%) |
+| TvP | gate_rush (36) | 2:17 | 7 (7) | 17 (21) | 4:15 (3:31) | 1:38 | 2:29 | 67% (62%) |
+| PvT | rax_rush (41) | 2:10 (2:38) | 7 (7) | 17 (24) | 3:28 (3:07) | 2:00 (1:37) | 2:25 (2:01) | 7% (3%) |
+
+**How pros react:**
+- They answer a rush with **units first:**
+  - PvZ: Zealots 85 s earlier;
+  - ZvP: three times the Zerglings;
+  - ZvT: a sunken in 90% of games.
+- They **delay the natural, gas and tech** by 20–75 s.
+- They **cut some workers:**
+  - PvZ: 14 against 24;
+  - ZvP: 5 against 14 drones;
+  - PvT: 17 against 24.
+- They **do not panic in TvZ against a 9 pool.** Pros' 9 pools are not all-ins, and pros do not 4-pool in modern TvZ
+  (no `pool_4` games).
+- Against a rush, pros lose before 8:00 in only 0–20% of games.
+- **Mirrors (ZvZ, PvP) are excluded.** There `pool_9` / `ling_flood` / `gate_rush` are the standard openings: ZvZ has
+  166 / 161 games, PvP has 316 `gate_rush` games, all with the same results as `macro`.
+
+## 3. Gary against rushes, layer by layer
+
+### 3.1 The layers by race
+
+This table covers the rush classes only. The pros' numbers are in §2.
+
+| Gary | Games | Rush building seen before door (lead) | Fighters seen before door (lead) | Posture on (after the door) | Static by door + 60 s | Pull (after the door) | Over the pull's cap at the base | Window: SCV chosen / SCV top-1 | Deaths alone | Workers 2–5 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| T early loss | 20 | 13/20 (0:45) | 16/20 (0:36) | **0/20** | **2/20** | 20/20 (+42 s) | **12/20** | 203/418 / **210/418** | **58/64** | 12.5 |
+| T held | 29 | 18/23 (2:43) | 21/23 (1:18) | 5/23 (−64 s) | 14/23 | 14/23 (+124 s) | 10/23 | 191/655 / 169/655 | 38/73 | 14 |
+| P early loss | 3 | 2/3 (0:50) | 3/3 (0:35) | 0/3 (none exists) | 1/3 | 3/3 (+53 s) | 1/3 | 29/51 / 26/51 | 4/4 | 8 |
+| P held | 16 | 13/15 | 14/15 | 0/15 | 12/15 | 4/15 | 10/15 | — | 37/54 | 15 |
+| Z early loss | 5 | 2/5 (0:51) | 4/5 (0:12) | 5/5 (**+88 s**) | 2/5 | **0/5 (no rule)** | 4/5 | drones 27/286 / **155/286** | 9/29 | 9 |
+
+**Detection by map size** (rush games only):
+
+| Gary | Maps | Rush building seen before the door (lead) | Median door |
+|---|---|---|---|
+| T | 2-player | 8/13 (1:11) | 3:53 |
+| T | 4-player | 23/30 (1:03) | 3:13 |
+| Z | 2-player | 1/3 (0:41) | 2:39 |
+
+The **2-player maps** are Odyssey-RE and Colorless Fate; the other six have four starts. The Terran sees the rush
+building on both, but only about a minute before the door. That is too late for its build to answer, unless the
+answer is already in its plan.
+
+**The macro rounds:**
+- 405 macro-class games: GT330/331, GP330/331, SB39, T36G and Z\*337.
+- Early losses: **0** of 255 Terran games and 0 of 150 Protoss games.
+- Posture starts: 2 of 255 Terran games, the seenalarm Odyssey false starts (`docs/DIRECTIVES.md` §17).
+
+These are the guardrail baselines.
+
+### 3.2 Terran (gt1dev)
+
+**Detection:**
+- The pool was seen, done, at 1:46–1:55 in most of the 2-player and B003 games.
+- gt1dev carries `noalarm`: no rush posture reads that sighting.
+- Seenalarm (T36Da) started in 5 of its 8 rush games. The three misses:
+  - KnockOut and Octagon (4-player): the pool was seen 11–15 s after the Zerglings reached the door.
+  - Colorless Fate: the pool was never seen. This map has **2 starts** (checked with `MapInfo.from_game`), not 4 as
+    §17.1 said. §17.1 is corrected.
+- **Colorless Fate is a scouting blind spot across races:** the rush building was never seen in T36Da/Db, B003 TvZ and
+  PvZ k6, or B002 ZvT k6. That is Task 39b's unseen-wall case (`scoutpath`).
+- **The missing trigger is the doorstep:** enemy fighters at Gary's buildings before 4:00. It was seen in 16/20 losses,
+  with a median door of 3:13 on 4-player maps.
+
+**Macro:**
+- **MacroNet's own top choice in the crisis window was an SCV in half its decisions** (210/418). It sees enemy type
+  counts only — no place, no distance, no threat (`gary/policy/macro.py`).
+- **The dice decoder draws off the top choice in 48% of the crisis decisions.** B003 k6 is an example:
+  - the decoder took a Factory at 12%, Supply Depots at 20–25%, and SCVs at 29–33%;
+  - the Marine was rated 45–69% at the same time.
+  - This also happens in the games Gary held (53%), so it does not decide the losses on its own.
+- **No static defense in 18/20 losses by door + 60 s,** against 14/23 in the games held.
+- **Seenalarm's one-base defense works when it starts:** T36Da had 2/8 early losses, T36Db 5/8.
+- **Supply blocks:** 12/20 losses against 11/23 held. Coach Q5 on k6:
+  - blocked at 12/10 at 3:13 with 324 minerals;
+  - the Supply Depot at the natural front was lost;
+  - Gary was idle for 26 s of the 30 s before.
+
+**Fight / pull:**
+- **Marines die alone:** 58/64 deaths in the window, against 38/73 in held games.
+  - 48 of the 72 deaths around the door were at the natural, last ordered by the role layer.
+  - The Barracks stands at the natural's front in 23/29 of the games held and 14/20 of the losses (Gary's placement).
+  - The rally is the main's ramp (`rally: ramp`), so a new Marine walks past the Zerglings.
+- **Coach Q4:** "no army decision ... the army model was not asked". The commit model has no group to send at 2:30–3:30.
+- **The pull came, but late:** a median of 42 s after the door.
+- **Two gaps in `PullRule`** (`gary/agent/fight.py`):
+  1. **The cap:** `max_enemy: 8` was set for human game 1's 9:00 mutalisks, but it also stands down against 9 or more
+     Zerglings. More than 4 supply was at the base in 12/20 losses (k6: 13 lings at the main).
+  2. **The natural:** the pull counts only enemies within 10 tiles of a *completed* town hall. Zerglings at the
+     natural's Barracks and Supply Depot, with no Command Center there, never call it.
+
+### 3.3 Protoss (gp1dev)
+
+**Detection:** the 6-pool's pool was seen done at 1:48, 39 s before the door. B002 k7 saw the pool at 1:55.
+**gp1dev has no rush posture at all.**
+
+**Macro:** **Nexus first while the pool was known:** at 2:18 and 1:55 (B003 k5 and k6).
+- **B003 k6 (4 pool):** no Zealot ever. The Cannon was ordered at 3:56, after the door at 2:32.
+- **B003 k5 (6 pool):** the first Zealot came at 6:30, the Cannon at 2:36.
+- **The pros against `pool_9`:** a Zealot at 1:57, 5 fighters by 3:30, and the Nexus 33 s later than in macro games.
+
+**Fight / pull:** the pull ran 3/3, but late (+53 s). On Colorless Fate (B003 k6), Gary's natural Nexus was still
+building, so the pull had no town hall to guard there until the main was hit. Its Zealots died alone (4/4).
+
+### 3.4 Zerg (gz1dev)
+
+**Detection:** ZergPosture counts only enemy fighter supply against its own army (`threat >= own + 8`). It
+**ignores the buildings it sees:**
+- **ProxyBBS (B003 k4):** the proxy Barracks were seen at 1:58 and 2:09, 12–17 tiles from Gary's buildings. The
+  Marines were at the natural from 2:39. The alarm came at 4:08.
+- **BunkerNatural (B002 k3, k4):** an enemy Bunker was seen *at Gary's natural* at 2:20 and 1:58. The alarm came at
+  5:13 and 4:22.
+- **BBS (B002 k6):** 6 Marines were seen at the enemy's base at 3:01. The alarm came at 3:52, with 8 Marines at the
+  natural.
+
+Overall the alarm came **88 s after the door** (median of the 5 losses).
+
+The alarm also **flaps:**
+- B003 k4: 5 switches from 4:08 to 4:52;
+- B002 k4: 7 switches from 4:22 to 5:31;
+- the switches came 1–51 s apart, while the threat sat at the margin (threat 8–11 against army 1–3).
+
+**Macro:**
+- **The alarm forbids drones** (`alarm_drones`, the AlarmDefense build): drones were chosen in 27/286 window decisions,
+  while MacroNet's top-1 was a drone in 155/286.
+- The pros against `rax_rush` cut only 1.5 drones, and build a sunken by 5:00 in 90% of games (60% against macro).
+- **Gary's first sunken came at 3:09–4:05.**
+
+**Fight / pull:**
+- **gz1dev runs no pull rule at all** (no fight `before` rules), so drones never defend. This matters most against
+  the bunker rush, where pros pull drones onto the SCV.
+- Zergling deaths were less often alone (9/29); most were at the natural and the main.
+
+## 4. Root causes, ranked
+
+Each fix is tagged as one of three kinds:
+- **[sig]**: a bug or a missing signal;
+- **[mac]**: a macro or posture reaction;
+- **[fight]**: a fight or pull change.
+
+| # | Race | Kind | Root cause | Evidence | Fix (Task 40b) |
+|---|---|---|---|---|---|
+| 1 | T, P, Z | sig | No shared rush perception: the posture triggers read a building on a timer (T seenalarm) or the fighter supply (Z), and the Protoss reads nothing; MacroNet sees no place or threat | §3.1: 0/20 T postures, P none, Z +88 s; MacroNet's top-1 SCV in 50% of crisis decisions | One race-keyed `RushSignals` in `gary/agent/sightings.py`'s memory, listed below |
+| 2 | Z | sig | ZergPosture ignores proxy production and static defense | ProxyBBS seen 2:10 before the alarm; a Bunker at the natural seen 2–3 min before | The alarm also from `proxy` or `static_near`; a lower margin while `door_supply` lasts before 5:00 |
+| 3 | T, P | fight | PullRule stands down against more than 8 Zerglings, and ignores a natural without a town hall | 12/20 T losses over the cap; pull +42 s / +53 s | The cap only after 6:00 (time-keyed); the door's buildings count when no hall is there |
+| 4 | T | mac | gt1dev has no rush posture (`noalarm`); seenalarm misses on 4-player maps and false-starts on hatch-first | T36Da 2/8 against T36Db 5/8 early losses; static by door + 60 s in 2/20 losses against 14/23 held | Seenalarm v2 on `RushSignals`: pool with one hatchery seen, or `door_supply` ≥ 2 before 4:00; one-base defense (Bunker, Marines, SCVs mining, gas and Command Center held) |
+| 5 | P | mac | gp1dev has no rush posture; Nexus first while the pool is known | B003 k5/k6; the pros' Zealot at 1:57 and Nexus +33 s | A PvZ posture: Gateway and Zealots first; a Forge and Cannon if the Nexus is already up; the Nexus held if not started |
+| 6 | Z | mac | The alarm flaps, and forbids drones | 5–7 switches per game; drones 27 chosen against 155 top-1 | Hysteresis (on for at least 30 s, off only below the margin); `alarm_drones` off; a sunken at the natural on alarm |
+| 7 | T | fight | New Marines walk to the ramp past the Zerglings and die alone | 58/64 alone, 48/72 at the natural; no army decision (Q4) | While the posture is on: rally to the Bunker or main Command Center; hold until a group of 4 or the Bunker is loaded |
+| 8 | Z | fight | No drone pull (the bunker or proxy SCV) | gz1dev has no `before` rules | Opt-in `pull` for ZvT/ZvP: workers only, against SCVs and Probes building at the natural |
+| 9 | T | mac | The dice decoder draws far off the top in a crisis | 48% off top-1 (53% in held games too) | Not a fix by itself. With #1 as an input, MacroNet's odds move; checked, not scripted |
+
+### The `RushSignals` contract (fix #1)
+
+It is computed from Gary's own sightings and kept in `gary/agent/sightings.py`'s memory:
+
+- `pool_seen_s`, `pool_done`, and `halls_seen`, the enemy town halls seen;
+- `rax_n_seen` and `gates_n_seen`, the enemy's production buildings seen, with `gas_seen`;
+- `proxy`: enemy production seen within 30 tiles of Gary's buildings;
+- `static_near`: an enemy Bunker or Cannon within 12 tiles of Gary's buildings;
+- `door_supply`: enemy fighter supply within 10 tiles of Gary's buildings, in the last 10 s;
+- `first_door_s`.
+
+It also goes into the records, so the 0-game replay of a trigger is possible.
+
+**The learned successor** (the removal measure for each STOP-GAP below): the same signals as MacroNet / plan-policy
+inputs, computed from the pros' replays. A STOP-GAP comes out when the learned build matches its drills without the rule.
+
+## 5. The Task 40b blueprint
+
+### 5.1 Order of work
+
+Each step below has its own gate.
+
+1. **0 games — `RushSignals` and the trigger dry-run.**
+   - Add the signals and their records. Then replay the race-keyed trigger *offline* on the 504 games' records. Each
+     trigger is a pure function of the records up to each frame, so this needs no game.
+   - **Bars:**
+     - the trigger fires by door + 10 s in **≥ 85% of rush games** per race:
+       - T: 43 games;
+       - P: the 18 with a door before 8:00;
+       - Z: 6;
+     - it fires in **≤ 1% of macro games** per race (T 255, P 150);
+     - **0 fires in the mirrors.**
+2. **The posture contracts, race-keyed** (fixes #4–#6). Each is a STOP-GAP with an AGENTS.md entry, a named learned
+   successor (the signals as MacroNet inputs) and a removal measure (the learned build passes the same drills).
+   - **TvZ:** seenalarm v2.
+   - **PvZ:** the Gateway posture.
+   - **ZvT and ZvP:** the proxy, static and door alarm with hysteresis.
+   - **Off in every other matchup:** TvT, TvP, PvT and the mirrors keep today's behaviour. The manifest `vs` sections
+     keep them normal, and a test covers it.
+3. **The pull fixes** (#3, #8), and the rally while the posture is on (#7), as manifest options for 0-game unit tests on
+   recorded frames.
+4. **Then drills, then guardrails, then Steamhammer**, as in §5.2.
+
+### 5.2 Pre-registered bars
+
+Written before any Task 40b drill.
+
+**An early loss** is as in §1: eliminated before 8:00, or workers at half their running peak between the door and
+8:00. Every arm is paired on map and seed against today's build.
+
+| Check | Set | Today (baseline) | Pass |
+|---|---|---|---|
+| R1 TvZ rush survival | gt1dev+fix vs `gz1dev+told9`, 8 maps × 2 seeds (16) | T36Db 5/8, SB39d 3/8 early losses | **≤ 3/16** early losses, and workers at 6:00 ≥ the T36Da median |
+| R2 PvZ rush survival | gp1dev+fix vs `gz1dev+told9`, 16 games | (no PvZ told9 round yet: played first as the baseline) | early losses ≤ the baseline − 50%, and ≤ 3/16 |
+| R3 ZvT rush survival | gz1dev+fix vs gt1dev told to a `rax_rush` style, if the T style table has one; else the R6 openings | ZvT B002/B003: 5/6 rush games early losses | ≤ 2/8 |
+| G1 no false alarms | each race's macro set: GT331a (32), GP331a (32), the gz1dev side of a 16-game ZvT macro round | 2/255 T posture starts | **≤ 1 start per 32 macro games** per race |
+| G2 no macro regression | the same sets, paired | 0 early losses; median workers and second town hall at 8:00 | 0 early losses; workers at 8:00 within −2 (median); second town hall within +20 s; wins unchanged within the round's noise |
+| G3 mirrors safe | TvT, PvP, ZvZ: 4 games each, the same seeds | — | **Identical decisions (record hash) to today's build**: the fix is off there |
+| R6 Steamhammer secondary (seeded, pinned openings) | T and P vs 4PoolHard, 6PoolSpeed, 9PoolHatchSpeedAllIn, OverpoolSpeed; Z vs ProxyBBS, BBS, BunkerNatural, 11Rax; 2 seeds each (8 per race) | T 7/7 and P 3/4 early losses (B002/B003 pool games); Z 5/6 | ≤ 3/8 per race. A secondary check only: never trained or tuned on, and no bar depends on it alone |
+
+### 5.3 Validation plan
+
+1. Run the 0-game trigger dry-run (step 1's bars).
+2. Run the unit tests on recorded frames: the pull cap, the natural, the rally, the hysteresis, and the race keys.
+3. Run the headless drills R1–R3 first, each with `GARY_RUN_NOTE` and `GARY_RUN_SUCCESS`.
+4. Run the guardrails G1–G3.
+5. Run R6, the seeded Steamhammer check, last.
+6. Write up Task 40b's result against these bars. Bars are not changed after a drill.
+
+**What this audit could not measure:**
+- the pros' answers to a 4-pool in TvZ and PvZ (none in modern held-out games);
+- the place of the pros' static defense (the build items carry no positions);
+- a ZvT `rax_rush` drill from Gary's own Terran (no told style of that shape has been checked yet). Task 40b checks
+  that first.
