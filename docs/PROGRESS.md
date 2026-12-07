@@ -2380,6 +2380,26 @@ plan and the full log).
   fixed.
 
   No Gary build changed: the 6 manifest hashes and parity are unchanged.
+- **The cross-race scouting audit (Task 39a, 2026-12-07; 0 games; docs/SCOUTING_AUDIT.md).** `eval/scouting_audit.py`
+  re-plays 1,498 held-out pro player-games and 440 of Gary's (the GT/GP 330b-331a rounds, the Z*337 style drills and
+  B002). For each it records looks at the enemy main and tech at 2-8 min, by means, and the first worker scout.
+  Plan tech seen given it stood, at 6:00 / 8:00:
+  - TvZ 22 / 43 against the pros' 57 / 71;
+  - PvZ 23 / 56 against 29 / 79;
+  - ZvP 13 / 47 against 52 / 71;
+  - ZvT 21 / 47 against 26 / 43 (near the pros).
+
+  The causes:
+  - On Colorless Fate the ground scout is trapped by a neutral egg wall. `_scout_stuck` checks the order, not
+    progress.
+  - The T/P scout goes home after one circle: about 24 s, against the pros' 30-42 s until killed.
+  - Against pressure styles there is no Comsat before 8:00, so no scans (0 of 16 by 6:00 in ZV/ZF337o).
+  - No Corsair main checks: the pros' PvZ plan tech is first seen by Corsair in 78 of 114 games.
+  - Zerg Posts never put an Overlord over a 2-start main, and leave a 4-start one once the hall is seen.
+  - The belief's "looked" needs one look at half cover, which a worker can't give.
+
+  B002's TvZ "0 of 8" is mostly games lost before 8:00 (2 alive). The ranked Task 39b plan with pre-registered bars is
+  §4 there. No build changed.
 - **Steamhammer baseline v1, B002 (2026-12-06; 28 games on 8 ladder maps, up to 20 min; docs/EXTERNAL_BENCH.md §6).**
   A benchmark and diagnosis only: no build changed, nothing trained.
   - **The map check:** all 8 maps (2- and 4-player) played 4 minutes with no crash or desync. All 28 B002 games ran

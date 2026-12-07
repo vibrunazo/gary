@@ -220,7 +220,13 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
          - an Extractor on 8 Drones or fewer, which the macro model chooses in 63% of games (the pros 7%).
 
          Next: a told two-Barracks drill reading gz1dev's alarm, and a teacher-forced check of the Extractor odds;
-      3. no main scouting, and the belief defaulting to "spire first" with no zergling-pressure read;
+      3. no main scouting, and the belief defaulting to "spire first" with no zergling-pressure read. Audited across
+         all 3 races (docs/SCOUTING_AUDIT.md, Task 39a, 0 games). Next is Task 39b (§4 there), awaiting review:
+         - bugs: the stuck scout on Colorless Fate (a progress check, a blocker-aware route) and Posts' main look on
+           2-start maps; tag the worker scout, `watch` and Posts as STOP-GAPs;
+         - then: a Comsat under pressure (count the pros' first), `watch` screened in gt1dev/gp1dev, and Corsair main
+           checks;
+         - about 128 drill games plus 24 seeded Steamhammer games;
       4. the contrast gate holding `PREP_VS_LURKER` and `PREP_VS_DEN` at P_pro 0.82-0.84: audited (§16.1), and no
          race-agnostic rule passes. That cell needs more evidence (blind spot 3), not a looser gate;
       5. money banked in long games;
