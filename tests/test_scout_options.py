@@ -149,13 +149,15 @@ def test_race_keys():
 
 
 def test_options_leave_the_builds_alone():
-    """The options exist and change only what they name; no playing or dev build carries them yet."""
+    """The options exist and change only what they name; no playing build carries them, and the dev builds only those
+    Task 39b's drills passed (docs/SCOUTING_AUDIT.md §4.6: gt1dev comsatdue, gp1dev scoutpath and flyercheck)."""
     from gary.agent.manifests import manifest_of
     for name in ("gt1", "gz1", "gp1", "gt1dev", "gz1dev", "gp1dev"):
         m = manifest_of(name)
-        assert not m["macro"].get("comsat_due") and not m["army"].get("scout_path")
         assert m["army"].get("watch_mode") is None and not m["army"].get("posts_main")
-        assert "flyercheck" not in m["army"].get("rules", ())
+        assert bool(m["macro"].get("comsat_due")) == (name == "gt1dev")
+        assert bool(m["army"].get("scout_path")) == (name == "gp1dev")
+        assert ("flyercheck" in m["army"].get("rules", ())) == (name == "gp1dev")
     m = manifest_of("gt1dev+scoutpath+watchpro+comsatdue")
     assert m["army"]["scout_path"] and m["army"]["watch"] and m["army"]["watch_mode"] == "pro" and m["macro"]["comsat_due"]
     assert "flyercheck" in manifest_of("gp1dev+flyercheck")["army"]["rules"]

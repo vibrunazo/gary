@@ -1618,14 +1618,19 @@ MANIFESTS["gt1dev"] = {**manifest_of("gt1+again+refresh+incontact+batch+grouping
 # Science Vessel given up twice at 30 s), a Lurker seen after 10:00 scoring PREP_VS_LURKER (trunklate), an Academy and
 # a Comsat Station in PREP_VS_LURKER (trunkcomsat: the pros' Comsat by 12:00 in 92% of mech games against lurker-first
 # Zergs) and no fire for a unit that can't hit the enemy there (canhit: a Vessel attack-moved at Lurkers)
-                                     "+trunkretry+trunkhold+trunklate+trunkcomsat+canhit"),
+                                     "+trunkretry+trunkhold+trunklate+trunkcomsat+canhit"
+# gt0.60dev (2026-12-07, Task 39b, docs/SCOUTING_AUDIT.md §4.6): comsatdue folded in (its bar: a Comsat by 7:00 in 5 of 5
+# bio games alive against told9's early pool, SB39e; the cost bars' misses traced to watchpro). scoutpath (a told9
+# Zergling pack killed the routed SCV short of the main on Colorless Fate: 2 of 3) and watchpro (SCVs at 8:00 -2, -5)
+# stay options
+                                     "+comsatdue"),
 # gt0.54dev (2026-11-25; the card held by the macro, gary/agent/card_macro.py, so only with strict, armb or a strategy):
 # strict masks only the off-card one-offs a style's card covers (a live strict game had no Comsat from 4:35 to 11:02);
 # a milestone met once is never reopened, and nothing is emitted or reserved past the card's horizon (its natural lost
 # at 10:21, it dropped a Science Vessel for "Command Center #1 due at 2:42" and held its money to 14:40)
 # gt0.59dev (2026-12-05, Task 31): canhit leaves the Medic's fire and close in alone (gary/races.py UNARMED: Task 30's
 # guardrail GT330a against GT330b: Medics held 85 times a game, Marines lost 51.2 against 39.5, workers at 15:00 -3)
-                       "version": "gt0.59dev"}
+                       "version": "gt0.60dev"}
 # gt057dev, gp040dev: the dev builds as they were before the live human games' fixes (2026-12-05, Task 29), frozen as
 # baselines for paired guardrails against gt0.58dev and gp0.41dev (docs/PROGRESS.md); no build plays them by default
 MANIFESTS["gt057dev"] = {**manifest_of("gt1+again+refresh+incontact+batch+grouping+together+rl1+unscripted+huntadvice"
@@ -1856,10 +1861,15 @@ MANIFESTS["gp1dev"] = {**manifest_of("gp1+unscripted+grouping+gamequeue+builtcou
 # the finished Pylons' fields live (livepower: 20 of 28 failed builds stood unpowered), a trunk goal's money kept and
 # held (trunkhold), PREP_VS_DEN scored on a Lurker, Lurker Egg or Hydralisk Den seen after 10:00 (trunklate) and no fire
 # for a unit that can't hit the enemy there (canhit: Corsairs sent to fire on Hydralisks)
-                                     "+trunkhold+trunklate+canhit+livepower"),
+                                     "+trunkhold+trunklate+canhit+livepower"
+# gp0.43dev (2026-12-07, Task 39b, docs/SCOUTING_AUDIT.md §4.6): scoutpath (the Probe at the main on Colorless Fate by
+# 4:00 in 2 of 2, from 0; 2-start main looked by 6:00 4 of 4) and flyercheck (a Corsair over the main by 8:00 in 12 of
+# 12 games with one by 7:30, from 3; plan tech seen by 8:00 69-75% from 31%; Corsairs lost not up) folded in, SB39i
+# and SB39g (watch's Probe bug: without a stay) against SB39f. watchpro stays an option (Probes at 8:00 -3.5; plan tech by 6:00 19%, its bar 30%)
+                                     "+scoutpath+flyercheck"),
 # gp0.42dev (2026-12-05, Task 31): trunklate's PvZ trigger a Lurker or a Lurker Egg only, no Hydralisk Den (Task 30's
 # guardrail GP330a against GP330b: 9 of 31 spire-first games started PREP_VS_DEN on a late Den); canhit's Medic as gt0.59dev
-                       "version": "gp0.42dev"}
+                       "version": "gp0.43dev"}
 MANIFESTS["gp040dev"] = {**manifest_of("gp1+unscripted+grouping+gamequeue+builtcount+archons+storm+pendown+place"
                                        "+fightrules+aircluster+coming+comingbuild+savecoming+tiles+transferahead+rates"
                                        "+retreatfar+trunk+trunkgoals+trunkretry"),
