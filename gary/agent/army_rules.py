@@ -49,6 +49,23 @@ AIR_THREAT = {"T": {0: 1.0, 124: 3.0, 125: 4.0, 3: 2.0, 58: 2.0, 8: 1.5, 12: 4.0
 AIR_STATIC = {"T": {124, 125}, "Z": {144}, "P": {162}}
 POST_OUT = 10 * 32
 POST_AGAIN = 60 * 24
+# option postsmain (Task 39b, docs/SCOUTING_AUDIT.md §4.1 #2): one watcher over the enemy main's edge first, by (race,
+# enemy race), until this frame (the pros' Zerg against a Protoss: Overlords over the main 8.6 s a game at 2-4 min and
+# 31.3 s at 4-6; Gary 13.2 and 7.6, 0 on 2-start maps). ZvT keeps the posts (the pros' Zerg looks at a Terran main
+# mostly by its Mutalisks: 35% by 6:00); ZvZ is the next one, with its own drill
+POST_MAIN_UNTIL = {("Z", "P"): 270 * 24}
+POST_MAIN_BACK = 5 * 32                   # px: over the main, this far from its center away from the map's middle
+POST_MAIN_HURT = 0.75                     # it leaves under this share of its HP...
+POST_MAIN_AIR = 8 * 32                    # ...or with the enemy's anti-air seen this near it in the last POST_MAIN_SEEN
+POST_MAIN_SEEN = 2 * 24
+# option flyercheck (Task 39b, §4.2 #6): the matchup's first scouting flyer over the enemy's main, then its natural, then
+# back to the army: (race, enemy race) -> its type (PvZ: the Corsair; the pros first see the Zerg's plan tech by Corsair
+# in 78 of 114 games, gp1dev in 4 of 19)
+FLYER_CHECK = {("P", "Z"): 60}
+CHECK_REACH = 3 * 32                      # a leg's point this near is reached
+CHECK_LEG = 25 * 24                       # ...or the leg given up after this long
+CHECK_HURT = 0.6                          # the check ends under this share of its hull and shields
+CHECK_SHIELDS = {60: 80}                  # the flyer's full shields (the observation has no maximum)
 RAID_KEY = 9
 RAID_MAX = 12                             # a flock is what a hotkey holds (more never matched the selection: the
                                           # hotkey pressed 70 times in 4 minutes, round G2)
@@ -152,7 +169,8 @@ class EnemyMemory:
 
 
 class Posts:
-    """Watchers on the posts outside the enemy's natural; before its home is known, one to each start."""
+    """Watchers on the posts outside the enemy's natural; before its home is known, one to each start. STOP-GAP
+    (AGENTS.md "Gary-Z's overlord posts"): until the army model places its watchers."""
 
     def __init__(self, g: Gary, memory: EnemyMemory):
         self.g, self.memory = g, memory
@@ -161,6 +179,9 @@ class Posts:
         self.aimed = None
         self.points: list[tuple[int, int]] = []
         self.picked: int | None = None
+        self.main_on = False                  # option postsmain
+        self.main_lord: int | None = None     # ...its watcher, sent
+        self.main_done = False
 
     def _posts(self) -> list[tuple[int, int]]:
         g = self.g
@@ -186,6 +207,8 @@ class Posts:
         if watcher is None:
             return None
         lords = {u["tag"]: u for u in done if u["type"] == watcher}
+        if self.main_on and not self.main_done and (who := self._main_post(obs, lords, mine)):
+            return who
         for k, post in enumerate(self._posts()):
             tag = self.post_of.get(k)
             if tag in lords or hi.frame < self.again.get(k, 0):
@@ -194,7 +217,7 @@ class Posts:
                 self.post_of.pop(k)
                 self.again[k] = hi.frame + POST_AGAIN
                 continue
-            free = [u for u in lords.values() if u["tag"] not in self.post_of.values()]
+            free = [u for u in lords.values() if u["tag"] not in self.post_of.values() and u["tag"] != self.main_lord]
             if not free:
                 return None
             sel = set(obs["selection"])
@@ -214,6 +237,155 @@ class Posts:
             LOG.decision(g.hi.side, "army", hi.frame, f"{what} {k}", inputs={"at": post}, by="rule: posts")
             return "army:posts"
         return None
+
+    def _main_edge(self, home) -> tuple[int, int]:
+        g = self.g
+        w, h = g.map.size
+        c = home.center
+        d = math.dist(c, (w / 2, h / 2)) or 1
+        x, y = c[0] + (c[0] - w / 2) / d * POST_MAIN_BACK, c[1] + (c[1] - h / 2) / d * POST_MAIN_BACK
+        return int(min(max(x, 32), w - 32)), int(min(max(y, 32), h - 32))
+
+    def _select(self, obs: dict, u: dict) -> bool:
+        """u alone selected; else a click on it (or the camera to it) and False."""
+        if set(obs["selection"]) == {u["tag"]}:
+            return True
+        hi = self.g.hi
+        p = screen_of(obs, u["x"], u["y"])
+        if p is None:
+            hi.camera_minimap(u["x"], u["y"])
+        else:
+            hi.click(*p)
+        return False
+
+    def _main_post(self, obs: dict, lords: dict, mine: list[dict]) -> str | None:
+        """Option postsmain: one watcher over the enemy main's edge, by matchup, once its home is known; it leaves at
+        POST_MAIN_UNTIL, hurt or with anti-air near (then to the natural's post, a watcher of the posts again); lost,
+        not replaced. STOP-GAP (AGENTS.md "Gary-Z's overlord posts")."""
+        g, hi, f = self.g, self.g.hi, self.g.hi.frame
+        until = POST_MAIN_UNTIL.get((g.race.letter, g.enemy.race if g.enemy else None))
+        if until is None:
+            self.main_done = True
+            return None
+        home = self.memory.home()
+        if home is None:
+            return None
+        edge = self._main_edge(home)
+        if self.main_lord is not None:
+            u = lords.get(self.main_lord)
+            if u is None:
+                if any(x["tag"] == self.main_lord for x in mine):
+                    return None                                 # (by a fight now: not the army side's)
+                self.main_lord, self.main_done = None, True     # (lost)
+                LOG.decision(g.hi.side, "army", f, "main post over", inputs={}, by="rule: postsmain (its watcher lost)")
+                return None
+            hurt = (u.get("hp") or 0) < POST_MAIN_HURT * (u.get("hp_max") or 200)
+            air = any(f - t0 <= POST_MAIN_SEEN and math.dist((x, y), (u["x"], u["y"])) < POST_MAIN_AIR
+                      for t0, x, y, _ in self.memory.air.values())
+            if f >= until or hurt or air:
+                if not self._select(obs, u):
+                    return "army:posts"
+                to = self._posts()[0]
+                hi.minimap_right_click(*to)
+                why = "its time" if f >= until else "hurt" if hurt else "anti-air near"
+                g.say(f"overlord leaves the main post ({why}), to {to}")
+                LOG.decision(g.hi.side, "army", f, "main post over", inputs={"at": [u["x"], u["y"]]},
+                             by=f"rule: postsmain ({why})")
+                self.main_lord, self.main_done = None, True
+                return "army:posts"
+            return None
+        if f >= until:
+            self.main_done = True
+            return None
+        free = [u for u in lords.values() if u["tag"] not in self.post_of.values()] or list(lords.values())
+        if not free:
+            return None
+        u = min(free, key=lambda u: math.dist((u["x"], u["y"]), edge))
+        if not self._select(obs, u):
+            return "army:posts"
+        hi.minimap_right_click(*edge)
+        for k, tag in list(self.post_of.items()):              # (taken from a post: that post gets another)
+            if tag == u["tag"]:
+                self.post_of.pop(k)
+        self.main_lord = u["tag"]
+        g.say(f"overlord to the enemy main's edge {edge}")
+        LOG.decision(g.hi.side, "army", f, "main post", inputs={"at": list(edge)}, by="rule: postsmain")
+        return "army:posts"
+
+
+class FlyerCheck:
+    """Option flyercheck (Task 39b): the matchup's first scouting flyer (FLYER_CHECK) over the enemy's main, then its
+    natural, then back to the army model, held meanwhile ("hands:" lease: no army order takes it). STOP-GAP (AGENTS.md
+    "The flyer's main check"): the army model's air clusters seldom send it there (a Corsair over the Zerg's main by
+    8:00 in 14% of gp1dev's games, the pros' 55%; docs/PVZ_TRUNK.md §8.1). Replace with the army model's own scouting
+    targets for its flyers. Measure: a Corsair over the main by 7:00 and 8:00, the Spire seen given it stood, and
+    Corsairs lost, against the pros' (eval/air_scout.py, eval/scouting_audit.py)."""
+
+    def __init__(self, g: Gary, memory: EnemyMemory):
+        self.g, self.memory = g, memory
+        self.tag: int | None = None
+        self.stage = 0                      # 0: the main, 1: the natural
+        self.since = 0
+        self.ordered: int | None = None     # the stage last ordered
+        self.done = False
+
+    def _end(self, why: str) -> None:
+        g = self.g
+        if self.tag is not None:
+            g.leases.release([self.tag])
+        LOG.decision(g.hi.side, "army", g.hi.frame, "flyer check over", inputs={"stage": self.stage},
+                     by=f"rule: flyercheck ({why})")
+        self.done = True
+
+    def step(self, obs: dict, mine: list[dict], done: list[dict]) -> str | None:
+        g, hi, f = self.g, self.g.hi, self.g.hi.frame
+        if self.done:
+            return None
+        kind = FLYER_CHECK.get((g.race.letter, g.enemy.race if g.enemy else None))
+        if kind is None:
+            self.done = True
+            return None
+        if g.enemy_main is None:
+            return None
+        if self.tag is None:
+            u = next((u for u in done if u["type"] == kind), None)
+            if u is None:
+                return None
+            self.tag, self.stage, self.since = u["tag"], 0, f
+            LOG.decision(g.hi.side, "army", f, "flyer check", inputs={"type": kind}, by="rule: flyercheck")
+        u = next((x for x in mine if x["tag"] == self.tag), None)
+        if u is None:
+            self._end("lost")
+            return None
+        if not any(x["tag"] == self.tag for x in done):
+            return None                     # (in a fight, or the army held home: not the army side's now)
+        if (u.get("hp") or 0) + (u.get("shields") or 0) < CHECK_HURT * ((u.get("hp_max") or 100) + CHECK_SHIELDS.get(u["type"], 0)):
+            self._end("hurt")
+            return None
+        main = g.map.base_near(g.enemy_main)
+        to = main.center if self.stage == 0 else g.map.natural_of(main).center
+        if math.dist((u["x"], u["y"]), to) < CHECK_REACH or f - self.since > CHECK_LEG:
+            self.stage += 1
+            self.since = f
+            if self.stage >= 2:
+                self._end("main and natural passed")
+                return None
+            to = g.map.natural_of(main).center
+        if self.ordered == self.stage:
+            return None
+        sel = set(obs["selection"])
+        if sel != {self.tag}:
+            p = hi.aim(obs, u)
+            if p is None:
+                hi.camera_minimap(u["x"], u["y"])
+            else:
+                hi.click(*p)
+            return "army:flyercheck"
+        hi.minimap_right_click(int(to[0]), int(to[1]))
+        g.leases.take([self.tag], Intent("SCOUT", [self.tag], to, source="hands:flyercheck", ttl=CHECK_LEG + 2 * 24))
+        self.ordered = self.stage
+        g.say(f"{g.race.names.get(kind, 'flyer')} checks the enemy's {'main' if self.stage == 0 else 'natural'} {to}")
+        return "army:flyercheck"
 
 
 class Raid:

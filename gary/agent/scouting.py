@@ -1,4 +1,5 @@
-"""Scans sampled at the pros' timings and targets (option `scansample`, docs/REFOCUS.md Phase 1 step 5).
+"""Scans sampled at the pros' timings and targets (option `scansample`, docs/REFOCUS.md Phase 1 step 5), and the
+first Comsat Station due at the pros' minute (option `comsatdue`, Task 39b: ComsatDue below).
 
 STOP-GAP (AGENTS.md "The scan sampler"): no model decides scans. The pros' scouting scans (at the enemy's main, natural
 or other bases; eval/scouting.py, 300 modern games a matchup, 2026-11-23) come at a rate per minute of a Comsat with a
@@ -33,6 +34,80 @@ LOOK_EVERY = 12               # frames between the sighting states' looks
 SCAN_LASTS = 7 * 24
 LURKERS = (103, 97)
 OTHERS = 3                    # "other bases": the stalest of the enemy's main's nearest this many
+
+
+# --- option comsatdue (Task 39b, docs/SCOUTING_AUDIT.md §4.2 #4) ---------------------------------------------------
+# The pros' first Comsat Station in TvZ (data/interim/build_orders.jsonl, modern games; `python -m eval.scouting_audit
+# comsat`): the minute it was ordered, deciles (5%, 15%, ... 95%) over every game of a bio Terran (an Academy before any
+# Factory), by the Zerg's Zergling orders by 4:00 (one order is two); 99.0: none by 10:00. A bio Terran keeps its Comsat
+# under pressure (by 6:00 in 88% / 81% / 59% of games, by 7:00 95% / 93% / 75%); a mech one (a Factory first) doesn't
+# (by 8:00 33% / 25% / 16%), so a mech game gets no goal.
+COMSAT_DUE = {"TvZ": {"0-2": (4.37, 4.56, 4.71, 4.82, 4.95, 5.06, 5.2, 5.39, 5.81, 7.2),       # 900 games
+                      "3-5": (4.47, 4.64, 4.82, 4.97, 5.1, 5.25, 5.41, 5.78, 6.3, 8.19),      # 582
+                      "6+": (4.28, 4.91, 5.23, 5.37, 5.73, 6.0, 6.65, 7.65, 99.0, 99.0)}}     # 117
+PRESSURE_AT = 4 * 60 * 24      # the Zerglings counted by then (the table's)
+ZERGLING = 37
+BUILD = 3                      # the macro's act (gary/agent/macro.py)
+COMSAT_ASK_AGAIN = 30 * 24
+
+
+def pressure_bin(orders: int) -> str:
+    """eval/scouting_audit.py PRESSURE_BINS's names."""
+    return "0-2" if orders <= 2 else "3-5" if orders <= 5 else "6+"
+
+
+class ComsatDue:
+    """STOP-GAP (AGENTS.md "The Comsat due"): a bio Terran's first Comsat Station as a macro goal at a minute drawn from
+    the pros' (COMSAT_DUE), keyed by the Zerglings seen by 4:00. The build model's dice leave it out under early
+    pressure (B002 TvZ: an Academy by 2:40-3:30 and no Comsat before the game's end in 3 of 4; Task 39a), and without
+    it the scan sampler never fires. Race-keyed: only a Terran has a Comsat; a matchup with no table (TvT, TvP) or a
+    mech game gets nothing. Replace with the macro model weighing its Comsat by what it has (not) seen, or a scouting
+    directive of the trunk. Measure: the Comsat by 6:00 and 7:00 against the pros' row for the same pressure."""
+
+    def __init__(self, g) -> None:
+        self.g = g
+        mu = "Tv" + g.enemy.race if getattr(g, "enemy", None) is not None else None
+        self.table = COMSAT_DUE.get(mu) if g.race.letter == "T" else None
+        self.rng = random.Random(f"comsatdue/{g.game_seed}/{g.hi.slot}")
+        self.lings: set[int] = set()
+        self.first: dict[int, int] = {}            # Academy / Factory -> frame first had
+        self.due: float | None = None              # minute (None: not drawn yet; inf: none this game)
+        self.asked = -COMSAT_ASK_AGAIN
+        self.said = False
+
+    def observe(self, obs: dict, mine: list[dict]) -> None:
+        g, f = self.g, self.g.hi.frame
+        if self.table is None:
+            return
+        if f <= PRESSURE_AT:
+            self.lings |= {u["tag"] for u in obs["units"] if u["type"] == ZERGLING and u["owner"] not in (g.slot, 11)}
+        for uid in (T.ACADEMY, T.FACTORY):
+            if uid not in self.first and g.macro.count(mine, uid) > 0:
+                self.first[uid] = f
+        if self.due is None and f > PRESSURE_AT:
+            row = self.table[pressure_bin((len(self.lings) + 1) // 2)]
+            self.due = row[self.rng.randrange(len(row))]
+            self.due = math.inf if self.due >= 99 else self.due
+            from gary.decision_log import LOG
+            LOG.decision(g.hi.side, "macro", f, f"Comsat due at {self.due:.2f} min" if self.due < math.inf
+                         else "no Comsat due by 10:00", inputs={"zerglings_seen_by_4": len(self.lings)},
+                         by="rule: comsatdue (the pros' bio Comsat minute, drawn)")
+
+    def bio(self) -> bool:
+        a, fa = self.first.get(T.ACADEMY), self.first.get(T.FACTORY)
+        return a is not None and (fa is None or a <= fa)
+
+    def next_goal(self, obs: dict, mine: list[dict], done: list[dict], me: dict) -> dict | None:
+        g, f, mac = self.g, self.g.hi.frame, self.g.macro
+        if self.table is None or self.due is None or f < self.due * 1440 or not self.bio():
+            return None
+        if mac.count(mine, T.COMSAT) > 0 or f - self.asked < COMSAT_ASK_AGAIN:
+            return None
+        plan = mac.plan(BUILD, T.COMSAT, obs, mine, done, me)
+        if not isinstance(plan, dict) or plan.get("kind") == "wait":
+            return None
+        self.asked = f
+        return {"act": BUILD, "id": T.COMSAT, "p": 1.0, "since": f, "name": "Comsat Station (due)"}
 
 
 def _by_minute(table: dict, minute: int):

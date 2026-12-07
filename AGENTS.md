@@ -266,6 +266,49 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
   2026-11-23), docs/REFOCUS.md §6 row 8's condition for a sampler. Replace with the learned scan model. Measure: the
   scouting measure (Spire or Den seen by 5-8 minutes given that it stood, scans a minute and their targets) against
   the pros'.
+- **The worker scout** (every Terran and Protoss build; `gary/agent/army.py` `_scouting`; the Zerg's `scout=False`). From
+  0:45 at 9 workers a worker visits the enemy starts in turn; where it sees an enemy building it circles the main once (7
+  tiles out) and passes the natural, then goes home. Re-sent when off a move order (3 times, then another worker).
+  Scripted because no model moves workers or decides scouting; the army model needs the enemy's home. Replace with a
+  learned scouting decision (who goes, when, where, how long: the pros' scouts as events). Measure: the scouting audit
+  (docs/SCOUTING_AUDIT.md, `python -m eval.scouting_audit`): its arrival, its stay and the plan tech seen by 6:00 and
+  8:00, against the pros' (Task 39a: TvZ 24 s and 22% / 43%, the pros 30 s and 57% / 71%).
+  - **Option `scoutpath`** (a bug fix, Task 39b): a scout no nearer its target by a tile in 20 s is stuck too (not only
+    off a move order), and is routed by waypoints around the neutral blockers (`gary/terrain.py` detour): those it has
+    seen, and a 2-tile disk where it got nearest (a wall in the fog isn't in the view); a leg of the route not walked in
+    12 s is routed again at once, the disk where it got nearest that leg's waypoint. On Colorless Fate the game's
+    pathfinder planned through the Zerg Eggs by each main's back way: 0 of 16 scouts got there.
+  - **Option `watch`** (in no build): the scout stays in the enemy's main and natural, touring them, until 5:00, three
+    enemy fighters near it or 60% HP; then a post outside Gary's natural; replaced once if lost by 4:30. Option
+    **`watchpro`** (Task 39b): the stay ends at a minute drawn from the pros' scouts' last minute at the main (army.py
+    LEAVE_AT, by matchup; the same leaving rules otherwise), then home to mine; no post, no second scout. The
+    non-mirrors only (TvZ, TvP, PvZ, PvT): in TvT and PvP `watchpro` does nothing. Measure: worker
+    look-seconds at the main at 4-6 min (the pros 6.2 TvZ, 4.8 PvZ), the plan tech seen, and the workers at 6:00 and 8:00.
+- **The Comsat due** (option `comsatdue`, Task 39b; `gary/agent/scouting.py` ComsatDue). A bio Terran's (an Academy
+  before any Factory) first Comsat Station as a macro goal at a minute drawn from the pros' TvZ first Comsats, by the
+  Zerglings seen by 4:00 (`python -m eval.scouting_audit comsat`: by 6:00 in 88%, 81% and 59% of bio games for 0-2,
+  3-5 and 6+ Zergling orders by 4:00); none in a mech game (the pros' mech Terrans: by 8:00 in 31%). Scripted because
+  the build model's dice left it out under early pressure (B002 TvZ: an Academy by 2:40-3:30 and no Comsat before the
+  game's end in 3 of 4) and the scan sampler needs it. Replace with the macro model weighing the Comsat by what it has
+  (not) seen, or a scouting directive of the trunk. Measure: the Comsat by 6:00 and 7:00 against the pros' row for the
+  same pressure, with the rule off.
+- **Gary-Z's overlord posts** (`posts`, every Zerg build; `gary/agent/army_rules.py` Posts). Before the enemy's home is
+  known, one Overlord to each enemy start; then two posts outside the enemy's natural, toward the map's middle and
+  halfway back; one lost is replaced after a minute. Scripted because no model moves Overlords (the army model's types
+  leave them out). On a 2-start map the home is known at 0:00, so no Overlord ever went to the main (Task 39a: 0 main
+  looks by 6:00 on 2-start maps, every Zerg group). Replace with a learned Overlord position (the pros' Overlords as
+  targets, by matchup and minute). Measure: Overlord look-seconds at the enemy's main by window and the plan tech seen,
+  against the pros' (ZvP 31.3 s at 4-6 min), and Overlords lost by 8:00.
+  - **Option `postsmain`** (Task 39b): one Overlord over the enemy main's edge first, on 2-start maps too, until 4:30,
+    under 75% of its HP, or with the enemy's anti-air seen within 8 tiles; then to the natural's post. By matchup:
+    ZvP only (ZvT keeps the posts: the pros' Zerg looks at a Terran main mostly with Mutalisks; ZvZ waits for a drill).
+- **The flyer's main check** (option `flyercheck`, Task 39b; `gary/agent/army_rules.py` FlyerCheck). The matchup's
+  first scouting flyer (PvZ: the first Corsair), held by the rule, flies over the enemy's main, then its natural (25 s a
+  leg at most), then is the army model's again; ends early under 60% of its hull and shields. Scripted because the
+  army model's air clusters seldom send it there (a Corsair over the Zerg's main by 8:00 in 14% of gp1dev's games, the
+  pros' 55%; docs/PVZ_TRUNK.md §8.1) and the pros first see the plan tech by Corsair (78 of 114 games). Replace with
+  the army model's own scouting targets for its flyers. Measure: a Corsair over the main by 7:00 and 8:00, the plan
+  tech seen given it stood, and Corsairs lost, against the pros' (eval/air_scout.py, eval/scouting_audit.py).
 - **The early-pool posture's builds** (in gt1; off in gt1dev since gt0.18dev, option noalarm: it went to rush defense in
   every game, half of them blind, and held the opening's gas and natural back; rush defense from scouting: bunker at the ramp, marines first, no
   expansion). Forces 454 decisions and blocks expansion 145 times in 48 games. Scripted for 9-pool and 12-pool
@@ -372,7 +415,7 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
 - **Older rules, to review** (scripted before 2026-10-20; each needs a full entry when next worked on): Gary-Z's
   alarm and the natural colonies; the v0.16 hunt and base scans; the fight
   layer's other rules (the Zerg roles' retreat when outweighed; RoleAhead's hand rules in contact, gt1's whole fight
-  in contact); Gary-Z's army rules (posts, raid, join, sweep, press).
+  in contact); Gary-Z's army rules (raid, join, sweep, press; the posts have their entry since Task 39b).
 
 ## When a new replay pack lands
 

@@ -97,6 +97,19 @@ POST_OUT = 10 * 32                  # watch post: this far out from Gary's natur
 POST_BACK = 7 * 32                  # ...enemy fighters this close: back behind the natural
 POST_CALM = 10 * 24                 # ...back on the post after this long without them
 RESCOUT_BY = 270 * 24               # a scout lost before 4:30 is replaced (once)
+SCOUT_PROGRESS = 20 * 24            # scoutpath: a scout no nearer its target (by SCOUT_NEARER) in this long is stuck
+SCOUT_NEARER = 32
+SCOUT_DETOURS = 3                   # ...routed around the neutral blockers at most this many times a target
+ROUTE_REACH = 3 * 32                # ...a waypoint this near is passed
+ROUTE_LEG_FOR = 12 * 24             # ...a leg (8 tiles, about 3 s) not walked in this long: routed again at once
+# watchpro (Task 39b): the pros' first worker scout's last minute at the enemy's main, of those that got there (deciles
+# 5%, 15%, ... 95%; `python -m eval.scouting_audit stays`, the 39a audit's held-out pro games). The non-mirror
+# matchups only. The scout leaves at a minute drawn from its matchup's (or when hunted or hurt, as watch's), then mines
+LEAVE_AT = {"TvZ": (2.48, 2.92, 3.15, 3.22, 3.38, 3.58, 3.75, 3.98, 4.32, 4.65),      # 106 scouts
+            "TvP": (2.88, 3.18, 3.32, 3.48, 3.68, 3.85, 3.98, 4.28, 4.45, 5.18),      # 101
+            "PvZ": (2.12, 2.45, 2.62, 2.78, 3.05, 3.22, 3.48, 3.78, 4.22, 4.98),      # 118
+            "PvT": (2.38, 2.48, 2.52, 2.55, 2.62, 2.85, 3.15, 3.28, 3.55, 3.82)}      # 63
+# (no TvT or PvP row: watchpro leaves the mirrors as they were, docs/SCOUTING_AUDIT.md §4.0)
 
 
 DEFEND_INTENT, ATTACK_INTENT, GATHER_INTENT, HOLD_INTENT = 0, 1, 3, 4   # gary/policy/tactical.py INTENTS
@@ -155,10 +168,10 @@ class LearnedArmy:
         self.g = g
         # option rules (gary/agent/army_rules.py, from Gary-Z's army): posts, raid and lords every turn, before the clusters;
         # join, sweep and press at a cluster's turn, before the model
-        from gary.agent.army_rules import ClusterRules, EnemyMemory, LordHunt, Posts, Raid
+        from gary.agent.army_rules import ClusterRules, EnemyMemory, FlyerCheck, LordHunt, Posts, Raid
         self.memory = EnemyMemory(g) if rules else None
         from gary.agent.calm import Calm
-        turn = {"posts": Posts, "raid": Raid, "lords": LordHunt, "calm": Calm, "intent": _tactical}
+        turn = {"posts": Posts, "raid": Raid, "lords": LordHunt, "calm": Calm, "intent": _tactical, "flyercheck": FlyerCheck}
         self.turn_rules = [turn[r](g, self.memory) for r in rules if r in turn]
         self.cluster_rules = ClusterRules(g, self.memory, "join" in rules, "sweep" in rules, "press" in rules,
                                           lambda x, y: self.tracker.cell(x, y), cell_dist) \
@@ -275,6 +288,21 @@ class LearnedArmy:
         self.scout_check = None     # (frame, (scout, target)) at the last check
         self.scout_resends = 0
         self.next_scout_try = 0
+        # option scoutpath (Task 39b): the scout's progress to its target ((target, best distance, its frame)), and the
+        # detours taken toward it
+        self.scout_path = False
+        self.scout_progress = None
+        self.detours: dict[tuple, int] = {}
+        self.route: list[tuple[int, int]] | None = None    # the waypoints left, the leg's start, the next order's frame
+        self.route_since = self.route_next = 0
+        self.route_home = False
+        self.blockers: dict[int, dict] = {}                 # the neutral units seen (fogged ones aren't in the view)
+        self.stuck_at: list[tuple[int, int]] = []           # where the scout got no nearer (blockers it never saw)
+        self.scout_best = None                              # (scout and target, its least distance, where)
+        self.leg_best = None                                # (its least distance to the route's next waypoint, where)
+        # option watchpro (Task 39b): watch's stay ends at a minute drawn from the pros' (LEAVE_AT), then home
+        self.watch_mode: str | None = None
+        self.leave_at: float | None = None
 
     def unseen_own(self, obs: dict) -> dict[int, int]:
         """Own units the observation doesn't show and the replays count: in production, inside a bunker (option
@@ -365,7 +393,7 @@ class LearnedArmy:
                 return who
         if self.scout and self._scouting(obs, mine):
             return "scout"
-        if self.watch and self.scout_done and self._watching(obs, mine):
+        if self.scout_done and self._watch_on() and self._watching(obs, mine):
             return "scout"
         if self.gathering is not None:          # (the model isn't asked while the army gathers for its engage)
             who = self._gather_step(obs, mine, done)
@@ -1090,16 +1118,19 @@ class LearnedArmy:
     def _scouting(self, obs: dict, mine: list[dict]) -> bool:
         """Like a pro, send a worker to find the enemy base early (the army model needs to know
         where the enemy is): the enemy start locations in turn, then home once it has seen an
-        enemy building. True if Gary acted."""
+        enemy building. True if Gary acted. STOP-GAP (AGENTS.md "The worker scout"): until scouting
+        is a learned decision (who goes, when, where, how long)."""
         g = self.g
         if self.scout_done:
             # home: a worker again, for the mining routine (executor.py skips g.scout: sent home with a
             # move to the minerals, the scout stood idle there for the rest of the game, 5 minutes in
             # human game 2, 7 in a headless one)
-            if g.scout is not None and not self.watch:
+            if g.scout is not None and not self._watch_on():
                 s = next((u for u in mine if u["tag"] == g.scout), None)
                 if s is None or (s["order"] == 3 and math.dist((s["x"], s["y"]), g.main.center) < SCOUT_HOME):
                     g.scout = None
+                elif self.scout_path:               # (scoutpath: the walk home, routed too if it gets stuck)
+                    return bool(self._routed(obs, s, g.main.minerals[0], home=True))
             return False
         hi = g.hi
         if g.scout is None:
@@ -1115,6 +1146,8 @@ class LearnedArmy:
         if scout is None:                                  # the scout died
             self.scout_done = True
             return False
+        if self.scout_path and self.circle is None and self.scout_targets and                 (acted := self._routed(obs, scout, self.scout_targets[0])) is not None:
+            return acted
         if self.circle is None and any(u["owner"] not in (g.slot, 11) and is_building(u["type"]) for u in obs["units"]):
             # found them: around their main once (the pool can stand out of sight of the hatchery),
             # past their natural (a hatchery there by 1:50 is a hatch first, whatever the pool
@@ -1125,6 +1158,7 @@ class LearnedArmy:
             w, h = g.map.size
             self.circle = [(int(min(max(x, 32), w - 32)), int(min(max(y, 32), h - 32))) for x, y in ring[k0:] + ring[:k0]]
             self.circle.append(g.map.natural_of(g.map.base_near(c)).center)
+            self.route = None                   # (scoutpath: the route there is done with)
         if self.circle is not None:
             reached = bool(self.circle) and math.dist((scout["x"], scout["y"]), self.circle[0]) < 2 * 32
             if self.circle and self.circle[0] != self.waypoint:
@@ -1142,7 +1176,7 @@ class LearnedArmy:
             if not self.circle:
                 self.circle = []
                 self.scout_done = True
-                if self.watch:                  # (it stays: _watching(); the main it circled is g.enemy_main)
+                if self._watch_on():            # (it stays: _watching(); the main it circled is g.enemy_main)
                     return False
                 g.motor.start(Intent("SCOUT", [g.scout], g.main.minerals[0], {"to": g.main.minerals[0], "home": True}, "scout"))
                 return True
@@ -1165,12 +1199,81 @@ class LearnedArmy:
             return True
         return False
 
+    def _routed(self, obs: dict, scout: dict, target, home: bool = False) -> bool | None:
+        """Option scoutpath (Task 39b, a bug fix): the scout on a route around the neutral blockers (gary/terrain.py
+        detour), a leg at a time; or, no nearer its target by SCOUT_NEARER in SCOUT_PROGRESS, routed (at most
+        SCOUT_DETOURS times a target). True: Gary acted; False: the scout walks its route; None: no route, as before."""
+        g, f = self.g, self.g.hi.frame
+        at = (scout["x"], scout["y"])
+        for u in obs["units"]:                             # (a wall of eggs out of sight now was seen before)
+            if u["owner"] == 11:
+                self.blockers[u["tag"]] = u
+        key = (scout["tag"], (int(target[0]), int(target[1])))
+        d = math.dist(at, target)
+        if self.scout_best is None or self.scout_best[0] != key or d < self.scout_best[1]:
+            self.scout_best = (key, d, (int(at[0]), int(at[1])))   # (where it got nearest: by the wall it met)
+        wall = self.scout_best[2]
+        if self.route:
+            if math.dist(at, self.route[0]) < ROUTE_REACH:
+                self.route.pop(0)
+                self.route_since, self.route_next, self.leg_best = f, 0, None
+            if not self.route:
+                self.route = None
+                return None
+            dl = math.dist(at, self.route[0])
+            if self.leg_best is None or dl < self.leg_best[0]:
+                self.leg_best = (dl, (int(at[0]), int(at[1])))
+            if f - self.route_since <= ROUTE_LEG_FOR:
+                if f >= self.route_next and (scout["order"] != MOVE_ORDER or self.route_next == 0):
+                    self.route_next = f + 2 * 24
+                    to = self.route[0]
+                    g.motor.start(Intent("SCOUT", [g.scout], to, {"to": to, "note": f"scout on its route around the "
+                                         f"blockers: {len(self.route)} waypoints left"}, "scout"))
+                    return True
+                return False
+            self.route = None                              # (this leg isn't walked: a wall it never saw; again now)
+            wall = self.leg_best[1]
+        else:
+            pr = self.scout_progress
+            if pr is None or pr[0] != key or d < pr[1] - SCOUT_NEARER:
+                self.scout_progress = (key, d if pr is None or pr[0] != key else min(d, pr[1]), f)
+                return None
+            if f - pr[2] < SCOUT_PROGRESS or scout["order"] != MOVE_ORDER or d < 6 * 32:
+                return None                                # (not on a move: _scout_stuck's case)
+        self.scout_progress = (key, d, f)
+        n = self.detours.get(key, 0)
+        if n >= SCOUT_DETOURS:
+            return None
+        self.detours[key] = n + 1
+        try:
+            from gary.terrain import detour
+            walk = g.hi.game.terrain()[0]
+        except Exception:                                  # (no terrain where the game has none: no route)
+            return None
+        if not any(math.dist(wall, p) < 32 for p in self.stuck_at):
+            self.stuck_at.append(wall)
+        far = [p for p in self.stuck_at if math.dist(p, target) > 4 * 32]   # (never round the target itself)
+        route = detour(walk, list(self.blockers.values()), at, target, avoid=far)
+        from gary.decision_log import LOG
+        LOG.decision(g.hi.side, "army", f, "scout detour" if route else "scout detour: no route",
+                     inputs={"at": [int(at[0]), int(at[1])], "to": list(key[1]), "waypoints": len(route), "home": home},
+                     by=f"rule: scoutpath (no nearer in {SCOUT_PROGRESS // 24} s, or a leg not walked)")
+        if not route:
+            return None
+        g.say(f"scout no nearer {key[1]} in {SCOUT_PROGRESS // 24} s: around the blockers, {len(route)} waypoints")
+        self.route, self.route_since, self.route_next, self.route_home = route, f, 0, home
+        self.leg_best = None
+        return self._routed(obs, scout, target, home)
+
     def _watching(self, obs: dict, mine: list[dict]) -> bool:
-        """watch: the scout in their bases, then on the post outside Gary's natural. True if Gary acted."""
+        """watch: the scout in their bases, then on the post outside Gary's natural (watchpro: home at the pros'
+        minute). True if Gary acted. STOP-GAP (AGENTS.md "The worker scout", option watch)."""
         g = self.g
         f = g.hi.frame
         scout = next((u for u in mine if u["tag"] == g.scout), None) if g.scout is not None else None
         if scout is None:
+            if self.watch_mode == "pro":             # (watchpro: the pros' scout isn't replaced)
+                return False
             if f < RESCOUT_BY and not self.rescouted and self.watch_stage == "stay":
                 self.rescouted = True            # lost early: one more, straight to their natural
                 g.scout = None
@@ -1181,8 +1284,23 @@ class LearnedArmy:
                  and u["type"] not in NOT_ARMY and not is_building(u["type"])]
         near = [e for e in enemy if math.dist((e["x"], e["y"]), (scout["x"], scout["y"])) < STAY_DANGER]
         hp_max = 60
+        if self.watch_stage == "home":               # (watchpro: walking home, then a worker again)
+            if scout["order"] == 3 and math.dist((scout["x"], scout["y"]), g.main.center) < SCOUT_HOME:
+                g.scout = None
+                return False
+            if self.scout_path:
+                return bool(self._routed(obs, scout, g.main.minerals[0], home=True))
+            return False
         if self.watch_stage == "stay":
-            if f >= STAY_UNTIL or len(near) >= STAY_LEAVE_LINGS or (scout.get("hp") or hp_max) < STAY_HURT * hp_max:
+            until = self._leave_frame() if self.watch_mode == "pro" else STAY_UNTIL
+            if f >= until or len(near) >= STAY_LEAVE_LINGS or (scout.get("hp") or hp_max) < STAY_HURT * hp_max:
+                if self.watch_mode == "pro":
+                    self.watch_stage = "home"
+                    why = "the pros' minute" if f >= until else "hunted" if len(near) >= STAY_LEAVE_LINGS else "hurt"
+                    to = g.main.minerals[0]
+                    g.motor.start(Intent("SCOUT", [g.scout], to, {"to": to, "note": f"scout leaves their main ({why})"},
+                                         "scout"))
+                    return True
                 self.watch_stage = "post"
                 self.watch_next = 0
             elif f >= self.watch_next and (scout["order"] != 6 or (near and not self.dodged)):
@@ -1230,6 +1348,30 @@ class LearnedArmy:
             g.motor.start(Intent("SCOUT", [g.scout], self.post, {"to": self.post}, "scout"))
             return True
         return False
+
+    def _watch_on(self) -> bool:
+        """Option watch on, and in watchpro a matchup with the pros' table (the mirrors left as they were)."""
+        if not self.watch:
+            return False
+        if self.watch_mode != "pro":
+            return True
+        g = self.g
+        return g.enemy is not None and f"{g.race.letter}v{g.enemy.race}" in LEAVE_AT
+
+    def _leave_frame(self) -> int:
+        """watchpro: the frame the scout leaves the enemy's main, drawn once from the pros' (LEAVE_AT, its matchup's);
+        a matchup with no table keeps watch's STAY_UNTIL."""
+        if self.leave_at is None:
+            import random
+            g = self.g
+            row = LEAVE_AT.get(f"{g.race.letter}v{g.enemy.race}" if g.enemy is not None else "")
+            rng = random.Random(f"watchpro/{g.game_seed}/{g.hi.slot}")       # (not the army's own dice)
+            self.leave_at = row[rng.randrange(len(row))] * 1440 if row else STAY_UNTIL
+            from gary.decision_log import LOG
+            LOG.decision(g.hi.side, "army", g.hi.frame, f"scout stays until {self.leave_at / 1440:.2f} min",
+                         inputs={"matchup": f"{g.race.letter}v{g.enemy.race}" if g.enemy is not None else None},
+                         by="rule: watchpro (the pros' scouts' last minute at the main, drawn)")
+        return int(self.leave_at)
 
     def _scout_stuck(self, scout: dict) -> bool:
         """Every SCOUT_CHECK: True if the scout isn't on a move (it mines, builds, stands). (Not by

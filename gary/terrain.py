@@ -122,6 +122,78 @@ class CenteredRoutes:
         return path
 
 
+# --- a ground route around the neutral blockers (option scoutpath, Task 39b) ----------------------------------------
+# The game's pathfinder plans over the terrain alone, so a passage walled by neutral units (Colorless Fate's Zerg Eggs
+# by each main's back way) is planned through and the unit walks into the wall and back for minutes (Task 39a: 0 of
+# 16 scouts reached the enemy's main there). The route here treats every neutral blocker as unwalkable, keeps a
+# worker's clearance, and is handed out as waypoints a short walk apart, so the pathfinder plans each leg past it.
+MINERALS = (176, 177, 178)
+GEYSER = 188
+CLEARANCE = 1.5                   # minitiles to the nearest unwalkable one (a worker is about 3 minitiles wide)
+DETOUR_LEG = 8 * 32               # px between the waypoints
+AVOID_R = 2 * 32                  # px: a spot a unit was stuck at is unwalkable this far round (blockers never seen)
+_DETOUR_CACHE: dict = {}
+
+
+def _blocker_box(u: dict) -> tuple[int, int] | None:
+    """Half width and height (px, with a minitile's margin) of a neutral unit that blocks the ground; None: none."""
+    from gary.policy.army import is_building
+    t = u["type"]
+    if t in MINERALS:
+        return 40, 24
+    if t == GEYSER:
+        return 72, 40
+    if t in (35, 36, 97) or is_building(t):        # a larva, an egg, a lurker egg, a neutral building
+        return 24, 24
+    return None                                    # critters walk; units move
+
+
+def detour(walk: np.ndarray, neutrals: list[dict], start: tuple[float, float], goal: tuple[float, float],
+           leg: int = DETOUR_LEG, avoid: list[tuple[float, float]] = ()) -> list[tuple[int, int]]:
+    """Waypoints (px) from start to goal over the ground the neutral units leave walkable, with a worker's clearance;
+    [] when there is no such route. walk: Game.terrain()'s walkability per minitile. avoid: spots a unit was stuck
+    at, unwalkable AVOID_R round (a wall of neutral units out of sight isn't in the view: the spot stands for it)."""
+    w = np.asarray(walk, bool).copy()
+    h_, w_ = w.shape
+    if len(avoid):
+        yy, xx = np.mgrid[0:h_, 0:w_]
+        for ax, ay in avoid:
+            w[(xx * MINI + MINI // 2 - ax) ** 2 + (yy * MINI + MINI // 2 - ay) ** 2 <= AVOID_R ** 2] = False
+    for u in neutrals:
+        box = _blocker_box(u)
+        if box is None:
+            continue
+        x0, x1 = max(0, (u["x"] - box[0]) // MINI), min(w_, (u["x"] + box[0]) // MINI + 1)
+        y0, y1 = max(0, (u["y"] - box[1]) // MINI), min(h_, (u["y"] + box[1]) // MINI + 1)
+        w[y0:y1, x0:x1] = False
+    altitude = ndimage.distance_transform_edt(w)
+    ok = altitude >= CLEARANCE
+    if not ok.any():
+        return []
+    key = (ok.shape, hash(ok.tobytes()))
+    routes = _DETOUR_CACHE.get(key)
+    if routes is None:
+        _DETOUR_CACHE.clear()
+        routes = _DETOUR_CACHE[key] = CenteredRoutes(ok, altitude)
+    s, gl = _nearest_walkable(ok, _cell(start)), _nearest_walkable(ok, _cell(goal))
+    dist, pred = routes.to([gl])
+    if not np.isfinite(dist[s]):
+        return []
+    path = routes.route(pred, s, 20000)
+    if path[-1] != gl:
+        return []
+    out, walked, last = [], 0.0, _px(path[0])
+    for c in path[1:]:
+        p = _px(c)
+        walked += math.dist(p, last)
+        last = p
+        if walked >= leg:
+            out.append(p)
+            walked = 0.0
+    out.append((int(goal[0]), int(goal[1])))
+    return out
+
+
 def _route(dist: np.ndarray, start: tuple[int, int], max_steps: int) -> list[tuple[int, int]]:
     """Downhill on a distance field from start (toward its sources)."""
     path, cur = [start], start

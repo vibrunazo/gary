@@ -467,6 +467,79 @@ def report(dirs: list[str]) -> dict:
     return out
 
 
+# --- Task 39b's 0-game tables -------------------------------------------------------------------------------------
+
+BAD_CONF = ("not built", "cancelled?")
+
+
+def comsat_rows(path: Path, sources=("cwal", "tl", "stardata")) -> list[dict]:
+    """TvZ games of data/interim/build_orders.jsonl with both players: the Terran's first Academy, Comsat Station and
+    Factory, the Zerg's Zergling orders by 4:00 (one order is two)."""
+    games: dict[str, dict] = defaultdict(dict)
+    for line in open(path, encoding="utf-8"):
+        r = json.loads(line)
+        if r["matchup"] == "TvZ" and r["source"] in sources:
+            games[r["sha1"]][r["race"]] = r
+    out = []
+    for g in games.values():
+        if "T" not in g or "Z" not in g:
+            continue
+        t, z = g["T"], g["Z"]
+        first = lambda r, name: min((i["frame"] for i in r["items"] if i["name"] == name and i["conf"] not in BAD_CONF),
+                                    default=None)
+        out.append({"src": t["source"], "end": t["duration_s"] * 24, "academy": first(t, "Academy"),
+                    "comsat": first(t, "ComSat"), "factory": first(t, "Factory"),
+                    "ling_orders_4": sum(1 for i in z["items"] if i["name"] == "Zergling" and i["conf"] not in BAD_CONF
+                                         and i["frame"] <= 4 * 1440)})
+    return out
+
+
+def comsat_style(r: dict) -> str:
+    """bio: an Academy before any Factory (or no Factory); mech: a Factory first."""
+    return "mech" if r["factory"] is not None and (r["academy"] is None or r["factory"] < r["academy"]) else "bio"
+
+
+PRESSURE_BINS = ((0, 2, "0-2"), (3, 5, "3-5"), (6, 10 ** 6, "6+"))   # Zergling orders by 4:00
+
+
+def pressure_bin(orders: int) -> str:
+    return next(name for lo, hi, name in PRESSURE_BINS if lo <= orders <= hi)
+
+
+def comsat_table(rows: list[dict]) -> dict:
+    """By style and pressure: games, the Academy's median, the Comsat by 6/7/8:00 (of the games still on), and the
+    deciles of the Comsat's minute over every game (None past 10:00 or never: the share with none)."""
+    out = {}
+    groups = defaultdict(list)
+    for r in rows:
+        groups[(comsat_style(r), pressure_bin(r["ling_orders_4"]))].append(r)
+        groups[(comsat_style(r), "all")].append(r)
+    for (style, press), rs in sorted(groups.items()):
+        res = {"games": len(rs), "academy_median": _med([r["academy"] for r in rs])}
+        for m in (6, 7, 8):
+            alive = [r for r in rs if r["end"] >= m * 1440]
+            res[f"by_{m}"] = round(sum(1 for r in alive if r["comsat"] is not None and r["comsat"] <= m * 1440)
+                                   / len(alive), 3) if alive else None
+        mins = sorted(r["comsat"] / 1440 if r["comsat"] is not None and r["comsat"] <= 10 * 1440 else 99.0 for r in rs)
+        res["deciles"] = [round(float(np.quantile(mins, q, method="lower")), 2) for q in np.arange(0.05, 1.0, 0.1)]
+        out[f"{style} {press}"] = res
+    return out
+
+
+def stay_table(dirs: list[str]) -> dict:
+    """The pros' first worker scout (eval/scouting_audit.py pros runs): by matchup, the deciles (5%, 15%, ... 95%) of
+    the last minute it was at the enemy's main, of the scouts that got there."""
+    by = defaultdict(list)
+    for d in dirs:
+        for line in open(Path(d) / "events.jsonl", encoding="utf-8"):
+            r = json.loads(line)
+            s = r.get("scout")
+            if r["replay"].startswith("pro/") and s and s.get("arrived"):
+                by[f"{r['race']}v{r['enemy']}"].append(s["last_there"] / 1440)
+    return {k: {"n": len(v), "deciles": [round(float(np.quantile(v, q, method="lower")), 2) for q in np.arange(0.05, 1.0, 0.1)]}
+            for k, v in sorted(by.items())}
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -486,7 +559,20 @@ def main() -> None:
     r = sub.add_parser("report")
     r.add_argument("dirs", nargs="+")
     r.add_argument("--json")
+    c = sub.add_parser("comsat", help="the pros' TvZ Comsat timing by the Terran's style and the Zerg's early "
+                                      "Zergling orders (build orders; Task 39b)")
+    c.add_argument("--sources", nargs="+", default=["cwal"])
+    s = sub.add_parser("stays", help="the pros' worker scout: when it last was at the enemy's main (Task 39b)")
+    s.add_argument("dirs", nargs="+")
     args = ap.parse_args()
+    if args.cmd == "comsat":
+        from inventory import data_root
+        t = comsat_table(comsat_rows(data_root() / "interim" / "build_orders.jsonl", tuple(args.sources)))
+        print(json.dumps(t, indent=1))
+        return
+    if args.cmd == "stays":
+        print(json.dumps(stay_table(args.dirs), indent=1))
+        return
     if args.cmd == "report":
         res = report(args.dirs)
         if args.json:

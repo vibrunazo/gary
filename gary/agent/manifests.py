@@ -1063,6 +1063,22 @@ OPTIONS = {
     # scansample (docs/REFOCUS.md Phase 1 step 5; a STOP-GAP, AGENTS.md): scans at the pros' timings and targets
     # (gary/agent/scouting.py), in place of answers.py's tech scan; in gt1dev since gt0.57dev
     "scansample": lambda m: m["macro"].update(scan_sample=True),
+    # Task 39b (docs/SCOUTING_AUDIT.md §4; each a STOP-GAP in AGENTS.md but scoutpath, a bug fix):
+    # comsatdue: a bio Terran's first Comsat Station as a goal at a minute drawn from the pros' TvZ (by the Zerglings seen
+    # by 4:00; none for a mech game: the pros' mech Terrans have none by 8:00 in two thirds; gary/agent/scouting.py)
+    "comsatdue": lambda m: m["macro"].update(comsat_due=True),
+    # scoutpath: the worker scout stuck when it gets no nearer its target for SCOUT_PROGRESS (not only off a move order),
+    # then routed by waypoints around the neutral blockers (Colorless Fate's Zerg Eggs: 0 of 16 scouts got there, Task 39a)
+    "scoutpath": lambda m: m["army"].update(scout_path=True),
+    # watchpro: watch's stay at the enemy's main until a minute drawn from the pros' scouts' last minute there (by
+    # matchup), then home to mine, no post, no second scout (watch's other leaving rules kept: hunted or hurt)
+    "watchpro": lambda m: m["army"].update(watch=True, watch_mode="pro"),
+    # postsmain: one Overlord at the enemy main's edge first (on 2-start maps too) until POST_MAIN_UNTIL, hurt or anti-air
+    # seen near it, by matchup (ZvP; ZvT keeps the posts: the pros' Zerg barely looks at a Terran main before mutas)
+    "postsmain": lambda m: m["army"].update(posts_main=True),
+    # flyercheck: the first scouting flyer of the matchup (PvZ: the Corsair) over the enemy's main, then its natural,
+    # then back to the army (army_rules.py FlyerCheck)
+    "flyercheck": lambda m: m["army"].update(rules=[*m["army"].get("rules", ()), "flyercheck"]),
     # noanswers (docs/REFOCUS.md Phase 1 step 7a): answers.py off (its goals, vetoes and tech scan), to learn whether the
     # macro model answers mutalisks and lurkers alone once Gary scouts (AGENTS.md "Answers to the enemy's plan"); in
     # gt1dev since gt0.57dev (answers.py retired there; gt1 keeps it until a promotion)
@@ -2035,6 +2051,9 @@ def build_gary(hi, mapinfo, manifest: str | dict, style: int | str | None = None
         if m["macro"].get("scan_sample") and mapinfo is not None and g.race.letter == "T":
             from gary.agent.scouting import ScanSampler
             g.macro.scouting = ScanSampler(g)
+        if m["macro"].get("comsat_due") and g.race.letter == "T":
+            from gary.agent.scouting import ComsatDue
+            g.macro.comsat_due = ComsatDue(g)
     if m["army"] is not None:
         if m["army"]["provider"] == "waves":
             g.army = WaveArmy(g)
@@ -2068,6 +2087,12 @@ def build_gary(hi, mapinfo, manifest: str | dict, style: int | str | None = None
             g.army.hold_target = m["army"].get("hold_target", False)
             g.army.unit_commits_on = m["army"].get("unit_commits", False)
             g.army.gather_on = m["army"].get("gather", False)
+            g.army.scout_path = m["army"].get("scout_path", False)
+            g.army.watch_mode = m["army"].get("watch_mode")
+            if m["army"].get("posts_main"):
+                for r in g.army.turn_rules:
+                    if hasattr(r, "main_on"):
+                        r.main_on = True
             if m["army"].get("orders_commit") and hasattr(g.hi, "army_orders"):
                 g.hi.army_orders = []                    # (option ordercommit: the interface notes each sent order)
             if m["army"].get("army_seen"):

@@ -182,6 +182,7 @@ class LearnedMacro:
         self.trunk = None                                   # gary/agent/trunk.py Trunk (option trunk): the directives' goals
         self.card = None                                    # gary/agent/card_macro.py CardPlan (Arm B: options armb, strict)
         self.scouting = None                                # gary/agent/scouting.py ScanSampler (option scansample)
+        self.comsat_due = None                              # gary/agent/scouting.py ComsatDue (option comsatdue)
         self.expand_odds = 0.0
         # odds_mass (option mass): the same for every one-off decision (a tech building, an add-on, research,
         # an upgrade): its odds summed over the decisions taken while it was possible; at this much it is the
@@ -253,6 +254,13 @@ class LearnedMacro:
                 g.say(f"next: {goal['name']}")
                 LOG.decision(g.hi.side, "macro", g.hi.frame, goal["name"], inputs=self._seen(obs, mine, me),
                              by="rule: an answer to the zerg's plan (answers.py)")
+        if self.comsat_due is not None:            # (option comsatdue: the first Comsat at the pros' minute, scouting.py)
+            self.comsat_due.observe(obs, mine)
+            if self.goal is None and (goal := self.comsat_due.next_goal(obs, mine, done, me)) is not None:
+                self.goal = goal
+                g.say(f"next: {goal['name']}")
+                LOG.decision(g.hi.side, "macro", g.hi.frame, goal["name"], inputs=self._seen(obs, mine, me),
+                             by=f"rule: comsatdue (the pros' bio Comsat, due at {self.comsat_due.due:.2f} min)")
         if self.trunk is not None and self.goal is None and                 (goal := self.trunk.next_goal(obs, mine, done, me)) is not None:
             self.goal = goal
             g.say(f"next: {goal['name']}")

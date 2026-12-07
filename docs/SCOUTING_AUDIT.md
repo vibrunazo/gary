@@ -162,10 +162,14 @@ probably also takes the long way to that main.
    - The pros' TvZ plan tech is first seen by a worker in 29 of 106 games; Gary's in 1.
    - Option `watch` (stay until 5:00, three fighters near, or 60% HP; then a post outside Gary's natural) exists but
      is in no dev build.
-2. **No Comsat, so no scans, against any pressure.**
+2. **No Comsat, so no scans, in mech games and under pressure.**
    - The first Comsat Station decision: GT331a median 5.3 min (23 of 32 by 6:00); ZB337o 5.2 min (16 of 16).
-   - Against the two pressure styles it was 0 of 16 by 6:00 and 4 of 16 by 8:00 (ZV337o and ZF337o, median
-     8.9 min). In B002_tvz it was 0 of 8 by 6:00 (median 13.4 min, in the 2 games that lived past 12 min).
+   - In ZV337o and ZF337o it was 0 of 16 by 6:00 and 4 of 16 by 8:00 (median 8.9 min). **Correction (Task 39b):**
+     those two drills are gt1dev told a mech plan (`told2` Factory and Vultures, `told3` Factory and Starport;
+     docs/ZVT_TRUNK.md §8.5), not a Zerg's pressure, as this section first said. The pros' mech Terrans have no Comsat by
+     8:00 in two games of three (§4.0), so these games are pro-like there.
+   - In B002_tvz (Steamhammer's early pressure) it was 0 of 8 by 6:00 (median 13.4 min, in the 2 games that lived past
+     12 min); 3 of the 4 games with an Academy by 3:30 ended with no Comsat.
    - The scan sampler needs a Comsat with 50 energy, so it never fires. Plan tech seen by 8:00 is 0 of 16 in ZV/ZF
      and 0 of 2 in B002, even though the worker looked at the main in 88% of those games.
    - The Academy and the Comsat come from the macro model's dice. Under early pressure it buys Marines and Bunkers.
@@ -234,6 +238,42 @@ probably also takes the long way to that main.
 
 ## 4. Task 39b: the proposal
 
+### 4.0 The pros' counts behind §4.2 (0 games)
+
+**The first Comsat under early Zergling pressure** (`python -m eval.scouting_audit comsat`, the modern cwal TvZ games;
+the Terran's style by whichever of Academy and Factory came first; pressure is the Zergling orders the Zerg gave by
+4:00, a pair each):
+
+| Terran style, Zergling orders by 4:00 | games | Academy median (min) | Comsat by 6:00 / 7:00 / 8:00 | Comsat minute, 5% .. 95% (99: none by 10:00) |
+|---|---|---|---|---|
+| bio, 0-2 | 900 | 3.56 | 88 / 95 / 98% | 4.37, 4.56, 4.71, 4.82, 4.95, 5.06, 5.20, 5.39, 5.81, 7.20 |
+| bio, 3-5 | 582 | 3.68 | 81 / 93 / 97% | 4.47, 4.64, 4.82, 4.97, 5.10, 5.25, 5.41, 5.78, 6.30, 8.19 |
+| bio, 6+ | 117 | 3.98 | 59 / 75 / 92% | 4.28, 4.91, 5.23, 5.37, 5.73, 6.00, 6.65, 7.65, 99, 99 |
+| mech, all | 1076 | 7.06 | 8 / 13 / 31% | 5.18, 7.25, 7.81, 8.31, 8.89, 9.89, 99, 99, 99, 99 |
+
+So the pros' bio Terran keeps the Comsat under pressure (later and less often the more Zerglings), and their mech
+Terran has none by 8:00 in two games of three. §4.2 #4 is therefore a bio-only rule, its minute drawn from the row of
+the pressure seen (option `comsatdue`, `gary/agent/scouting.py` COMSAT_DUE); a mech Gary is left as it is, which also
+means ZV337o and ZF337o (gt1dev told a mech plan, §3.2) are not its target.
+
+**#7, the scans' main share, needs no change.** The sampler's targets are already the pros' per minute since the
+Comsat (TvZ: the main 54% of scans in its first minute, 16-29% after), so its overall main share (21% against 28%)
+follows the Comsat's timing, which #4 moves. It is read again in the drills, not tuned.
+
+**The pros' scout's last minute at the main** (`python -m eval.scouting_audit stays`; the first worker scout that
+reached the main, the minute it was last there, killed or not):
+
+| matchup | scouts | 5% .. 95% (min) |
+|---|---|---|
+| TvZ | 106 | 2.48, 2.92, 3.15, 3.22, 3.38, 3.58, 3.75, 3.98, 4.32, 4.65 |
+| TvP | 101 | 2.88, 3.18, 3.32, 3.48, 3.68, 3.85, 3.98, 4.28, 4.45, 5.18 |
+| PvZ | 118 | 2.12, 2.45, 2.62, 2.78, 3.05, 3.22, 3.48, 3.78, 4.22, 4.98 |
+| PvT | 63 | 2.38, 2.48, 2.52, 2.55, 2.62, 2.85, 3.15, 3.28, 3.55, 3.82 |
+| TvT | 119 | 2.48, 2.65, 2.82, 3.02, 3.18, 3.45, 3.62, 3.75, 3.88, 4.42 |
+
+Option `watchpro` draws the minute from its matchup's row. The mirrors (TvT, PvP) are left as they are (§4.3: mirrors
+untouched): with no row, `watchpro` does nothing there.
+
 Fixes are ranked by leverage. Plain bugs come first; they cost no games to write. Every change is race-keyed, covers
 all 6 matchups in `tests/test_matchups.py`, and is behind an option until its drill passes. Each scripted rule gets
 a STOP-GAP tag and a full AGENTS.md entry.
@@ -282,7 +322,8 @@ a STOP-GAP tag and a full AGENTS.md entry.
 They are measured with `eval/scouting_audit.py` on the drill games against the same groups at 0 changes.
 - **Sighting lift by minute (plan tech seen given stood, 6:00 / 8:00):**
   - TvZ: at least 35 / 55 (from 22 / 43);
-  - TvZ pressure styles: at least 15 / 40 (from 0 / 0);
+  - TvZ pressure styles: at least 15 / 40 (from 0 / 0). Superseded in §4.5: the drills it named are mech-told
+    Terrans (§3.2, §4.0), so the pressure bar is a Comsat bar against `gz1dev+told9`;
   - PvZ: at least 30 / 70 (from 23 / 56);
   - ZvP: at least 35 / 60 (from 13 / 47);
   - ZvT: at least 18 / 40, i.e. no regression (from 21 / 47).
@@ -307,6 +348,74 @@ They are measured with `eval/scouting_audit.py` on the drill games against the s
    and ZvT with the adopted options.
    - Seeding is exact only to 3:59, so it is read as a benchmark, not a paired test.
    - Its 6:00 and 8:00 counts are small (B002: 2-6 games alive at 8:00).
+
+### 4.5 The drills and the adoption rule (pre-registered before any drill game)
+
+Written and committed before the first drill game. Options built (each off by default, `gary/agent/manifests.py`):
+
+| option | race, matchups | what | STOP-GAP entry (AGENTS.md) |
+|---|---|---|---|
+| `scoutpath` | T, P (the worker scout) | §4.1 #1: stuck when no nearer its target by a tile in 20 s; routed around the neutral blockers it has seen and a 2-tile disk where it got nearest, again at once when a leg isn't walked in 12 s (`gary/terrain.py` detour) | a bug fix in "The worker scout" |
+| `watchpro` | TvZ, TvP, PvZ, PvT | §4.2 #5: the scout stays at the main until a minute drawn from §4.0's table (or hunted, hurt), then home to mine; no post, no second scout | "The worker scout" |
+| `comsatdue` | TvZ, bio only | §4.2 #4: the first Comsat a macro goal at a minute drawn from §4.0's row of the pressure seen | "The Comsat due" |
+| `flyercheck` | PvZ (Corsair) | §4.2 #6: the first Corsair over the main, then the natural, then the army model's again | "The flyer's main check" |
+| `postsmain` | ZvP | §4.1 #2: one Overlord over the enemy main's edge until 4:30, hurt or anti-air near | "Gary-Z's overlord posts" |
+
+ZvZ's main post is left out (no ZvZ drill), and ZvT keeps its posts (§3.4 #3). #7 needs no code (§4.0).
+
+**The drills** (headless, 12 min, `--gg 0`, the 8 ladder maps, seeds 4004-4005 unless noted, so 16 games an arm; both
+arms of a pair on the same maps and seeds; a GARY_RUN_NOTE and GARY_RUN_SUCCESS each):
+
+| round | side A | side B | games | reads |
+|---|---|---|---|---|
+| SB39a | gt1dev | gz1dev | 16 | TvZ and ZvT baseline |
+| SB39b | gt1dev+scoutpath+watchpro+comsatdue | gz1dev | 16 | TvZ arm; ZvT no-regression |
+| SB39c | gt1dev | gz1dev+postsmain | 8 (seed 4004) | ZvT: `postsmain` inert (the games as SB39a's, frame for frame) |
+| SB39d | gt1dev | gz1dev+told9 | 8 (seed 4004) | TvZ pressure baseline |
+| SB39e | gt1dev+scoutpath+watchpro+comsatdue | gz1dev+told9 | 8 (seed 4004) | TvZ pressure arm |
+| SB39f | gp1dev | gz1dev | 16 | PvZ and ZvP baseline |
+| SB39g | gp1dev+scoutpath+watchpro+flyercheck | gz1dev | 16 | PvZ arm |
+| SB39h | gp1dev | gz1dev+postsmain | 16 | ZvP arm (against SB39f's Zerg) |
+
+104 games, under the 128 budgeted; the rest is held for a re-drill of a fixed option (a fix is a new pre-registered
+pair, not a re-read of these).
+
+**Sample size.** The paired score's sd between such arms was 0.16-0.25 (GP330b against GP331a), so 16 pairs give a
+95% interval of about ±0.08-0.12, the smallest win-rate change the drills can see. A share of 16 (fewer: given the tech
+stood) has a sampling sd of about 12 points at 40%, so the sighting bars below are screens, not tests: a bar met by
+chance is possible, a 25-point lift is not likely to be.
+
+**The bars, per race** (each from `eval/scouting_audit.py gary`, its report, `eval/air_scout.py`, `train/plan_belief.py
+--gary`, `eval/paired.py` and the records):
+
+- **Terran (SB39b against SB39a, SB39e against SB39d):**
+  1. plan tech seen given it stood, TvZ, by 6:00 / 8:00: at least 35 / 55%;
+  2. 2-start maps: the enemy main looked by 6:00 in at least 75% of the games (3 of 4);
+  3. the scout at the main on Colorless Fate by 4:00 in every such game (from 0 of 16);
+  4. worker look-seconds at the main at 4-6 min at least 3 a game (from 0);
+  5. under told9: a Comsat by 7:00 in at least 60% of the bio games alive at 7:00 (the pros' 6+ row: 75%), with the
+     games alive at 8:00 not down by more than 1;
+  6. the TvZ_T belief's Brier at 6:00 and 8:00 no worse than +0.02, its "looked" share not down, a trunk directive
+     matching the Zerg's plan (the pros' rule) started by 8:00 not down, one not matching not up;
+  7. median SCVs at 6:00 and 8:00 down by at most 1;
+  8. the paired score's 95% interval (mean ± 1.96 sd/√n) reaches 0 or above.
+- **Protoss (SB39g against SB39f):** 1. plan tech seen PvZ by 6:00 / 8:00 at least 30 / 70%; 2. 2-start main looked
+  by 6:00 at least 75%; 3. Colorless Fate as Terran's 3; 4. Probe look-seconds at 4-6 min at least 3; 5. a Corsair
+  over the main by 8:00 in at least 40% of the games with a Corsair by 7:30, Corsairs lost by 10:00 (12:00 here) not
+  up by more than 1 median; 6. the PvZ_P belief as Terran's 6; 7. median Probes down by at most 1; 8. the paired score
+  as Terran's 8.
+- **Zerg (SB39h against SB39f for ZvP; SB39b against SB39a for ZvT):** 1. plan tech seen ZvP by 6:00 / 8:00 at least
+  35 / 60%; 2. 2-start main looked by 6:00 at least 75% (from 0); 3. Overlords lost by 8:00 up by at most 1 median;
+  4. median Drones at 6:00 and 8:00 down by at most 1; 5. the paired score as Terran's 8; 6. ZvT (the Terran's options
+  on the other side) at least 18 / 40% and its TvZ_Z belief Brier no worse than +0.02. There is no ZvP belief model,
+  so ZvP has no belief bar.
+
+**The adoption rule, each race on its own.** A race's options are folded into its dev build (a version bump, the
+manifest's hash recorded) when every bar of its race passes. When a bar fails, an option is still folded if its own
+bars pass (scoutpath: 2, 3; watchpro: 1, 4, 7; comsatdue: 5; flyercheck: 5; postsmain: 1-4) and the failed bar is not
+traced to it in the replays; the others stay opt-in, the cause written here. A failed cost bar (7, 8; Zerg 3-5) that
+can't be traced to one option keeps the race's options opt-in. gt1, gz1, gp1 and `tests/fixtures/parity.json` are not
+touched either way.
 
 ## 5. Files
 

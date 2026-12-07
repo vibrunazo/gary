@@ -958,6 +958,8 @@ class DirectMotor:
         if d.get("home"):
             g.army.scout_done = True
             g.say("scout found the enemy base, heading home")
+        elif d.get("note"):                                # (a leg of a route: army.py _routed)
+            g.say(d["note"])
         else:
             g.say(f"scouting {d['to']}")
         g.task = None
