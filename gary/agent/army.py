@@ -1283,7 +1283,7 @@ class LearnedArmy:
         enemy = [u for u in obs["units"] if u["owner"] not in (g.slot, 11) and supply_x2(u["type"]) > 0
                  and u["type"] not in NOT_ARMY and not is_building(u["type"])]
         near = [e for e in enemy if math.dist((e["x"], e["y"]), (scout["x"], scout["y"])) < STAY_DANGER]
-        hp_max = 60
+        hp_max = scout.get("hp_max") or 60          # (an SCV's 60; a Probe's 20, its shields gone first: Task 39b)
         if self.watch_stage == "home":               # (watchpro: walking home, then a worker again)
             if scout["order"] == 3 and math.dist((scout["x"], scout["y"]), g.main.center) < SCOUT_HOME:
                 g.scout = None

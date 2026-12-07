@@ -417,6 +417,13 @@ traced to it in the replays; the others stay opt-in, the cause written here. A f
 can't be traced to one option keeps the race's options opt-in. gt1, gz1, gp1 and `tests/fixtures/parity.json` are not
 touched either way.
 
+**Addendum, before its games (2026-12-07): the Protoss re-drill SB39i.** SB39g showed `watch` leaving a Probe at once
+as "hurt": its HP share was taken against an SCV's 60 (a Probe has 20, and its shields go first), so `watchpro` did
+nothing in PvZ (the stay 21 s in both arms). Fixed (the scout's own maximum HP); an SCV's case is unchanged, so the
+Terran drills stand. A fix is a new pair: SB39i, `gp1dev+scoutpath+watchpro+flyercheck` against `gz1dev`, the same 16
+maps and seeds, paired against SB39f, read by the same Protoss bars and the same adoption rule; SB39g is reported but
+no longer decides. 120 games in all.
+
 ## 5. Files
 
 - `eval/scouting_audit.py`: the audit.
