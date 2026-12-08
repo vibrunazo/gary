@@ -2428,6 +2428,28 @@ plan and the full log).
   Opt-in options, in none of the six manifests: `rushmacro` (the rush models) and `pullfix` (the pull's cap of 8 only
   from 6:00, and a natural with no town hall counted; the first pull 13-196 s earlier on 8 recorded crises). Next: the
   Task 40b-2 drills (R1-R3 paired on map and seed, then G1-G3 and Steamhammer), after review.
+- **Why the crisis choices are lost (Task 40b-1b, 2026-12-08; 0 games; docs/EARLY_DEFENSE_AUDIT.md §7).** No posture,
+  override or option added; the six manifests and `parity.json` unchanged.
+  - **The Protoss Nexus against a pool:** no hold, odds mass or queue. The dice drew the hall from the model's own odds
+    (10.6% at 1:34 in the 4-pool loss), the goal waited 30 s for its money without asking the model again (the pool
+    was seen in that window), and the walking Probe placed it unchecked. Asked again at the pool's onset, every model
+    still gives the hall 14%: it turns only when the Zerglings move. The Terran losses show the same pattern (10 of 22
+    games), and so do normal games (11 of 12 GT331a Terrans): re-asking held goals has nothing to discriminate on.
+  - **Threat-gated sharpening (door, proxy or static near): no clear, safe win.** In T it removes 56 of 67 expected
+    crisis mis-rolls but adds only 3 points of fighters (half a fighter a game) and drops the Bunker; in P and Z it
+    moves odds to workers (+10 points) and fighters fall. The gate is clean by 5:00 (0-3 false starts in 8-12 normal
+    games a side) but opens on 7-20% of mid-game decisions to 10:00; the "pool, one hall" variant opens on 65-70% of
+    PvP mirror time.
+  - **ZergPosture:** today's model no longer drones in the 5:00-9:00 ZvT push (Drone 9-14%, fighters .41 with the alarm
+    on); the rush model reacts the same. In the early losses, turning the alarm off would add about one Drone in four
+    crisis decisions. The existing `noalarm` option composes with `rushmacro`.
+  - **Correction to Task 40b-1:** its forensics cache was keyed without the map, so 9 of 22 Terran losses were read
+    from another map's game. Re-run: the rush model does shift the Terran a little (top-1 Marine 194 against the
+    control's 177, expansions 15 against 36, Marine and Bunker odds +2.8 points).
+
+  Task 40b-2, trimmed: R1 TvZ gt1dev, +`pullfix`, +`pullfix+rushmacro`; R2 PvZ gp1dev, +`pullfix`; R3 ZvT gz1dev,
+  +`rushmacro`, +`rushmacro+noalarm` (that arm must also pass G2 on the ZvT macro round). G3 recommended as "0 early
+  losses and G2's bars in the mirrors", not identical records.
 - **The cross-race scouting upgrade (Task 39b, 2026-12-07; 120 drill games, 24 seeded Steamhammer games;
   docs/SCOUTING_AUDIT.md §4.0-4.6).** At 0 games: the pros' first Comsat under Zergling pressure (bio Terrans keep it:
   by 6:00 in 88 / 81 / 59% for 0-2 / 3-5 / 6+ Zergling orders by 4:00; mech Terrans 8%) and their scouts' last minute at

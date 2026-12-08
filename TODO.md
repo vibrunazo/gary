@@ -223,10 +223,13 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
          - the pull's cap time-keyed, a natural with no town hall counted, and a Zerg drone pull;
          - rallying to the Bunker while the posture is on;
          Task 40b-1 done (0 games, §6 there): the rush inputs as MacroNet inputs (`rushmacro`) and the pull fixes
-         (`pullfix`), both opt-in. The inputs move the crisis odds only in Zerg; T's and Z's early losses run through
-         the dice decoder and gz1dev's alarm build. Next is Task 40b-2, after review: R1-R3 drills on those options
-         paired on map and seed, then G1-G3 (G3's "identical in the mirrors" needs a decision for `rushmacro`) and
-         Steamhammer last;
+         (`pullfix`), both opt-in. The inputs move the crisis odds in Zerg, and a little in Terran (corrected in
+         Task 40b-1b); T's and Z's early losses run through the dice decoder and gz1dev's alarm build.
+         Task 40b-1b done (0 games, §7 there): the Nexus against a pool was a dice draw plus a silent money wait and
+         an unchecked walking builder; neither threat-gated sharpening nor re-asking held goals is a safe win, so no
+         option was added. Next is Task 40b-2, after review (trimmed, §7.4): R1 TvZ +`pullfix` and
+         +`pullfix+rushmacro`, R2 PvZ +`pullfix`, R3 ZvT +`rushmacro` and +`rushmacro+noalarm`, paired on map and
+         seed; then G1-G3 (G3 recommended as "0 early losses and G2's bars in the mirrors") and Steamhammer last;
       2. gz1dev out-droned in ZvT (8 of 8). Audited (docs/ZVT_TRUNK.md §9, Task 37), 0 games:
          - at 3:00 its Drones match the pros' (12 against 11);
          - B002's 5:00 gap is early-pressure losses (3 of 8: BunkerNatural ×2, BBS);

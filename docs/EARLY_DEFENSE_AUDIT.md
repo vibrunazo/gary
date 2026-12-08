@@ -401,13 +401,19 @@ for the inputs; each model's odds at the records' macro decisions from 30 s befo
 
 | Race | Rows | Question | deployed | control | rush | rush0 |
 |---|---|---|---|---|---|---|
-| T | 464 | top-1 SCV / Marine | 256 / 145 | 192 / 180 | 234 / 168 | 211 / 173 |
-| T | | P(SCV) / P(Marine+Bunker) | .396 / .336 | .386 / .326 | .386 / .344 | .363 / .333 |
+| T | 464 | top-1 SCV / Marine | 234 / 150 | 190 / 177 | 212 / 194 | 213 / 167 |
+| T | | top-1 expansion | 38 | 36 | 15 | 32 |
+| T | | P(SCV) / P(Marine+Bunker) | .379 / .337 | .385 / .329 | .377 / .357 | .361 / .345 |
 | P | 72 (a pool seen) | P(Gateway+Zealot+Forge+Cannon) / P(Nexus) | .406 / .023 | .403 / .023 | .381 / .021 | .372 / .021 |
 | Z | 170 (a proxy or static near) | P(Sunken+Creep) / P(Zergling) / P(Drone) | .020 / .200 / .559 | .023 / .201 / .542 | .019 / .242 / .531 | .019 / .178 / .546 |
 | Z | | top-1 Zergling | 18 | 11 | 37 | under 8 |
 
-- **T: no.** The rush model does not move top-1 off the SCV (it picks it more often than the control).
+- **T: a little.** The SCV stays the favourite, but the rush model makes the Marine top-1 17 times more than the
+  control (27 more than with its inputs zeroed), halves the expansion's top-1 (15 against 36) and adds 2.8 points of
+  Marine and Bunker odds. *Corrected in Task 40b-1b (§7):* Task 40b-1 re-simulated 9 of the 22 Terran losses from
+  another map's file (a cache keyed without the map), which read as "no" (top-1 SCV 256 / 192 / 234 / 211, P(Marine
+  + Bunker) .336 / .326 / .344 / .333). The deployed model's agreement with the records' top choice rose from .587 to
+  .713 with the fix; P and Z were unaffected.
 - **P: already yes, before the inputs.** Every model puts the Gateway, Zealot, Forge and Cannon far above the Nexus once
   a pool is seen. The inputs add nothing.
 - **Z: partly.** Zergling odds rise by 4 points and top-1 Zergling triples; the Drone stays the favourite (healthy).
@@ -463,11 +469,13 @@ game); the drills measure the workers lost on the walk.
 ### 6.6 Verdict and Task 40b-2
 
 The rush inputs are correct (parity 0), safe (no held-out regression) and opt-in (`rushmacro`), but by imitation they
-move the crisis odds only where the pros' own choices move: Zerg, partly; Terran and Protoss, not. The early losses'
+move the crisis odds only where the pros' own choices move: Zerg, partly; Terran, a little (corrected in §7); Protoss,
+not. The early losses'
 largest learned-side cause in T and P is downstream of the odds (the dice decoder's draws), and in Z the alarm build
 overriding the model.
 
-**Task 40b-2 (proposed, not run):** each arm paired on map and seed with today's build, §5.2's bars unchanged.
+**Task 40b-2 (proposed, not run; trimmed in §7.4):** each arm paired on map and seed with today's build, §5.2's bars
+unchanged.
 
 1. R1 TvZ, 16 games each: gt1dev, +`pullfix`, +`rushmacro`, +both.
 2. R2 PvZ, 16 each: gp1dev, +`pullfix`, +`rushmacro`.
@@ -480,3 +488,167 @@ overriding the model.
 Next learned candidates, from §6.3-6.4 (each its own task): a decoder that keeps the model's top choice while the
 inputs fire (learned or measured, not scripted), and the Zerg alarm build's removal measure re-checked against the
 rush model.
+
+## 7. Task 40b-1b: why the crisis choices are lost, and what would change it (0 games)
+
+Task 40b-1b was the same kind of audit: no game played, no posture, override or scripted build added, and the six
+manifests and `parity.json` unchanged. It asked four questions:
+- why Gary's Protoss laid a Nexus against a pool;
+- whether a threat-gated sharpening of the dice decoder would keep the crisis choices;
+- what Gary-Z's ZergPosture alarm adds now;
+- what Task 40b-2 should run.
+
+**Source:**
+- `eval/rush_eval.py` `stale`, `sharpen` and `posture` → `runs/t40b/` (outside git);
+- `tests/test_rush_eval.py`.
+
+**The threat gate** is a rush-input row with `door_supply`, `proxy` or `static_near` above 0 (the inputs of §6.1, so 0
+after 10:00). The *pool* variant adds "enemy production seen finished, one enemy hall seen".
+
+**First, a correction to §6.3.** The forensics cache was keyed by replay stem only. The league rounds name a replay by
+its manifest and seed, so 9 of the 22 Terran losses were re-simulated from another map's game. §6.3's Terran rows are
+now the re-run's. The rush model does shift the Terran a little, and P and Z were unaffected.
+
+### 7.1 The root cause: dice draws, a silent wait, and a builder that is never recalled
+
+No posture holds, odds mass, parked queue or HOLD_FOR rule caused the Protoss Nexus. Three things in the learned
+macro's decoder (`gary/agent/macro.py` `_learned`) did:
+1. **The dice draws** a town hall from the model's own odds.
+2. **The goal waits** for its money (up to 30 s) without asking the model again.
+3. **The walking builder** then places it ("executor:parked") with no further check.
+
+**The Protoss losses (5):**
+- **The 4-pool, Backrooms.**
+  - At 1:34 the dice drew the expansion at 10.6% odds (Probe 75.5%), with nothing scouted.
+  - The goal waited 29.6 s for 400 minerals. In that window, at 1:48, the pool was seen finished.
+  - At 2:04 a Probe walked off with the goal; the Nexus was placed at 2:16.
+  - Asked again at the pool's onset (1:49), the models still give the hall 14.4% (deployed) and 13.8% (rush), with the
+    Probe at 77%. The odds turn only when the Zerglings move out (Cannon 88.7% at 2:04).
+- **The Nexus-first on Colorless Fate:** drawn at 36.6% at 1:16, with nothing seen until 2:01. This is a pro-like
+  Nexus-first, not a stale goal.
+- **The 9-pool, Octagon:** drawn at 29.9% at 2:33, after the pool was seen at 1:56. At the door (3:02), the models still
+  give it 92.2% (deployed) and 86.6% (rush). This is the model's own choice: it never saw the pool as a rush.
+- **The other two games** had no Nexus in the crisis.
+
+**Terran and Zerg** (economy commitments decided before the gate opened and placed after it):
+
+| Race | Losses | Games with one | What | Re-asked at the onset (deployed) |
+|---|---|---|---|---|
+| T | 22 | 10 | 6 expansions, 3 Refineries, 2 Engineering Bays, all drawn by the dice | expansions .27-.59, one genuine 3.8% draw (Fighting Spirit); a Refinery .348 → .092 |
+| P | 5 | 1 (2 with the pool gate) | the Nexus above | .144 / .922 |
+| Z | 13 | 0 (1 with the pool gate) | an expansion at 7% | .10 |
+
+- The decoder was silent at the onset (no query until after it) in only 3 Terran cases. Usually it was asked again and
+  kept the choice.
+- **Normal games have as many.** With the gate open to 10:00, the same count finds stale commitments in 11 of 12
+  GT331a Terran games and 7 of 8 ZB337g Terran games. Mid-game fights open the gate.
+
+**So re-asking the held goals at the threat's onset has nothing to discriminate on.** The model keeps most of them, and
+normal games have the same pattern. The one learned lever left is the draw itself (§7.2).
+
+### 7.2 Threat-gated sharpening: no clear, safe win
+
+A dice decoder at temperature t draws its first pick ∝ p^(1/t) over p ≥ 1% (`first_draw`); t 0 is the favourite.
+Sharpening changes only the draw: odds mass adds up the unsharpened odds, so its rare tech is unchanged by construction.
+
+**The losses' records** (in-game deployed odds, the dice rows from 30 s before the door to 90 s after). A *crisis
+mis-roll* is a row where a fighter or static defense was the favourite and a worker, supply or hall was drawn.
+
+| Race | Rows (gated) | Mis-rolls, realized | Expected at t 1 | .5 (gated) | .25 (gated) | Favourite (gated) |
+|---|---|---|---|---|---|---|
+| T | 453 (320) | 91 | 67.4 | 58.9 | 44.8 | 10.8 |
+| P | 86 (62) | 10 | 7.0 | 5.4 | 3.4 | 0.9 |
+| Z | 442 (316) | 12 | 23.8 | 20.2 | 15.9 | 6.2 |
+
+The mis-rolls go, but so do the lucky draws the other way (a worker favourite, a fighter drawn). The first pick on gated
+rows:
+
+| Race | Odds | Worker | Fighter | Static | Hall | Other |
+|---|---|---|---|---|---|---|
+| T | t 1 | .395 | .454 | .019 | .016 | .087 |
+| T | favourite | .456 | .487 | 0 | .016 | .022 |
+| P | t 1 | .427 | .154 | .146 | 0 | .197 |
+| P | favourite | .532 | .097 | .194 | 0 | .129 |
+| Z | t 1 | .467 | .213 | .100 | .006 | .166 |
+| Z | favourite | .563 | .161 | .066 | .003 | .184 |
+
+- **T (candidly):** about 56 of the 67 expected mis-rolls disappear, but the fighters gain only 3.3 points (about
+  half a fighter a game), the workers 6.1, and the Bunker (static) goes to 0. The favourite is often the SCV.
+- **P:** fighters and static together are flat (.300 → .291), and the workers gain 10 points.
+- **Z:** fighters and static fall (.313 → .227), and the Drones gain 10 points.
+- **The forensics rows** (re-simulated odds, gated, t 1 → favourite) agree:
+  - T deployed: fighters .393 → .399, workers .365 → .463.
+  - **T rush:** fighters .424 → .506, workers .375 → .43, hall .028 → .009, static .03 → 0. This is the only clear
+    gain, and it costs the Bunker.
+  - P: deployed fighters .159 → .141, rush .156 → .109. Z: deployed .288 → .305, rush .32 → .333. The workers gain
+    5-18 points everywhere.
+
+**The gate in normal games.** It opens on mid-game fights. The pool variant opens far too often (PvP mirrors 65-70%).
+
+| Round, side | Gated decisions | Gate open by 5:00 | Share of 1:30-10:00 with the gate open | The pool gate's share |
+|---|---|---|---|---|
+| GT331a T (TvZ) | 9.8% | 0 of 12 | .091 | — |
+| GT331a Z | 7.6% | 0 of 12 | .097 | .40 |
+| GP331a P (PvZ) | 8.2% | 0 of 12 | — | .26 |
+| GP331a Z | 20.1% | 0 of 12 | .245 | — |
+| ZB337g T (TvZ) | 7.1% | 1 of 8 | — | — |
+| ZB337g Z | 7.5% | 0 of 8 | — | .405 |
+| TT246a (both sides) | — | 1 and 0 of 8 | .04 | .17 / .38 |
+| PP235a (both sides) | — | 0 and 2 of 8 | .06 / .10 | **.70 / .65** |
+| ZZ168b (both sides) | — | 1 and 3 of 8 | .27 / .19 | — |
+
+- As an early-rush detector (by 5:00) the door gate is clean: 0-3 false starts in 8-12 games a side.
+- To 10:00 it fires on 7-20% of decisions. Sharpened there, GT331a's Terran would go from fighters .46 to .72 and
+  workers .22 to .05 (favourite): a large economic change during normal mid-game fights. GP331a's Zerg would go from
+  workers .33 to .46.
+- Rare one-offs drawn at gated rows fall a little ("other" .24 → .22 T, .16 → .10 P).
+
+**Verdict: no sharpening option.** It does not add fighters in P and Z, and in T it trades the Bunker and a lot of
+mid-game economy for about half a fighter a game in the crisis.
+
+### 7.3 ZergPosture off against on
+
+The alarm: threat ≥ own army + 8 supply before 12:00. While it is on: the alarm build (a sunken or the likeliest army
+unit), no drones, and one-offs only at 30% or more. The models' odds where the alarm acted:
+
+| Where | Rows | Model | Drone | Drone top-1 | Fighters | Static | Other |
+|---|---|---|---|---|---|---|---|
+| (a) early losses: the alarm's own decisions | 114 | deployed | .238 | .193 | .459 | .118 | .144 |
+| | | rush | .224 | .254 | .470 | .134 | .135 |
+| (b) ZvT 5:00-9:00, alarm on (records, 50 games) | 243 | in-game | .139 | .058 | .287 | .181 | .124 |
+| ZvT 5:00-9:00, alarm off | 3,978 | in-game | .241 | .321 | .380 | .081 | .105 |
+| (b) ZvT 5:00-9:00, alarm on (re-simulated, 16 games) | 213 | deployed | .092 | .047 | .410 | .097 | .228 |
+| | | rush | .112 | .052 | .386 | .099 | .218 |
+| ZvT 5:00-9:00, alarm off (re-simulated) | 1,485 | deployed | .105 | .048 | .343 | .072 | .218 |
+| | | rush | .122 | .104 | .338 | .076 | .222 |
+| ZvP 5:00-9:00, alarm on (records, 16 games) | 77 | in-game | .145 | .182 | .237 | .212 | .073 |
+
+- **(a) Early rush losses.** With the alarm off, the models would give a Drone 22-24% of the time where the alarm built
+  a sunken or a fighter (the Drone the favourite 19-25%; sharpening raises that). Fighters and static together hold
+  .58-.60. The alarm turned on in these losses (§6.4) and they were lost anyway, so the alarm is not what holds the door.
+  Turning it off would add about one Drone in four crisis decisions.
+- **(b) The 5:00-9:00 Marine push** (what the alarm was built against: 60-70% Drone odds with 20 Marines in sight).
+  Today's model no longer drones there: Drone 9-14%, the favourite 5% of the time, fighters .41. The rush model reacts
+  the same (`door_supply` is on, .31 against .03 with the alarm off); it adds nothing in the mid-game. With the alarm
+  off, the 23% "other" (Lair, tech) would no longer be held under 30%.
+- **Option:** `noalarm` already exists (posture normal, no alarm build) and composes with `rushmacro`
+  (`tests/test_rush_eval.py`). No new option is needed.
+
+### 7.4 Task 40b-2, trimmed
+
+The sharpening and re-ask arms are dropped (§7.1-7.2). Each arm is paired on map and seed with today's build, and
+§5.2's bars are unchanged.
+
+1. **R1 TvZ, 16 games each:** gt1dev, +`pullfix`, +`pullfix+rushmacro`. The corrected forensics give rushmacro a small
+   real Terran shift; run the `rushmacro`-only ablation only if the stack passes.
+2. **R2 PvZ, 16 each:** gp1dev, +`pullfix`. `rushmacro` is dropped: the Protoss inputs move nothing (§6.3), and the Nexus
+   is a draw from odds every model shares (§7.1).
+3. **R3 ZvT, 8 each:** gz1dev, +`rushmacro`, +`rushmacro+noalarm`, with the alarm's share of decisions recorded. A
+   `noalarm` arm that passes must also pass G2 on the 16-game ZvT macro round, since the 5:00-9:00 push is the hole the
+   alarm was built for.
+4. **G1-G2** on the macro sets for any arm that passes.
+5. **G3 (recommended):** "0 early losses and G2's bars in the mirrors" (TvT, PvP, ZvZ, 8 games each), not record-hash
+   identity. The inputs are meant for mirror rushes too (ZvZ pools, PvP gate rushes: 312 of P's 417 held-out rush
+   games), so a `vs` section keeping the deployed model would carve them out by matchup. In the mirrors the door gate
+   opened by 5:00 in 0-3 of 8 games a side.
+6. **R6 Steamhammer** last.
