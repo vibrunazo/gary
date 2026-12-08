@@ -59,19 +59,23 @@ class FeatureSpec:
     # three slots: off, on, unknown (unknown: a matchup without it, before its first belief sample, a game without its
     # belief; docs/DIRECTIVES.md §9). Empty for the models before them: their layout unchanged
     directives: list = field(default_factory=list)
+    # the early rush inputs (gary/policy/rush.py NAMES: what the player has seen of a rush, 0 after its UNTIL; Task 40b-1,
+    # docs/EARLY_DEFENSE_AUDIT.md §5). Empty for the models before them: their layout unchanged
+    rush: list = field(default_factory=list)
 
     def __post_init__(self):
         self.decisions = [tuple(d) for d in self.decisions]
         self.idle = [[int(b), [int(u) for u in us]] for b, us in self.idle]
         self.coming = [int(b) for b in self.coming]
         self.directives = [str(n) for n in self.directives]
+        self.rush = [str(n) for n in self.rush]
         self._index = {d: i for i, d in enumerate(self.decisions)}
 
     @property
     def size(self) -> int:
         return (7 + 2 * len(self.own_types) + 2 * len(self.seen_types) + len(self.decisions)
                 + len(self.styles) + 1 + (len(self.maps) + 1 if self.maps else 0) + (1 if self.year else 0)
-                + len(self.matchups) + len(self.idle) + len(self.coming) + 3 * len(self.directives))
+                + len(self.matchups) + len(self.idle) + len(self.coming) + 3 * len(self.directives) + len(self.rush))
 
     def decision_index(self, act: int, uid: int) -> int:
         return self._index.get((act, uid), self._index[OTHER])
@@ -86,13 +90,14 @@ def encode(spec: FeatureSpec, frame: np.ndarray, eco: np.ndarray, units: np.ndar
            seen_now: np.ndarray, seen_max: np.ndarray, decided: np.ndarray,
            since_last_s: np.ndarray, style: int | None, map_hash: str | None = None,
            year: float | np.ndarray | None = None, matchup: str | None = None,
-           building_s: np.ndarray | None = None, directives: np.ndarray | None = None) -> np.ndarray:
+           building_s: np.ndarray | None = None, directives: np.ndarray | None = None,
+           rush: np.ndarray | None = None) -> np.ndarray:
     """Features for n moments of one player. Shapes: frame (n,), eco (n, 4) [minerals, gas,
     supply used x2, supply max x2], units (n, 228, 2), seen_now / seen_max (n, 228),
     decided (n, len(spec.decisions)) counts so far, since_last_s (n,); building_s (n, len(spec.coming)): how long the
     longest-building unfinished one of each has been building, in seconds (0: none); directives (n, len(spec.directives))
     or (len(spec.directives),): each directive's state, DIRECTIVE_OFF, DIRECTIVE_ON or DIRECTIVE_UNKNOWN (None: all
-    unknown)."""
+    unknown); rush (n, len(spec.rush)): gary/policy/rush.py's inputs (None: all 0)."""
     n = len(frame)
     used, cap = eco[:, 2] / 400.0, eco[:, 3] / 400.0
     style_onehot = np.zeros((n, len(spec.styles) + 1), dtype=np.float32)
@@ -127,6 +132,8 @@ def encode(spec: FeatureSpec, frame: np.ndarray, eco: np.ndarray, units: np.ndar
         parts.append(np.minimum((np.zeros((n, len(spec.coming))) if building_s is None else building_s) / 60.0, 2))
     if spec.directives:
         parts.append(directive_onehot(directives, n, len(spec.directives)))
+    if spec.rush:
+        parts.append(np.zeros((n, len(spec.rush)), np.float32) if rush is None else np.asarray(rush, np.float32).reshape(n, -1))
     x = np.concatenate([p.astype(np.float32) for p in parts], axis=1)
     assert x.shape[1] == spec.size, (x.shape, spec.size)
     return x
@@ -364,6 +371,8 @@ class MacroTracker:
         # the trunk's directives' states (spec.directives' order; None: all unknown). Only a model with directives in its
         # spec reads them; nothing sets them yet (docs/DIRECTIVES.md §9: Step 3 wires play)
         self.directive_states: np.ndarray | None = None
+        # the early rush inputs (gary/policy/rush.py RushSignals, set in play when the spec has them; None: all 0)
+        self.rush = None
 
     def look(self, obs: dict) -> None:
         """What is in sight now, between the model's queries: the most of each enemy type seen at once, and the
@@ -383,6 +392,8 @@ class MacroTracker:
             elif u["owner"] != 11:
                 seen[t] += 1
         self.seen_max = np.maximum(self.seen_max, seen)
+        if self.rush is not None:
+            self.rush.look(obs["units"], obs["frame"])
         if self.reconcile:
             self._reconcile(obs)
 
@@ -457,6 +468,7 @@ class MacroTracker:
         c.pending, c.buildings_seen, c.building_tags = [list(p) for p in self.pending], set(self.buildings_seen), \
             set(self.building_tags)
         c.halls_at, c.workers_at, c.started = list(self.halls_at), dict(self.workers_at), dict(self.started)
+        c.rush = self.rush.copy() if self.rush is not None else None
         return c
 
     def note_decision(self, act: int, uid: int, frame: int) -> None:
@@ -517,6 +529,10 @@ class MacroTracker:
             if self.own_keys:            # (the pros' 9-supply overlord in it: the model thought one was coming, and at 9/9
                 decided = decided.copy()     # gave Overlord under 1% while Gary-Z had none: blocked 67% of 2:00, gz1dev)
                 decided[self.own_keys] = self.decided[self.own_keys]
+        rush = None
+        if self.spec.rush and self.rush is not None:
+            self.rush.look(obs["units"], obs["frame"])
+            rush = self.rush.features(obs["frame"])[None]
         return encode(self.spec, frame, eco, units, seen[None], self.seen_max[None], decided[None],
                       np.array([(obs["frame"] - self.last_decision_frame) / 24.0], dtype=np.float32), self.style,
-                      self.map_hash, None, self.matchup, building, self.directive_states)
+                      self.map_hash, None, self.matchup, building, self.directive_states, rush)

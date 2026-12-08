@@ -222,6 +222,11 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
            drones allowed;
          - the pull's cap time-keyed, a natural with no town hall counted, and a Zerg drone pull;
          - rallying to the Bunker while the posture is on;
+         Task 40b-1 done (0 games, §6 there): the rush inputs as MacroNet inputs (`rushmacro`) and the pull fixes
+         (`pullfix`), both opt-in. The inputs move the crisis odds only in Zerg; T's and Z's early losses run through
+         the dice decoder and gz1dev's alarm build. Next is Task 40b-2, after review: R1-R3 drills on those options
+         paired on map and seed, then G1-G3 (G3's "identical in the mirrors" needs a decision for `rushmacro`) and
+         Steamhammer last;
       2. gz1dev out-droned in ZvT (8 of 8). Audited (docs/ZVT_TRUNK.md §9, Task 37), 0 games:
          - at 3:00 its Drones match the pros' (12 against 11);
          - B002's 5:00 gap is early-pressure losses (3 of 8: BunkerNatural ×2, BBS);

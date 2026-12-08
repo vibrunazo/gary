@@ -198,12 +198,33 @@ def decisions_of(d, i: int, spec: FeatureSpec) -> tuple[np.ndarray, np.ndarray]:
     return c, cls
 
 
+def rush_rows(path: str, i: int, ts: np.ndarray, k: int) -> np.ndarray | None:
+    """(len(ts), k): player i's early rush inputs (gary/policy/rush.py) at the macro arrays' rows ts, from
+    ingest/rush_dataset.py's file for the game (its rows are the macro arrays' first ones, to UNTIL; 0 after); None: the
+    game has none."""
+    from ingest.rush_dataset import rush_path
+    p = rush_path(Path(path).stem)
+    if not p.exists():
+        return None
+    r = np.load(p)["features"][:, i].astype(np.float32)
+    out = np.zeros((len(ts), k), np.float32)
+    inside = ts < len(r)
+    out[inside] = r[ts[inside]]
+    return out
+
+
+def has_rush(path: str) -> bool:
+    from ingest.rush_dataset import rush_path
+    return rush_path(Path(path).stem).exists()
+
+
 def encode_rows(d, i: int, spec: FeatureSpec, ts: np.ndarray, style: int | None = None, map_hash: str | None = None,
                 year: float | None = None, matchup: str | None = None,
-                directives: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+                directives: np.ndarray | None = None, rush: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
     """The macro model's inputs for player i of a game's arrays (ingest/macro_dataset.py: a row a second) at the rows
     ts, the decisions so far being those up to each row's frame; and the index of each row's next decision. What the
-    model trains on, what the critic reads (train/value.py) and what tests/test_inputs.py holds play against."""
+    model trains on, what the critic reads (train/value.py) and what tests/test_inputs.py holds play against. rush:
+    (len(ts), len(spec.rush)), rush_rows' (None: 0)."""
     frames = d["frames"]
     c, cls = decisions_of(d, i, spec)
     cum = np.zeros((len(c) + 1, len(spec.decisions)), dtype=np.float32)
@@ -217,7 +238,7 @@ def encode_rows(d, i: int, spec: FeatureSpec, ts: np.ndarray, style: int | None 
     building = building_times(spec, frames, d["units"][:, i])[ts] if spec.coming else None
     x = encode(spec, f, d["eco"][ts, i].astype(np.float32), d["units"][ts, i].astype(np.float32),
                d["seen"][ts, i].astype(np.float32), seen_max, cum[nxt], (f - last) / 24.0, style, map_hash, year, matchup,
-               building, directives)
+               building, directives, rush)
     return x, nxt
 
 
@@ -261,8 +282,13 @@ def samples(args: tuple) -> tuple[np.ndarray, ...]:
     ts = ts[nxt < len(c)]
     if len(ts) == 0:
         return empty
+    rush = None
+    if spec.rush:                                     # (--rush: a game without the file was dropped from the jobs)
+        rush = rush_rows(path, i, ts, len(spec.rush))
+        if rush is None:
+            return empty
     x, nxt = encode_rows(d, i, spec, ts, style, map_hash, year, matchup,
-                         directive_states(frames[ts] / 24.0, labels, len(spec.directives), held, f"{path}|{i}"))
+                         directive_states(frames[ts] / 24.0, labels, len(spec.directives), held, f"{path}|{i}"), rush)
     f = frames[ts]
     delay = np.minimum((c[nxt, 0] - f) / 24.0, MAX_DELAY_S).astype(np.float32)
     minute = np.minimum(f // (24 * 60), 30).astype(np.int8)
@@ -357,6 +383,10 @@ def main() -> None:
     ap.add_argument("--causal-mix", type=float, default=0.0, help="with --directives hindsight: this share of the "
                     "training player-games (a draw fixed by the game) take the causal labels instead (the bits as play "
                     "sets them, a wrong one included); the held-out games keep the hindsight ones")
+    ap.add_argument("--rush", action="store_true", help="the early rush inputs (gary/policy/rush.py NAMES; "
+                    "ingest/rush_dataset.py's files; Task 40b-1, docs/EARLY_DEFENSE_AUDIT.md §5); implies --rush-games")
+    ap.add_argument("--rush-games", action="store_true", help="only the games with the rush inputs' file (a control model "
+                    "trained and scored on the same games as a --rush one)")
     priority.add_argument(ap)
     args = ap.parse_args()
     priority.apply(args.priority)
@@ -385,6 +415,10 @@ def main() -> None:
         test = [(p, i, s, True) for m in matchups for p, i, s, _ in player_games(m, args.race, test_keep)]
         held = {j[0] for j in test}
         jobs = [(p, i, s, False) for p, i, s, _ in jobs if p not in held] + test
+    if args.rush or args.rush_games:
+        n = len(jobs)
+        jobs = [j for j in jobs if has_rush(j[0])]
+        print(f"rush inputs' files for {len(jobs)} of {n} player-games", flush=True)
     if args.games:
         train = [j for j in jobs if not j[3]]
         random.Random(0).shuffle(train)
@@ -415,8 +449,11 @@ def main() -> None:
           f"{'; test era ' + args.test_era if args.test_era else ''}{f'; modern x{args.weight_modern:g}' if args.weight_modern != 1.0 else ''})", flush=True)
     spec = build_spec(args.race, jobs, args.workers, not args.no_era_inputs, matchups, args.idle, args.coming)
     spec.directives = list(names)
+    if args.rush:
+        from gary.policy.rush import NAMES as RUSH_NAMES
+        spec.rush = list(RUSH_NAMES)
     print(f"features {spec.size}, decision classes {len(spec.decisions)}, styles {len(spec.styles)}, maps {len(spec.maps)}, "
-          f"year {spec.year}, matchups {spec.matchups}, directives {spec.directives}", flush=True)
+          f"year {spec.year}, matchups {spec.matchups}, directives {spec.directives}, rush {spec.rush}", flush=True)
     data = load_split(jobs, spec, args.workers)
     xtr, ytr, dtr, mtr, wtr, _, gtr = data["train"]
     print(f"samples: train {len(ytr):,}, test {len(data['test'][1]):,}  ({time.time() - t0:.0f} s)", flush=True)
@@ -501,7 +538,8 @@ def main() -> None:
               "test_era": args.test_era, "weight_modern": args.weight_modern, "train_games": int(sum(1 for j in jobs if not j[3])),
               "test_modern": res_modern, "maps": len(spec.maps), "year": spec.year, "compared": compared,
               "matchups": spec.matchups, "per_matchup": per_matchup, "directives": spec.directives,
-              "directive_labels": args.directives, "causal_mix": args.causal_mix if args.directives else None}
+              "directive_labels": args.directives, "causal_mix": args.causal_mix if args.directives else None,
+              "rush": spec.rush, "rush_games": bool(args.rush or args.rush_games)}
     (out / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps(report, indent=2))
     print(f"saved {out / 'model.pt'}")

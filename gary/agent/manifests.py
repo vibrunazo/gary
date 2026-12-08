@@ -1318,6 +1318,14 @@ OPTIONS = {
     # and the macro's turn, over the units outside the fight (docs/FIGHT_AUDIT.md §5: in IN307a's unasked ATTACK spells
     # the army layer asked no cluster, its last question a median 81 s before; the fight had 58% of the turns)
     "armyturn": lambda m: m.update(army_turn=True),
+    # Task 40b-1 (docs/EARLY_DEFENSE_AUDIT.md §5), opt-in, 0 games yet. rushmacro: the race's macro model retrained with the
+    # early rush inputs (gary/policy/rush.py RushSignals; train/macro.py --rush, each dev model's own recipe: T and Z
+    # T_all_v2all's / Z_all_v2all's, P P_all_v2coming10's with --idle --coming --epochs 10), the tracker fed them
+    "rushmacro": lambda m: m["macro"].update(model=f"runs/macro_exp/{m.get('race', 'T')}_all_rush/model.pt"),
+    # pullfix: PullRule's two bug fixes (fight.py; §4 #3): the max_enemy cap only from 6:00 on, and the buildings at a
+    # natural with no finished town hall watched too. A manifest without the pull rule (the Zerg's): no change
+    "pullfix": lambda m: _pull(max_enemy_after_s=360, natural=True)(m) if "pull" in ((m.get("fight") or {}).get("before")
+                                                                                     or ()) else None,
 }
 
 
@@ -2045,6 +2053,9 @@ def build_gary(hi, mapinfo, manifest: str | dict, style: int | str | None = None
             g.macro.tracker.pending_own = bool(m["macro"].get("pending_own"))
             g.macro.count_first = bool(m["macro"].get("unit_count"))
             g.macro.eggs_seen = bool(m["macro"].get("eggs_seen")) and g.race.production_in_sight
+            if g.macro.model.spec.rush and getattr(g, "map", None) is not None and getattr(g, "main", None) is not None:   # (option rushmacro: the rush inputs)
+                from gary.policy.rush import RushSignals
+                g.macro.tracker.rush = RushSignals(g.slot, g.map.starts, g.main.center)
         if m["macro"].get("history") == "pro":
             # STOP-GAP (AGENTS.md): Gary-Z's: the pros' decision history in the model's inputs, fading to its own over
             # HISTORY_FADE minutes, so its own drone-heavy past doesn't feed back on itself

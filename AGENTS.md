@@ -363,6 +363,12 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
     Task 40a (docs/EARLY_DEFENSE_AUDIT.md §3.2) found the cap of 8 enemy supply (set for human game 1's mutalisks)
     also stands down against 9+ early Zerglings (12 of 20 Terran early losses). Only completed town halls count, so a
     natural with no town hall calls no pull.
+    STOP-GAP option `pullfix` (Task 40b-1; opt-in, in none of the six manifests): the cap of 8 holds only from 6:00
+    (`max_enemy_after_s` 360), and the buildings at a natural with no town hall count (`natural`: workers from the
+    nearest finished town hall). Unit tests on 8 recorded TvZ pool crises (tests/test_pullfix.py, eval/pull_frames.py):
+    the first pull 13-196 s earlier, calm frames and the mirrors unchanged. It walks SCVs about 30 tiles to the natural
+    (13 in one game): Task 40b-2's drills measure it. It goes with the rule (the worker roles above); until then its
+    measure is the early losses with the door at the natural, and the workers lost on the walk.
   - *Load* (always: every finished bunker kept loaded): marines into a bunker that isn't full. Replace with a
     bunker role (enter, leave) for marines in the role model. Measure: marines in bunkers per minute against the
     pros' (their right-clicks on a bunker), and bunker deaths with marines outside.

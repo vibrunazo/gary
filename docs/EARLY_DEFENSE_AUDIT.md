@@ -316,3 +316,167 @@ Written before any Task 40b drill.
 - the place of the pros' static defense (the build items carry no positions);
 - a ZvT `rax_rush` drill from Gary's own Terran (no told style of that shape has been checked yet). Task 40b checks
   that first.
+
+## 6. Task 40b-1: the rush inputs, learned (0 games)
+
+Task 40b-1 replaced §5.1 step 2's scripted postures with a learned check: the §4 `RushSignals` as MacroNet inputs,
+computed from the pros' replays, then scored offline. No game was played, no posture or override was added, and the six
+manifests and `parity.json` are unchanged.
+
+**Source:**
+- the inputs: `gary/policy/rush.py` (`RushSignals`), fed by `MacroTracker` in play; `tests/test_rush_signals.py`;
+- the data: `ingest/rush_dataset.py` → `data/interim/rush/v1/` (outside git); `tests/test_rush_parity.py`;
+- the training: `train/macro.py --rush` (and `--rush-games`, the control);
+- the scoring: `eval/rush_eval.py` (`heldout`, `forensics`, `records`, `pros`) → `runs/t40b/` (outside git);
+- the pull: `gary/agent/fight.py` `PullRule` (`max_enemy_after_s`, `natural`), option `pullfix`; `tests/test_pullfix.py`
+  on `tests/fixtures/pull_frames.json` (`eval/pull_frames.py`).
+
+### 6.1 The inputs
+
+Ten inputs, appended last to the macro features when `FeatureSpec.rush` is set (old checkpoints: empty, unchanged).
+The same calculator runs in play and in the data, in the player's own fog-of-war view, for every race and all 6
+matchups (it keys on unit-type sets, not on the matchup). All are 0 after 10:00.
+
+| # | Input | Meaning |
+|---|---|---|
+| 0 | `halls_seen` | distinct enemy town halls seen / 3 |
+| 1 | `prod_seen` | distinct enemy Barracks, Gateways and Spawning Pools seen / 3 |
+| 2 | `prod_done` | one of them seen finished |
+| 3 | `gas_seen` | an enemy gas building seen |
+| 4 | `proxy` | enemy production or a Pylon within 30 tiles of the player's buildings, on the player's side of the map / 2 |
+| 5 | `static_near` | enemy Bunkers, Cannons, Sunkens or Creep Colonies within 12 tiles of the player's buildings / 2 |
+| 6 | `door_supply` | the most enemy fighter supply (x2) within 10 tiles of the player's buildings over the last 10 s / 16 |
+| 7 | `door_workers` | the same for enemy workers / 4 |
+| 8 | `door_ever` | enemy fighters were seen at the door |
+| 9 | `door_since` | seconds since then / 180 |
+
+A floating Barracks, Factory or Starport is never a proxy: off the tile grid, or moved since first seen. Without this,
+TvT's scouting Barracks read as a proxy in 39% of the pros' TvT player-games from 1:30 to 5:00; with it, 92 of about 9,300. The data was
+re-extracted for every game that had a proxy (6,980).
+
+**Coverage:** 37,494 of 37,494 macro games (the PvP macro arrays were rebuilt for this: they were missing on disk), 0
+failed; 1.2 s a game, about 2.5 h with 6 workers. **Parity:** play's calculator and the data's files are equal on 7
+recorded player-games (ZvT proxy Barracks, Bunker rush, TvZ and PvZ pools, a ZvZ mirror's both sides): max difference 0.
+
+### 6.2 Held-out pro games
+
+Each dev model's exact recipe, retrained twice: the **control** (the games with the inputs' files, no inputs) and
+**rush** (the same plus the inputs). **rush0** is rush with the inputs zeroed (the ablation). All four are scored on the
+same held-out games. The rush subset is the modern held-out games where the opponent rushed (pool_4, pool_9,
+ling_flood, rax_rush, bunker_rush, gate_rush), the defender's rows from 1:30 to 5:00, mirrors scored apart.
+
+| Race | Model | Features | Top-1 | Top-3 | Non-routine top-1 | Timing (s) | Subset top-1 | Subset top-3 | Subset P(fighters) | Subset P(worker) |
+|---|---|---|---|---|---|---|---|---|---|---|
+| T | deployed (gt1dev) | 431 | .4750 | .7798 | .4027 | 2.56 | .5703 | .9090 | .271 | .440 |
+| T | control | 430 | .4755 | .7797 | .4037 | 2.57 | .5667 | .9123 | .268 | .445 |
+| T | rush | 440 | .4745 | .7790 | .4033 | 2.57 | .5700 | .9146 | .271 | .442 |
+| T | rush0 | 440 | .4738 | .7783 | .4087 | 2.59 | .5658 | .9109 | .273 | .432 |
+| T | the pros | | | | | | | | .274 | .455 |
+| P | deployed (gp1dev) | 378 | .5016 | .7915 | .4236 | 2.14 | .5780 | .9169 | .230 | .422 |
+| P | control | 375 | .5009 | .7905 | .4231 | 2.14 | .5783 | .9198 | .229 | .419 |
+| P | rush | 385 | .5014 | .7909 | .4235 | 2.14 | .5747 | .9195 | .230 | .421 |
+| P | rush0 | 385 | .4995 | .7896 | .4254 | 2.15 | .5680 | .9169 | .234 | .420 |
+| P | the pros | | | | | | | | .240 | .410 |
+| Z | deployed (gz1dev) | 441 | .5635 | .8390 | .5294 | 2.31 | .6518 | .9189 | .294 | .317 |
+| Z | control | 440 | .5626 | .8386 | .5303 | 2.31 | .6544 | .9216 | .297 | .319 |
+| Z | rush | 450 | .5634 | .8394 | .5308 | 2.32 | .6542 | .9194 | .299 | .319 |
+| Z | rush0 | 450 | .5619 | .8383 | .5302 | 2.32 | .6464 | .9199 | .276 | .331 |
+| Z | the pros | | | | | | | | .322 | .322 |
+
+- Held out: T 2,778, P 1,021, Z 3,743 player-games. Rush subsets (non-mirror and mirror together): T 81, P 417
+  (312 of them PvP gate rushes), Z 380 defender-games; rows in the table are the non-mirror ones (T 3,570, P 7,280,
+  Z 3,710).
+- **No regression:** every model is within 0.002 of its deployed model overall (and in the modern games).
+- **Recipe drift:** the control trains on the macro data on disk today: T 27,979 player-games (deployed 28,077), P
+  9,933 (10,455: old-era Protoss games no longer on disk), Z 37,076 (37,218). Control against rush is the fair
+  comparison; deployed is context.
+- **The inputs help little on the pros' own rows.** Zeroing them costs the subset's top-1 0.4 (T), 0.7 (P) and 0.8 (Z)
+  points; in Zerg they carry 2.4 points of the fighters' odds (.299 against .276).
+
+### 6.3 Forensics: Gary's early losses
+
+The 40 early losses of Task 40a's two game lists (its 38 in `gary.json` and 2 more only in the bench list
+`gary_bench.json`; distinct replays: T 22, P 5, Z 13), each re-simulated as training data and re-played
+for the inputs; each model's odds at the records' macro decisions from 30 s before the doorstep to 90 s after.
+
+| Race | Rows | Question | deployed | control | rush | rush0 |
+|---|---|---|---|---|---|---|
+| T | 464 | top-1 SCV / Marine | 256 / 145 | 192 / 180 | 234 / 168 | 211 / 173 |
+| T | | P(SCV) / P(Marine+Bunker) | .396 / .336 | .386 / .326 | .386 / .344 | .363 / .333 |
+| P | 72 (a pool seen) | P(Gateway+Zealot+Forge+Cannon) / P(Nexus) | .406 / .023 | .403 / .023 | .381 / .021 | .372 / .021 |
+| Z | 170 (a proxy or static near) | P(Sunken+Creep) / P(Zergling) / P(Drone) | .020 / .200 / .559 | .023 / .201 / .542 | .019 / .242 / .531 | .019 / .178 / .546 |
+| Z | | top-1 Zergling | 18 | 11 | 37 | under 8 |
+
+- **T: no.** The rush model does not move top-1 off the SCV (it picks it more often than the control).
+- **P: already yes, before the inputs.** Every model puts the Gateway, Zealot, Forge and Cannon far above the Nexus once
+  a pool is seen. The inputs add nothing.
+- **Z: partly.** Zergling odds rise by 4 points and top-1 Zergling triples; the Drone stays the favourite (healthy).
+  Sunken and Creep odds do not move. Zeroing the inputs takes the shift away (.178, top-1 Zergling under 8): the shift
+  is the inputs'.
+
+**Why the shift is small: the labels.** `rush_eval pros`: what the pros chose next from 1:30 to 5:00.
+
+| Race | Input firing | Rows | Worker | Fighters | Hall |
+|---|---|---|---|---|---|
+| T | none | 1,763,501 | .452 | .199 | .049 |
+| T | door_supply ≥ 4 | 137,029 | .399 | .249 | .019 |
+| T | static_near | 31,425 | .401 | .259 | .029 |
+| P | none | 609,817 | .410 | .268 | .054 |
+| P | door_supply ≥ 4 | 47,285 | .444 | .340 | .021 |
+| P | proxy | 28,347 | .444 | .322 | .023 |
+| Z | none | 2,327,183 | .300 | .308 | .105 |
+| Z | door_supply ≥ 4 | 119,810 | .193 | .519 | .015 |
+| Z | static_near | 78,473 | .319 | .434 | .032 |
+
+The pros' Terran and Protoss keep making workers with enemies at the door (40-44%); only the Zerg's choice turns over
+(fighters .31 to .52). A model imitating them learns exactly that, so the learned shift is large only where the
+labels shift. In T, Gary's crisis odds are already the pros' (P(Marine+Bunker) .33 against the pros' fighters .25-.27
+at the door): what differs is what Gary does with those odds (§6.4).
+
+### 6.4 What turns the odds into choices (records, 0 games)
+
+`rush_eval records`, the same window in the 40 games' decision records:
+
+- **T (gt1dev):** of 464 macro decisions, 453 were the dice decoder's draws (odds_mass 1.0), 238 off the model's top-1.
+  In **91**, a fighter or static defense was top-1 and a worker, supply or expansion was drawn. Moves: army to worker
+  79, worker to army 42. `card_macro` is not on in gt1dev; the style is rolled (`roll`), not chosen by the rush. Neither
+  suppresses a crisis choice; the decoder dilutes it.
+- **P (gp1dev):** 89 decisions, 36 off top-1; 10 crisis choices drawn to an economy one (6 static to worker).
+- **Z (gz1dev):** 576 decisions: 442 dice, **114 by the posture's build ("alarm")**, which bypasses the learned model
+  (AlarmDefense), and 12 parked. "Worker to none" 157 (the decoder waited or held). ZergPosture (threat ≥ army + 8
+  before 12:00) turned the alarm on in 15 of 16 Z games, flapping up to 4 times; in the 13 early losses 22 on and 13
+  off, the first at 233-416 s. While on, `alarm_drones` forbids drones and `one_off_min_p` .30 holds rare choices.
+  **It fights the new Zerg model:** the model's added Zergling odds are overridden by the alarm build exactly in the
+  window where they rise, and its no-drones rule removes the Drone the model keeps as the favourite. Task 40b-2's Z arm
+  should run with the posture as today (to measure) and report the alarm's share of decisions.
+
+**test_inputs #67** (the Zerg's mid-game Hatchery count and placement lines) is unrelated: the inputs are a no-op when
+`spec.rush` is empty, every dev manifest's spec has it empty, and parity is unchanged.
+
+### 6.5 The pull fixes (option `pullfix`)
+
+The cap of 8 enemies holds only from 6:00 (`max_enemy_after_s` 360), and a natural with no town hall counts
+(`natural`: workers from the nearest finished hall). On 8 recorded TvZ pool crises the first pull comes 13-196 s
+earlier; calm frames and the mirrors are unchanged (7 tests). It walks SCVs about 30 tiles to the natural (13 in one
+game); the drills measure the workers lost on the walk.
+
+### 6.6 Verdict and Task 40b-2
+
+The rush inputs are correct (parity 0), safe (no held-out regression) and opt-in (`rushmacro`), but by imitation they
+move the crisis odds only where the pros' own choices move: Zerg, partly; Terran and Protoss, not. The early losses'
+largest learned-side cause in T and P is downstream of the odds (the dice decoder's draws), and in Z the alarm build
+overriding the model.
+
+**Task 40b-2 (proposed, not run):** each arm paired on map and seed with today's build, §5.2's bars unchanged.
+
+1. R1 TvZ, 16 games each: gt1dev, +`pullfix`, +`rushmacro`, +both.
+2. R2 PvZ, 16 each: gp1dev, +`pullfix`, +`rushmacro`.
+3. R3 ZvT, 8 each: gz1dev, +`rushmacro` (posture as today; its alarm share recorded).
+4. G1-G2 on the macro sets for any arm that passes. G3 needs a decision first: `rushmacro` swaps the whole model, so
+   mirror games cannot be identical to today's. Either the mirrors keep the deployed model (a `vs` section), or G3 for
+   it becomes "0 early losses and G2's bars in the mirrors".
+5. R6 Steamhammer last, only after R1-R3.
+
+Next learned candidates, from §6.3-6.4 (each its own task): a decoder that keeps the model's top choice while the
+inputs fire (learned or measured, not scripted), and the Zerg alarm build's removal measure re-checked against the
+rush model.

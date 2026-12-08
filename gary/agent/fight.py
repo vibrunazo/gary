@@ -96,6 +96,7 @@ STIM_TECH, STIM_RESEARCH = 0, 1200   # Stim Packs: its tech id, and frames to re
 STIM_GROUP = 5 * 32                 # px: bio this close to a unit the model picks is stimmed with it
 STIM_HP = 20                        # a marine this hurt isn't stimmed (it costs 10 HP)
 CALM_FRAMES = 24 * 5                 # pulled workers go back to mining after 5 s without a threat
+NATURAL_PX = 12 * 32                 # pull(natural): the player's buildings this near the natural's center are at it
 REPAIR_ORDER = 34
 REPAIRERS = 2
 REPAIR_THREAT = 9 * 32               # zerglings this close to the bunker: repair it
@@ -417,6 +418,13 @@ class PullRule:
                      mining (the fast pools on replayed pros: Gary walked 10 SCVs out to the
                      bunker at the main's exit and lost them all; pros in the same games pulled
                      0-4 and lost none)
+      max_enemy      no pull against more than this much enemy supply (x2), an army, not a few lings
+      max_enemy_after_s  pullfix: that cap only from this game time (s) on (None: always). The cap was set for human
+                     game 1's 9:00 Mutalisks; at 2:30 it stood down against 9+ Zerglings (12 of 20 of the Terran's early
+                     losses, docs/EARLY_DEFENSE_AUDIT.md §4 #3)
+      natural        pullfix: with no finished town hall at the natural, the player's buildings there (a Barracks, a
+                     Supply Depot, a Nexus building) are watched too, the workers pulled from the nearest finished hall:
+                     the Zerglings at the natural's front never called a pull (§4 #3)
 
     In the home defenses Gary pulled where the pros didn't (44 of 239: small threats, about 3
     zerg against 3 of its own) and, where both did, sooner (3.0 s after the takeover, the pros'
@@ -426,8 +434,12 @@ class PullRule:
 
     def __init__(self, g: Gary, ratio: float = 1.0, delay_s: float = 0, per_enemy: int = 2,
                  attacked_only: bool = False, max_share: float | None = None, mineral_line: bool = False,
-                 ground_only: bool = False, max_enemy: int | None = None):
+                 ground_only: bool = False, max_enemy: int | None = None, max_enemy_after_s: float | None = None,
+                 natural: bool = False):
         self.g = g
+        # STOP-GAP (AGENTS.md, Pull): pullfix's two bug fixes, opt-in (Task 40b-1)
+        self.max_enemy_after = None if max_enemy_after_s is None else int(max_enemy_after_s * 24)
+        self.natural = natural
         self.mineral_line = mineral_line
         # options (human game 1, v0.25: SCVs pulled against 4 to 23 zerg, mutalisks among them, 9:07-11:43,
         # until none was left): ground_only: SCVs can't hit flyers, so flyers don't call a pull; max_enemy:
@@ -443,11 +455,20 @@ class PullRule:
         hi = g.hi
         enemy = [u for u in obs["units"] if u["owner"] not in (g.slot, 11) and supply_x2(u["type"]) > 0
                  and not (self.ground_only and u["type"] in FLYERS)]
-        for cc in (u for u in mine if u["type"] in g.race.town_halls and u["completed"]):
-            near = [u for u in enemy if math.dist((u["x"], u["y"]), (cc["x"], cc["y"])) < THREAT_PX]
+        halls = [u for u in mine if u["type"] in g.race.town_halls and u["completed"]]
+        # (where to watch, the points watched, and its mineral line: a finished hall's own; option natural: the
+        # buildings at a natural with none, the workers from the nearest hall)
+        anchors = [(cc, [(cc["x"], cc["y"])], True) for cc in halls]
+        if self.natural and halls:
+            anchors += self.natural_anchor(mine, halls)
+        cap = self.max_enemy if self.max_enemy_after is None or hi.frame >= self.max_enemy_after else None
+        for cc, points, line in anchors:
+            near = [u for u in enemy if any(math.dist((u["x"], u["y"]), p) < THREAT_PX for p in points)]
             if self.attacked_only and not any(u.get("order_target") in {m["tag"] for m in mine} for u in near):
                 near = []
-            if self.mineral_line:
+            if self.mineral_line and not line:
+                near = []
+            elif self.mineral_line:
                 scvs = {m["tag"] for m in mine if m["type"] == g.race.worker}
                 fields = [(r["x"], r["y"]) for r in obs["units"] if r["type"] in MINERALS
                           and math.dist((r["x"], r["y"]), (cc["x"], cc["y"])) < THREAT_PX]
@@ -456,12 +477,12 @@ class PullRule:
             if not near:
                 continue
             ours = sum(supply_x2(u["type"]) for u in mine if u["type"] in g.army_types and u["completed"]
-                       and math.dist((u["x"], u["y"]), (cc["x"], cc["y"])) < THREAT_PX + 4 * 32)
+                       and any(math.dist((u["x"], u["y"]), p) < THREAT_PX + 4 * 32 for p in points))
             g.calm_since = hi.frame
             theirs = sum(supply_x2(u["type"]) for u in near)
             alive = {u["tag"] for u in mine}
             g.pulled &= alive
-            threat = theirs >= 2 and theirs > self.ratio * ours and (self.max_enemy is None or theirs <= self.max_enemy)
+            threat = theirs >= 2 and theirs > self.ratio * ours and (cap is None or theirs <= cap)
             if not threat:
                 self.threat_since = None
             elif self.threat_since is None:
@@ -485,6 +506,20 @@ class PullRule:
             g.motor.start(Intent("UNPULL", sorted(g.pulled), None, {}, "rule:pull"))
             return True
         return False
+
+    def natural_anchor(self, mine: list[dict], halls: list[dict]) -> list[tuple]:
+        """Option natural: (the finished hall nearest the natural, the player's buildings at the natural, False) when
+        the natural has buildings of the player's and no finished town hall; else none."""
+        nat = getattr(self.g, "natural", None)
+        if nat is None:
+            return []
+        c = nat.center
+        if any(math.dist((h["x"], h["y"]), c) < NATURAL_PX for h in halls):
+            return []
+        points = [(u["x"], u["y"]) for u in mine if is_building(u["type"]) and math.dist((u["x"], u["y"]), c) < NATURAL_PX]
+        if not points:
+            return []
+        return [(min(halls, key=lambda h: math.dist((h["x"], h["y"]), c)), points, False)]
 
 
 class LoadRule:

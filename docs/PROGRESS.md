@@ -2412,6 +2412,22 @@ plan and the full log).
     4. seeded Steamhammer last.
 
   No build changed: the 6 manifest hashes and parity are unchanged.
+- **Rush inputs, learned (Task 40b-1, 2026-12-08; 0 games; docs/EARLY_DEFENSE_AUDIT.md §6).** Instead of scripted rush
+  postures, the audit's `RushSignals` became MacroNet inputs (`gary/policy/rush.py`): 10 numbers for what was seen
+  (enemy halls, production, gas), where (a proxy within 30 tiles, static defense within 12) and when (fighters at the
+  door), one fog-faithful calculator in play and in the data, every race, 0 after 10:00. Extracted for all 37,494 macro
+  games (`ingest/rush_dataset.py`; the PvP macro arrays rebuilt), parity with play 0 on 7 player-games; a floating
+  Barracks is no proxy (it was 39% of TvT). T, P and Z retrained with each dev recipe, with and without them:
+  - no held-out regression (every model within 0.002 of its deployed one);
+  - the crisis odds in Gary's 40 early losses move only where the pros' own choices move: Zerg's Zergling odds .20 to
+    .24 (gone when the inputs are zeroed), Terran's top-1 stays the SCV, Protoss already favours Gateway over Nexus;
+  - the pros' Terran and Protoss keep 40-44% workers with enemies at the door; the Zerg turns to fighters (.31 to .52);
+  - the records: gt1dev's dice decoder drew an economy choice over a top-1 fighter 91 times; gz1dev's alarm build
+    decided 114 crisis choices, bypassing the model.
+
+  Opt-in options, in none of the six manifests: `rushmacro` (the rush models) and `pullfix` (the pull's cap of 8 only
+  from 6:00, and a natural with no town hall counted; the first pull 13-196 s earlier on 8 recorded crises). Next: the
+  Task 40b-2 drills (R1-R3 paired on map and seed, then G1-G3 and Steamhammer), after review.
 - **The cross-race scouting upgrade (Task 39b, 2026-12-07; 120 drill games, 24 seeded Steamhammer games;
   docs/SCOUTING_AUDIT.md §4.0-4.6).** At 0 games: the pros' first Comsat under Zergling pressure (bio Terrans keep it:
   by 6:00 in 88 / 81 / 59% for 0-2 / 3-5 / 6+ Zergling orders by 4:00; mech Terrans 8%) and their scouts' last minute at

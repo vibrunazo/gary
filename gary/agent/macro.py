@@ -752,7 +752,17 @@ class LearnedMacro:
         return {"m": me["minerals"], "gas": me["gas"], "supply": f"{me['supply_used']}/{me['supply_max']}",
                 "workers": sum(1 for u in mine if u["type"] == g.race.worker), "bases": sum(1 for u in mine if u["type"] in g.race.town_halls),
                 "army": sum(1 for u in mine if u["type"] in g.army_types), "posture": getattr(g.posture, "build", None),
-                "parked": ", ".join(g.race.names.get(t.unit_type, "?") for t in g.parked) or None}
+                "parked": ", ".join(g.race.names.get(t.unit_type, "?") for t in g.parked) or None,
+                **({"rush": self.rush_seen(obs)} if getattr(self.tracker, "rush", None) is not None else {})}
+
+    def rush_seen(self, obs: dict) -> dict | None:
+        """Option rushmacro: the early rush inputs now (gary/policy/rush.py; nonzero ones by name), None after UNTIL."""
+        from gary.policy.rush import NAMES, UNTIL
+        if obs["frame"] > UNTIL:
+            return None
+        x = self.tracker.rush.copy()
+        x.look(obs["units"], obs["frame"])
+        return {n: round(float(v), 3) for n, v in zip(NAMES, x.features(obs["frame"])) if v}
 
     def _mass_of(self, k: int) -> float:
         """The summed odds at which this one-off is due: a town hall's hatch_mass, if set."""
