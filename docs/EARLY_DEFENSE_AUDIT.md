@@ -652,3 +652,29 @@ The sharpening and re-ask arms are dropped (§7.1-7.2). Each arm is paired on ma
    games), so a `vs` section keeping the deployed model would carve them out by matchup. In the mirrors the door gate
    opened by 5:00 in 0-3 of 8 games a side.
 6. **R6 Steamhammer** last.
+
+## 8. Task 40b-2: the trimmed drills, guardrails and Steamhammer check
+
+### 8.1 Run plan (written before any Task 40b-2 game)
+
+§5.2's bars and §7.4's arms, unchanged; G3 is the approved "0 early losses and G2's bars in the mirrors (8 games
+each)". An early loss is §1's. Every round has its `GARY_RUN_NOTE` and `GARY_RUN_SUCCESS`, plays the ladder maps with
+`--gg 0`, and pairs each arm on map and seed with today's dev build (gt0.60dev `6a096f1b6f97`, gp1dev `71d9cd0a06ff`,
+gz1dev `66f6a096ac6a`). The measures are read from the games' records by `eval/rush_drills.py`.
+
+| Step | Rounds (seeds) | Read |
+|---|---|---|
+| R1 TvZ | gt1dev, +`pullfix`, +`pullfix+rushmacro` vs `gz1dev+told9`; 8 maps × seeds 4004-4005, 10 min | early losses; workers at 6:00 against the T36Da median, **20.5**; SCVs lost on the walk to an empty natural; the `rushmacro`-only arm only if the stack passes |
+| R2 PvZ | gp1dev (the baseline), +`pullfix` vs `gz1dev+told9`; the same seeds | early losses against ≤ half the baseline's and ≤ 3/16 |
+| R3 ZvT | gz1dev, +`rushmacro`, +`rushmacro+noalarm` vs `gt1dev+told4`; 8 maps × seed 4004, 10 min | early losses ≤ 2/8; the alarm's share of the Zerg's decisions; the Terran's realised rush class |
+| G1-G2 | each passing arm and a fresh baseline (the code changed since GT331a/GP331a): TvZ and PvZ vs gz1dev, 8 maps × seeds 4004-4007, 20 min; ZvT: the gz1dev side of 16 of those games (seeds 4004-4005) | G1: alarm starts, and for `pullfix` the extra games with a pull before 8:00, ≤ 1 per 32; G2: 0 early losses, median workers at 8:00 ≥ −2, median second town hall ordered ≤ +20 s, the paired supply score's 90% interval not wholly below 0 |
+| G3 | each passing arm against today's build in TvT, PvP, ZvZ (the arm as side A, today's build as B, the baseline today's against itself); 8 maps × seed 4004, 12 min | G2's bars |
+| R6 | baseline and the best passing (else candidate) arm per race; T and P vs 4PoolHard, 6PoolSpeed, 9PoolHatchSpeedAllIn, OverpoolSpeed; Z vs ProxyBBS, BBS, BunkerNatural, 11Rax; seeds 1-2 each, 20 min | ≤ 3/8 early losses per race; informational |
+
+**Why the T style is `told4`.** The TvZ Terran table has no style named a rax rush; its closest is style 4,
+"two-Barracks marines": 351 of its 811 pro games are §1 `rax_rush` builds (43%), against 7-17% for styles 1-3. Whether
+Gary-T told it plays a rush is read per game (its own items' rush class), and R6's ZvT openings cover the rest.
+
+**What 16 and 8 games resolve.** The early-loss bars are counts, not effects: 16 paired games tell apart only rates
+about 0.35 or more apart. The paired supply score's spread on the macro set is 0.167 (GT331a against GT330b), so the
+smallest effect found four times in five is 0.073 at 32 pairs, 0.104 at 16 and 0.147 at 8.
