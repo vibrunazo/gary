@@ -32,6 +32,10 @@ from gary.policy.attribution import explain_macro
 from gary.policy.macro import ACT_NAMES, MacroModel, MacroTracker
 
 TRAIN, MORPH, BMORPH, BUILD, RESEARCH, UPGRADE, EXPAND = range(7)   # (ACT_NAMES' order)
+# option parkyield: the parked builds that keep their money with the enemy at home (static defense, supply, the first
+# producers of fighters)
+DEFENSIVE_BUILDS = frozenset({"Bunker", "Missile Turret", "Creep Colony", "Sunken Colony", "Spore Colony", "Photon Cannon",
+                              "Shield Battery", "Supply Depot", "Pylon", "Spawning Pool", "Barracks", "Gateway"})
 TOWN_HALLS = {106, 131, 132, 133, 154}
 WALK_AHEAD = 6                  # seconds: a building's worker sets out this much income before the money is there
 MINING = 1.0                    # minerals a second an SCV mines (about)
@@ -108,6 +112,9 @@ class LearnedMacro:
         # money kept, and the larvae go on meanwhile (a decision at a time held every larva: 8 drones at 2:00)
         self.park = park
         self.saved: dict | None = None                      # the parked decision
+        # STOP-GAP (AGENTS.md) option parkyield (#72): with enemy ground fighters at home, a parked build other than a
+        # defensive one (DEFENSIVE_BUILDS) keeps its money from no fighter (its builder still waits at the spot)
+        self.park_yield = False
         self.why_not: str | None = None                     # why plan's last None or WAIT (the records say it)
         # option pace (Gary-Z's): the next look at the model when the pros' next decision would come (the
         # model's timing head), a larva's decisions in bursts (pros spend a hatchery's larvae at once)
@@ -834,7 +841,22 @@ class LearnedMacro:
             return False
         minerals, gas = plan["cost"]
         sm, sg = self._kept_cost(own)
-        return me["minerals"] - g.committed() - sm >= minerals and me["gas"] - sg >= gas
+        return me["minerals"] - g.committed() + self._yielded(goal, obs, mine) - sm >= minerals and me["gas"] - sg >= gas
+
+    def _yielded(self, goal: dict, obs: dict, mine: list[dict]) -> int:
+        """STOP-GAP (AGENTS.md) option parkyield (#72): the parked builds' minerals a fighter may take while enemy ground
+        fighters are at home, all but the defensive builds' (DEFENSIVE_BUILDS). A live ZvZ's Spire parked with its 200
+        minerals while 3 Zerglings killed the Drones: "waits: Zergling needs money" for 30 s. In 72 rush-drill games
+        (ZR40*, ZG40*) a fighter waited so 27 times; T and P units never (their producers' queue, not the larvae)."""
+        g = self.g
+        if not self.park_yield or not g.parked or goal["act"] == BUILD or goal["id"] not in g.army_types:
+            return 0
+        from gary.agent.fight import enemy_fighters, near_home
+        from gary.races import AIR_FIGHTERS
+        if not [e for e in near_home(mine, enemy_fighters(obs, g.slot)) if e["type"] not in AIR_FIGHTERS]:
+            return 0
+        names, costs = g.race.names, g.race.costs
+        return sum(costs[t.unit_type][0] for t in g.parked if names.get(t.unit_type) not in DEFENSIVE_BUILDS)
 
     def _build_queued(self, act: int, uid: int) -> bool:
         """This building is queued already, waiting for what is on its way (one of a kind at a time)."""

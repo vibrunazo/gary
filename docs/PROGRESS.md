@@ -2474,6 +2474,21 @@ plan and the full log).
   inputs into the build's choice, learned), not the pull. The Zerg critics (TvZ, PvZ, ZvZ) were trained again on the
   wider view (`train/value.py` fills the rush inputs; TvZ held-out win AUC pros 0.679, Gary 0.891), so `--gg` reads
   gz1dev again. The gate: every test passes but tests/test_inputs.py (#67's count-timing lines).
+- **The live human games 7-10 (Task 41a, 2026-12-09; 0 games).** Four live games on d0a5c86 against gz0.34dev,
+  gp0.43dev and gt0.60dev (runs/human7_zvx.\* to runs/human10_zvz.\*); their failures are #72.
+  - **Placement notes (game 9, a bug):** a Science Facility whose SCV was lost going to a contested natural. The
+    placement model drew the natural each tick and the contested swap moved it to the main; the two notes shared one
+    key, so each was said again every tick (552 and 558 times in a minute). There was no retry of the build. Each note
+    now has its own key and is said once (gary/agent/executor.py `contested_said`; tests/test_trunk_retry.py).
+  - **Small squads at home (game 10):** under the army model's 4 supply and out of the fight layer's 12-tile watch, 4
+    Zerglings stood 101 s while 3 enemy Zerglings killed the main. Option `homedefend` (STOP-GAP, opt-in) sends them.
+  - **Parking under attack (game 10):** a parked Spire kept its 200 minerals from Zerglings. In the rush drills, builds
+    were parked in 40% of the Zerg's decisions with the door open (453 of 1,129), 36% otherwise; most parked under
+    attack were defensive; a fighter refused for a non-defensive build's money happened 27 times in 72 Zerg games and
+    never for T or P. Option `parkyield` (STOP-GAP, opt-in) lets fighters take that money.
+  - **No Comsat scans in game 9:** no Comsat Station was built (the Comsat due fired at 4:00, but no Academy came
+    before the trunk's at 14:48).
+  - All six manifests unchanged (gt1, gz1, gp1 and the dev builds hash the same).
 - **The cross-race scouting upgrade (Task 39b, 2026-12-07; 120 drill games, 24 seeded Steamhammer games;
   docs/SCOUTING_AUDIT.md §4.0-4.6).** At 0 games: the pros' first Comsat under Zergling pressure (bio Terrans keep it:
   by 6:00 in 88 / 81 / 59% for 0-2 / 3-5 / 6+ Zergling orders by 4:00; mech Terrans 8%) and their scouts' last minute at

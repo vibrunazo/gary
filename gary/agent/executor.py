@@ -1249,6 +1249,13 @@ class Executor:
         LOG.order(g.hi.side, g.hi.frame, f"{name} at {(int(center[0]) // 32, int(center[1]) // 32)}", "avoided",
                   f"{why}: no {name} within {AVOID_TILES} tiles of it for {AVOID_FOR // 24} s", by="executor")
 
+    @property
+    def contested_said(self) -> dict:
+        """The swaps _away_from_contested has said, by building type (each said once until it no longer applies)."""
+        if "_contested_said" not in self.__dict__:
+            self._contested_said = {}
+        return self._contested_said
+
     def note_contested(self, uid: int, where, side: str, why: str) -> None:
         """An avoid_types build's worker lost on its way: that base's side not drawn for them for AVOID_FOR."""
         g = self.g
@@ -1266,9 +1273,12 @@ class Executor:
             return where, side
         f = self.contested.get((self._base_key(where), side))
         if f is None or self.g.hi.frame - f >= AVOID_FOR or (where, side) == ("main", "front"):
+            self.contested_said.pop(uid, None)
             return where, side
-        if self._place_said.get(uid) != "contested":
-            self._place_said[uid] = "contested"
+        # (its own note, once a swap: sharing _place_said with _model_draw's, the two notes took turns and each was
+        # said again every tick, 552 times in a live game's minute while its natural was overrun, #72)
+        if self.contested_said.get(uid) != (where, side):
+            self.contested_said[uid] = (where, side)
             self.g.say(f"places {self.g.race.names.get(uid, uid)} at the main by its front: its worker was lost going "
                        f"to the {where if isinstance(where, str) else 'base'} by its {side}")
         return "main", "front"

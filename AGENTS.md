@@ -438,6 +438,26 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
     PREP_VS_DEN never started, so no Observer came.
   - Replace with a plan belief and tables that run past 10:00 (train/pro_branch.py over later minutes).
   - Measure: with the rule off and the longer belief on, the directive's start after a late Lurker against the pros'.
+- **Small squads defend the base** (option `homedefend`, Task 41a, #72; opt-in, in none of the six manifests;
+  `gary/agent/army_rules.py` HomeDefend, first among the army's turn rules). With enemy ground fighters at home (within
+  12 tiles of a town hall or bunker, `fight.py` near_home), Gary's ground fighters standing out of contact (no enemy
+  fighter within 12 tiles) and in no cluster the army model is asked about attack-move to the nearest of them, every
+  3 s at most, unless the enemy there outweighs them 1.5 to 1; the fight layer takes them over there.
+  - Why scripted: under the army model's MIN_SUP (4 supply) no layer decides for a squad out of the fight layer's
+    12-tile watch. Human game 10 (ZvZ): 4 Zerglings stood at the ramp 101 s while 3 enemy Zerglings 16 tiles away killed
+    every Drone and the main Hatchery. The same dead zone holds for 3 Marines or a Zealot (tests/test_home_defense.py).
+  - Replace with the intent model's DEFEND_BASE asked about armies under MIN_SUP too (`gary/agent/tactical.py` asks
+    only with a ground cluster), or an army model whose data keeps small clusters.
+  - Measure: with the rule off, workers lost to enemy fighters at home while Gary's fighters stand out of contact.
+- **A parked build yields to fighters at home** (option `parkyield`, Task 41a, #72; opt-in, in none of the six
+  manifests; `macro.py` `_yielded`, DEFENSIVE_BUILDS). With enemy ground fighters at home, a fighter's affordability
+  leaves out the minerals of the parked builds other than defensive ones (static defense, supply, the first producers);
+  the builder still waits at its spot, and the build goes on when its money is there.
+  - Why scripted: the macro keeps a parked build's money from every other decision. Human game 10: a Spire parked with
+    200 minerals from 4:19 to 4:51 while "waits: Zergling needs money" and the Drones died. In the rush drills' 72 Zerg
+    games (ZR40\*, ZG40\*) a fighter waited so with a non-defensive build parked at home 27 times; T and P never.
+  - Replace with a macro that weighs a parked build against the moment (the rush inputs into the parking decision).
+  - Measure: with the rule off, fighters refused for a parked non-defensive build's money while the base is attacked.
 - **Older rules, to review** (scripted before 2026-10-20; each needs a full entry when next worked on): Gary-Z's
   alarm (in gz1; off in gz1dev since gz0.34dev, Task 40b-2) and the natural colonies; the v0.16 hunt and base scans; the fight
   layer's other rules (the Zerg roles' retreat when outweighed; RoleAhead's hand rules in contact, gt1's whole fight

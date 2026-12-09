@@ -1079,6 +1079,10 @@ OPTIONS = {
     # flyercheck: the first scouting flyer of the matchup (PvZ: the Corsair) over the enemy's main, then its natural,
     # then back to the army (army_rules.py FlyerCheck)
     "flyercheck": lambda m: m["army"].update(rules=[*m["army"].get("rules", ()), "flyercheck"]),
+    # STOP-GAP (AGENTS.md, #72): fighters standing out of contact in no asked cluster attack the enemy at home
+    "homedefend": lambda m: m["army"].update(rules=[*m["army"].get("rules", ()), "homedefend"]),
+    # STOP-GAP (AGENTS.md, #72): a parked non-defensive build keeps its money from no fighter while the base is attacked
+    "parkyield": lambda m: m["macro"].update(park_yield=True),
     # noanswers (docs/REFOCUS.md Phase 1 step 7a): answers.py off (its goals, vetoes and tech scan), to learn whether the
     # macro model answers mutalisks and lurkers alone once Gary scouts (AGENTS.md "Answers to the enemy's plan"); in
     # gt1dev since gt0.57dev (answers.py retired there; gt1 keeps it until a promotion)
@@ -2029,6 +2033,7 @@ def build_gary(hi, mapinfo, manifest: str | dict, style: int | str | None = None
         g.macro.trunk_hold = m["macro"].get("trunk_hold", False)
         g.macro.nosave = m["macro"].get("nosave", False)
         g.macro.dice_t = m["macro"].get("dice_t", 1.0)
+        g.macro.park_yield = m["macro"].get("park_yield", False)
         if hasattr(g.executor, "scv_saturation"):
             g.executor.scv_saturation = m.get("scv_saturation", True)
         g.executor.train_depth = m.get("train_depth", 1)

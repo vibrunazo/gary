@@ -192,6 +192,68 @@ def test_a_lost_worker_turns_its_side_to_the_main():
         assert not ex.failed_spots
 
 
+def test_a_contested_natural_is_said_once_not_each_tick():
+    """#72 (a live TvZ, its natural overrun): the model drew the natural's front each tick and the swap to the main's
+    front took it back, the two notes taking turns on one key and each said again every tick (552 times in a minute).
+    Now each is said once while it holds; the building's goal still goes to the main's front."""
+    import numpy as np
+    from gary.agent import macro as M
+    from gary.policy import placement as PM
+    with Log() as log:
+        said = []
+        ex = _executor()
+        ex.g.say = said.append
+        ex.g.macro, ex.g.map, ex.g.main, ex.g.natural = None, NS(bases=[]), NS(center=(0, 0)), NS(center=(640, 0))
+        ex.g.hi.observe = lambda: {"frame": ex.g.hi.frame, "me": {"minerals": 0, "gas": 0}, "units": []}
+        p = np.zeros(len(PM.CLASSES), np.float32)
+        p[PM.CLASSES.index(("main", "front"))], p[PM.CLASSES.index(("natural", "front"))] = 0.3, 0.7
+        ex.place_model = NS(odds=lambda X: [p], types=[])
+        ex.place_look = NS(recent=lambda f: [], started=lambda uid, mine: 0)
+        ex._drawn, ex._place_now, ex.place_reads, ex._place_rng = {}, {}, {}, NS(random=lambda: 0.99)
+        saved = PM.newer_bases, PM.base_features, PM.encode
+        PM.newer_bases = lambda *a: []
+        PM.base_features = lambda *a: [[0] * len(PM.BASE_FEATURES)] * 3
+        PM.encode = lambda *a, **k: np.zeros((1, 1), np.float32)
+        try:
+            assert ex.place(ROBO, []) == ("natural", "front")
+            t = NS(unit_type=ROBO, where="natural", data={"side": "front"})
+            ex.g.task = t
+            ex.fail_build(t, "its Probe is gone")                        # (its worker lost on the way: contested)
+            for tick in range(1, 25 * 60):                                 # (a minute of ticks, the plan asked each)
+                ex.g.hi.frame = tick
+                assert ex.place(ROBO, []) == ("main", "front")
+            swaps = [x for x in said if "worker was lost" in x]
+            draws = [x for x in said if "at the natural by its front" in x]
+            assert len(swaps) == 1 and len(draws) == 1, (len(swaps), len(draws))
+            # once the side is no longer avoided the model's own choice again, said no more (it hasn't changed), and a
+            # later swap said once again
+            ex.g.hi.frame = E.AVOID_FOR + 10
+            assert ex.place(ROBO, []) == ("natural", "front")
+            ex.note_contested(ROBO, "natural", "front", "its Probe is gone")
+            for tick in range(E.AVOID_FOR + 11, E.AVOID_FOR + 11 + 24 * 30):
+                ex.g.hi.frame = tick
+                assert ex.place(ROBO, []) == ("main", "front")
+            assert len([x for x in said if "worker was lost" in x]) == 2
+            assert len([x for x in said if "at the natural by its front" in x]) == 1
+        finally:
+            PM.newer_bases, PM.base_features, PM.encode = saved
+    # the main's front failing in turn ("no spot for it"): the macro holds the decision 10 s, not asked each tick
+    m = M.LearnedMacro.__new__(M.LearnedMacro)
+    m.g = NS(hi=NS(side="P", frame=500), race=P, say=lambda s: None)
+    m.tracker, m.failed_until = NS(unnote_decision=lambda *a: None), {}
+    ex.g.macro = m
+    t = NS(unit_type=ROBO, where="main", data={"side": "front", "decision": (1, ROBO)})
+    ex.g.task = t
+    with Log():
+        saved_order = M.LOG.order
+        M.LOG.order = lambda *a, **k: None
+        try:
+            ex.fail_build(t, "no spot for it")
+        finally:
+            M.LOG.order = saved_order
+    assert m.failed_until == {(1, ROBO): 500 + 24 * 10} and ex.g.task is None
+
+
 def test_the_option_wires_the_goal_buildings():
     g = NS(hi=NS(side="P", frame=0), race=P, executor=NS(avoid_types=frozenset()))
     t = T.Trunk.__new__(T.Trunk)

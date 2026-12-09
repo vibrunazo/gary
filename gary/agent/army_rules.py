@@ -22,6 +22,10 @@ kind (a Terran could raid with wraiths, press with tanks, post a floating buildi
           it dies, gets away (LORD_LOST) or LORD_FOR is up. A pro Terran kills an exposed overlord with one or
           two marines (a supply block for the Zerg); Gary-T's marines shot one a few times and wandered off
           with their group (the user, after human game 4)
+  homedefend  STOP-GAP (AGENTS.md): enemy ground fighters at Gary's base (fight.py near_home) and ground fighters of
+          Gary's standing out of contact in no asked cluster (under the army model's MIN_SUP): they attack-move to the
+          nearest of them, unless outweighed HOME_DEFEND_RATIO to 1; then the fight layer takes them over. Below
+          MIN_SUP no layer decides for them, and out of the fight layer's watch they stood while Drones died (#72)
 
 Each records its decisions (gary/decision_log.py) and works with Gary's hands: posts and the raid by their
 own selections and minimap orders, the cluster rules by an army order to the motor.
@@ -104,6 +108,12 @@ LORD_FOR = 25 * 24
 LORD_LOST = 16 * 32                       # the overlord this far from its hunters: let go
 LORD_AGAIN = 5 * 24                       # the next hunt after one ends
 LORD_BUNKER = 40                          # a marine this near a bunker is in it (or about to be)
+HOME_DEFEND_RATIO = 1.5                   # homedefend: not when the enemy at home outweighs Gary's fighters this much
+HOME_DEFEND_CONTACT = 12 * 32             # ...a fighter this near an enemy fighter is the fight layer's already
+HOME_DEFEND_AGAIN = 3 * 24                # ...another send after this long
+STANDING = (2, 3, 107)                    # the orders of a unit standing (guard, player guard, nothing)
+# what flies besides the fighting flyers: Science Vessel, Dropship, Overlord, Queen, Shuttle, Observer
+FLYING_OTHER = frozenset({9, 11, 42, 45, 69, 84})
 
 
 def mid_of(units: list[dict]) -> tuple[float, float]:
@@ -311,6 +321,58 @@ class Posts:
         g.say(f"overlord to the enemy main's edge {edge}")
         LOG.decision(g.hi.side, "army", f, "main post", inputs={"at": list(edge)}, by="rule: postsmain")
         return "army:posts"
+
+
+class HomeDefend:
+    """STOP-GAP (AGENTS.md, option homedefend; #72): enemy ground fighters at Gary's base, and Gary's ground fighters
+    standing out of contact in no asked cluster attack-move to the nearest of them (the learned fight layer takes them
+    over there). A live ZvZ (#72): 4 Zerglings at the ramp, 3 of the enemy's in the main's mineral line 16 tiles away;
+    under MIN_SUP the army model is never asked about them, out of the fight layer's 12-tile watch it has nothing to
+    decide, and they stood 2 minutes while every Drone died. Its replacement: the intent model's DEFEND_BASE asked
+    about armies under MIN_SUP too (gary/agent/tactical.py asks only with a ground cluster)."""
+
+    def __init__(self, g: Gary, memory: EnemyMemory | None = None):
+        self.g = g
+        self.after = 0
+
+    def step(self, obs: dict, mine: list[dict], done: list[dict]) -> str | None:
+        g, hi = self.g, self.g.hi
+        if hi.frame < self.after:
+            return None
+        from gary.agent.fight import enemy_fighters, near_home
+        from gary.races import AIR_FIGHTERS
+        flying = AIR_FIGHTERS | FLYING_OTHER
+        home = [e for e in near_home(mine, enemy_fighters(obs, g.slot)) if e["type"] not in flying]
+        if not home:
+            return None
+        army_obj = g.army
+        types = getattr(army_obj, "types", None) or g.army_types
+        ground = [u for u in done if u["type"] in types and u["type"] not in flying and u["type"] != 30]
+        if not ground:
+            return None
+        asked = {u["tag"] for c in army_obj._clusters(ground) for u in c} if hasattr(army_obj, "_clusters") else set()
+        foes = enemy_fighters(obs, g.slot)
+        free = [u for u in ground if u["tag"] not in asked and u["order"] in STANDING
+                and not any(math.dist((u["x"], u["y"]), (e["x"], e["y"])) < HOME_DEFEND_CONTACT for e in foes)]
+        if not free:
+            return None
+        theirs = sum(supply_x2(e["type"]) for e in home)
+        there = [u for u in ground if u not in free
+                 and any(math.dist((u["x"], u["y"]), (e["x"], e["y"])) < HOME_DEFEND_CONTACT for e in home)]
+        ours = sum(supply_x2(u["type"]) for u in free + there)
+        self.after = hi.frame + HOME_DEFEND_AGAIN
+        if theirs > HOME_DEFEND_RATIO * ours:
+            return None
+        mid = mid_of(free)
+        e = min(home, key=lambda e: math.dist((e["x"], e["y"]), mid))
+        x, y = int(e["x"]), int(e["y"])
+        tags = [u["tag"] for u in free]
+        LOG.decision(hi.side, "army", hi.frame, f"attack to ({x // 32},{y // 32})",
+                     inputs={"units": len(free), "ours": ours / 2, "theirs": theirs / 2},
+                     by="rule: homedefend, enemy fighters at home and fighters standing in no asked cluster", then="sent")
+        g.motor.start(Intent("ARMY_ATTACK", tags, (x, y), {"tags": tags, "x": x, "y": y, "attack": True, "p": 1.0,
+                                                            "fight": 0.0, "done": [], "boxes": 0}, "army"))
+        return "army:homedefend"
 
 
 class FlyerCheck:

@@ -493,6 +493,8 @@ minutes, the Corsair count, the army it keeps); the Terran's gas in the live gam
 - [#26](https://github.com/vibrunazo/gary/issues/26) Strategy layer: pick among proven builds and follow the timeline
   (and rebuild the selector's table from league games)
 - [#37](https://github.com/vibrunazo/gary/issues/37) Human game 4's failure list
+- [#72](https://github.com/vibrunazo/gary/issues/72) Live human games 7-10's failure list (the contested-site notes fixed;
+  options `homedefend` and `parkyield` opt-in, Task 41a; the scouts' survival and the Comsat open)
 - [#43](https://github.com/vibrunazo/gary/issues/43) Scattered fighters back into the main group
 - [#38](https://github.com/vibrunazo/gary/issues/38) Map mechanics on the current ladder maps: neutral units and per-map priors
 - [#16](https://github.com/vibrunazo/gary/issues/16) Learn building placement and scouting from replays (a building's base

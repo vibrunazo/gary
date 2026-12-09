@@ -168,11 +168,13 @@ class LearnedArmy:
         self.g = g
         # option rules (gary/agent/army_rules.py, from Gary-Z's army): posts, raid and lords every turn, before the clusters;
         # join, sweep and press at a cluster's turn, before the model
-        from gary.agent.army_rules import ClusterRules, EnemyMemory, FlyerCheck, LordHunt, Posts, Raid
+        from gary.agent.army_rules import ClusterRules, EnemyMemory, FlyerCheck, HomeDefend, LordHunt, Posts, Raid
         self.memory = EnemyMemory(g) if rules else None
         from gary.agent.calm import Calm
-        turn = {"posts": Posts, "raid": Raid, "lords": LordHunt, "calm": Calm, "intent": _tactical, "flyercheck": FlyerCheck}
-        self.turn_rules = [turn[r](g, self.memory) for r in rules if r in turn]
+        turn = {"posts": Posts, "raid": Raid, "lords": LordHunt, "calm": Calm, "intent": _tactical, "flyercheck": FlyerCheck,
+                "homedefend": HomeDefend}
+        # (homedefend first: the calm layer's posts and the intent's gathering wait while the base is attacked)
+        self.turn_rules = [turn[r](g, self.memory) for r in sorted(rules, key=lambda r: r != "homedefend") if r in turn]
         self.cluster_rules = ClusterRules(g, self.memory, "join" in rules, "sweep" in rules, "press" in rules,
                                           lambda x, y: self.tracker.cell(x, y), cell_dist) \
             if any(r in rules for r in ("join", "sweep", "press")) else None
