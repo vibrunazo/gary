@@ -107,12 +107,15 @@ def pro_samples(args: tuple) -> tuple[np.ndarray, np.ndarray, str]:
     ts = np.arange(0, len(d["frames"]), STRIDE_S)
     if len(ts) < 6:
         return empty
-    return view_rows(d, i, spec, race, matchup, ts).astype(np.float16), np.full(len(ts), float(won), np.float32), sha1
+    from train.macro import rush_rows
+    rush = rush_rows(path, i, ts, len(spec.rush)) if spec.rush else None     # (the game's file; none: 0, as the macro's)
+    return view_rows(d, i, spec, race, matchup, ts, rush).astype(np.float16), np.full(len(ts), float(won), np.float32), sha1
 
 
-def view_rows(d, i: int, spec, race: str, matchup: str, ts: np.ndarray) -> np.ndarray:
+def view_rows(d, i: int, spec, race: str, matchup: str, ts: np.ndarray, rush: np.ndarray | None = None) -> np.ndarray:
     """The critic's view (gary/policy/value.py) of player i of a game's arrays (ingest/macro_dataset.py: a row a
-    second) at the rows ts."""
+    second) at the rows ts. rush: (len(ts), len(spec.rush)), the early rush inputs where the spec has them (train/macro.py
+    rush_rows for a pro game, league_rush for Gary's; None: 0)."""
     from gary.races import enemy_of
     enemy = enemy_of(matchup, race).race
     from gary.policy.belief import WORKERS, features_series
@@ -120,7 +123,7 @@ def view_rows(d, i: int, spec, race: str, matchup: str, ts: np.ndarray) -> np.nd
     from train.macro import encode_rows
     frames = d["frames"]
     seen = d["seen"][:, i].astype(np.float32)
-    x = no_style(spec, encode_rows(d, i, spec, ts)[0])
+    x = no_style(spec, encode_rows(d, i, spec, ts, rush=rush)[0])
     # the extras (each row of the arrays is a second)
     b = features_series(d["seen"][:, i], d["units"][:, i, :, 0], d["eco"][:, i], frames, enemy, race)[ts]
     own = army_supply(d["units"][:, i, :, 1].astype(np.float32), race)
@@ -203,10 +206,32 @@ def league_game(args: tuple) -> dict:
         return out
     if (race != a_race) or nth == 1:                  # (the round's result is side A's)
         result = {"won": "lost", "lost": "won"}.get(result, result)
-    return {"game": game, "x": view_rows(d, d["slots"].index(slot), FeatureSpec(**spec_d), race, matchup, ts)
+    spec = FeatureSpec(**spec_d)
+    rush = league_rush(replay, slot, d["frames"][ts]) if spec.rush else None
+    if spec.rush and rush is None:
+        return out
+    return {"game": game, "x": view_rows(d, d["slots"].index(slot), spec, race, matchup, ts, rush)
             .astype(np.float16), "frames": d["frames"][ts].tolist(), "events": deaths(lines, slot),
             "result": result if result in ("won", "lost") else "time",
             "opp": next((p["name"].split()[-1] for p in header["players"] if p["slot"] != slot), "?")}
+
+
+def league_rush(replay, slot: int, frames: np.ndarray) -> np.ndarray | None:
+    """(len(frames), K): the early rush inputs of the player in slot at the frames, the replay re-played to the last
+    frame under gary/policy/rush.py's UNTIL (0 after), by ingest/rush_dataset.py's calculator (the pros' files' and
+    play's); None: the replay doesn't open."""
+    from gary.env import Game
+    from ingest.rush_dataset import signals_for
+    try:
+        g = Game.scenario(str(Path(replay).resolve()))
+    except Exception:  # noqa: BLE001 - one bad replay must not stop the batch
+        return None
+    try:
+        return signals_for(g, [slot], np.asarray(frames))[:, 0]
+    except Exception:  # noqa: BLE001
+        return None
+    finally:
+        g.close()
 
 
 def gary_targets(g: dict) -> tuple[np.ndarray, np.ndarray, np.ndarray]:

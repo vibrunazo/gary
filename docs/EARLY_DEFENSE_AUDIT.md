@@ -678,3 +678,148 @@ Gary-T told it plays a rush is read per game (its own items' rush class), and R6
 **What 16 and 8 games resolve.** The early-loss bars are counts, not effects: 16 paired games tell apart only rates
 about 0.35 or more apart. The paired supply score's spread on the macro set is 0.167 (GT331a against GT330b), so the
 smallest effect found four times in five is 0.073 at 32 pairs, 0.104 at 16 and 0.147 at 8.
+
+**R2's Zerg is `told27`, not `told9`.** Style ids are per matchup: the PvZ Zerg table has no style 9, and both R2
+rounds stopped at once ("no style 9 for Z in PvZ"). They were played again with style 27, "pool first, 3 hatcheries,
+zergling pressure", the PvZ table's counterpart of TvZ's 9. Told so, the Zerg played zergling pressure in 9 of 16
+games (§1 classes: ling_flood 5, pool_9 3, pool_4 1; macro 7), so R2 is a weaker drill than R1 (16 of 16).
+
+### 8.2 Scorecard
+
+Rounds: R1 TR40a-c, R2 PR40a-b, R3 ZR40a-c, G1-G2 ZG40a-c, G3 ZM40a-c, an informational ZvP check ZP40a-b, R6
+`runs/bench/R6_*`. Read with `eval/rush_drills.py` (paired on map and seed) and `eval/paired.py --grade supply`.
+
+| Race | Arm | R (bar) | G1 alarm starts (≤ 1 per 32) | G2 (0 early; workers 8:00 ≥ −2; hall ≤ +20 s; supply) | G3 mirror (8) | R6 (≤ 3/8, informational) | Verdict |
+|---|---|---|---|---|---|---|---|
+| T | gt1dev (baseline) | R1 5/16 early ✗; workers 6:00 24 ✓ | n/a | n/a | n/a | 8/8 | — |
+| T | +`pullfix` | R1 5/16 ✗ (the same 5); workers 6:00 23 ✓ | not run | not run | not run | 8/8 (the same 8) | opt-in |
+| T | +`pullfix+rushmacro` | R1 6/16 ✗ (2 new, 1 saved); workers 6:00 23 ✓ | not run | not run | not run | 8/8 (the same 8) | opt-in |
+| T | +`rushmacro` alone | not run: the stack failed (§7.4) | | | | | opt-in |
+| P | gp1dev (baseline) | R2 1/16 (✓ ≤ 3/16) | n/a | n/a | n/a | 7/8 | — |
+| P | +`pullfix` | R2 1/16 ✗: the bar is ≤ half the baseline's, 0 | not run | not run | not run | 8/8 (1 more) | opt-in |
+| Z | gz1dev (baseline) | R3 1/8 (✓ ≤ 2/8) | 22 starts in 8 of 16 games | — | — | 5/8 | — |
+| Z | +`rushmacro` | R3 0/8 ✓ | **26 starts in 10 of 16 ✗** | 0 early; workers +3; hall +3.1 s; +0.016 [−0.109, +0.156] ✓ | 0/8; workers −1; hall +9.3 s; −0.062 [−0.219, +0.094] ✓ | 4/8 (2 saved, 1 more) | opt-in (G1) |
+| Z | +`rushmacro+noalarm` | R3 0/8 ✓ | **0** ✓ | 0 early; workers +3; hall +3.1 s; +0.062 [−0.062, +0.188] ✓ | 0/8; workers 0; hall +9.3 s; −0.062 [−0.219, +0.094] ✓ | 5/8 (1 saved, 1 more) | **folded** (gz0.34dev) |
+
+The G2 and G3 numbers are the arm's paired median differences against the round's baseline (workers at 8:00, second town
+hall ordered) and the paired supply score's 90% interval. G1 counts the posture's alarm starts to 12:00, the §5.2 bar (≤
+1 per 32 macro games, so 0 in 16).
+
+### 8.3 R1 TvZ: why the Terran dies, and what `pullfix` costs
+
+| Arm | early losses | workers 6:00 / 8:00 (median) | games with a pull | workers lost by 8:00 | pulled and lost | lost on the walk |
+|---|---|---|---|---|---|---|
+| gt1dev | 5/16 | 24 / 27.5 | 9 | 163 | 121 | 14 |
+| +`pullfix` | 5/16 | 23 / 25.5 | 11 | 209 | 174 | 84 |
+| +`pullfix+rushmacro` | 6/16 | 23 / 23 | 12 | 197 | 175 | 90 |
+
+"Lost on the walk": a pulled SCV killed more than 10 tiles from every finished town hall of its own (the worker deaths
+are counted by replaying each game to 8:00; the records' deaths are fighters only).
+
+- **The baseline's 5 losses** (Fighting Spirit 4004 and 4005, KnockOut 4004, Octagon 4004, Odyssey-RE 4005): the
+  Zerglings reached the door at 2:51-3:30 (4 of 5; the ling flood at 5:05) with an army of 0-2 supply there; in those 4
+  the Terran had ordered its second Command Center at 2:51-3:07, a fast expand meeting the told9 Zerg's pool-first
+  timing. The pulls came in all 5 (3-23 each, against at most 4-8 Zerglings) and lost 97 SCVs, then the mineral line
+  went (collapse at 4:46-7:25). The pull is not what fails: there is no army at the door to pull with.
+- **`pullfix` makes those same 5 games worse and saves none.** Its first fix lifts the 8-Zergling cap before 6:00: 47 of
+  its 124 pulls before 6:00 were against 9-16 Zerglings (the baseline's 0 of 44), with `per_enemy` 3 that is the whole
+  mineral line, against a pack an army of 0-2 supply could not hold. Its second fix (the natural's buildings watched)
+  walks SCVs from the main to a natural with no finished hall: 84 lost on that walk (14 without it). The shared losses
+  collapsed earlier with it: Fighting Spirit 4004 3:35 against 4:54, 4005 5:58 against 7:25, KnockOut 4:10 against 6:20,
+  Octagon 4:04 against 4:46, Odyssey-RE 5:23 against 5:29. Two games it pulled in that had no pull before (Colorless
+  Fate 4005, Octagon 4005) cost 5 and 9 workers by 8:00 and won nothing.
+- **`rushmacro` on top** changes the build in the drill (paired: 2 more lost, Attitude 4005 and Odyssey-RE 4004; 1
+  saved, Odyssey-RE 4005; workers at 8:00 −1 median), not its answer to the door: in its 6 losses the door was at
+  2:51-4:19 with an army of 0-7 supply.
+
+### 8.4 R2 PvZ
+
+The baseline lost 1 of 16 already (Radeon 4004, a ling flood: the first Zergling at the natural at 3:44, the army 0.5 by
+the macro's count, the workers collapsing at 7:03). `pullfix` lost the same game (collapse at 7:51; 33 pulls, 15 Probes
+lost on the walk against 3) and saved Backrooms 4004 from elimination (lost at 9:34 without it; the paired result better
+1, worse 0). Its 25 pulls before 6:00 had 2 over the 8-Zergling cap. With 1 early loss to begin with, the bar (half the
+baseline's) asks for 0: failed. Workers at 6:00 and 8:00 paired medians 0.
+
+### 8.5 R3 ZvT and the Zerg guardrails
+
+| Round | early losses | workers 6:00 / 8:00 | second hall | alarm starts (games) | alarm share of decisions to 10:00 |
+|---|---|---|---|---|---|
+| ZR40a gz1dev | 1/8 | 21.5 / 23.5 | 94 s | 10 | .026 |
+| ZR40b +`rushmacro` | 0/8 | 18 / 23 | 100.5 s | 7 | .006 |
+| ZR40c +`rushmacro+noalarm` | 0/8 | 18 / 25 | 100.5 s | 0 | 0 |
+
+- The told4 Terran played a §1 rax rush in only 2-3 of 8 games (the baseline's: macro 5, rax rush 2, bunker rush 1), so
+  R3 is thin; the baseline passes it too. Its one loss: KnockOut 4004, a rax rush at the door at 4:13, the Drones down
+  to 5 at 8:00.
+- **G1 is what separates the two arms.** In the 16 ZvT macro games (ZG40a-c: gt1dev vs the arm, 8 maps × seeds
+  4004-4005, 20 min) gz1dev's posture started its alarm 22 times in 8 games (first at 5:50-11:03), `rushmacro` 26 times
+  in 10 games; the Terran played macro in all 16 by §1. `noalarm` has none by construction.
+- **The 5:00-9:00 Marine push window with `noalarm`** (G2's check; medians over the 16 paired games, ZG40a / ZG40c):
+  Drones 13% / 15% of macro decisions, Drones at 9:00 25.5 / 29, army at 9:00 20.5 / 16.5, bases 3 / 4, Zerg units lost
+  10 / 11.5, Terran units killed 6 / 3.5. No game lost (the baseline lost Radeon 4004 at 15:02). The Zerg droned harder
+  and held: a smaller army at 9:00 bought no more losses in these 16, and the supply score over the whole game is +0.062
+  [−0.062, +0.188]. ZG40b and ZG40c are the same game in 12 of 16 pairs: the posture's alarm, where it fired in a macro
+  game, moved few decisions.
+- **G3, ZvZ** (ZM40a-c: the arm against gz1dev, 8 maps × seed 4004, 12 min): 0 early losses in every round; the alarm
+  started twice in the baseline and in `rushmacro`, never in `noalarm`.
+
+**ZvP, informational (no bar; the fold changes it too).** ZP40a-b: gp1dev against gz1dev and against
+`+rushmacro+noalarm`, 8 maps × seed 4004, 12 min. Early losses 1 (Fighting Spirit, a collapse at 7:55) against 0; Drones
+at 8:00 +4 and at 6:00 +2 (paired medians); the second Hatchery +1.3 s; the alarm 24 starts in 6 of 8 games against 0.
+The supply score at 12:00 is −0.062 [−0.125, +0.000]: its interval touches 0 from below, with a small spread (0.116).
+Nothing failed, but it is the one read leaning against the fold: a 16-game ZvP macro round is the next check (TODO).
+
+### 8.6 R6: Steamhammer, pinned openings
+
+Pinned openings, seeded: game k (1-8) is map k of §6's list and seed k, the openings two games each in the order given
+(T and P: 4PoolHard k1-2, 6PoolSpeed k3-4, 9PoolHatchSpeedAllIn k5-6, OverpoolSpeed k7-8; Z: ProxyBBS, BBS,
+BunkerNatural, 11Rax). Paired on map, seed and opening; the bot's `read/` empty in every game. Steamhammer exits with
+the same heap-error code after every game, as in B001-B003; no game ended early because of it. Informational, not a bar.
+
+| Race | Build | early losses (≤ 3/8) | lost / time / won | paired with the baseline |
+|---|---|---|---|---|
+| T | gt1dev | 8/8 | 8 / 0 / 0 | |
+| T | +`pullfix` | 8/8 | 8 / 0 / 0 | the same 8 |
+| T | +`pullfix+rushmacro` | 8/8 | 8 / 0 / 0 | the same 8 |
+| P | gp1dev | 7/8 | 8 / 0 / 0 | |
+| P | +`pullfix` | 8/8 | 8 / 0 / 0 | 1 more (Attitude 6PoolSpeed: lost at 5:45, 19:25 without) |
+| Z | gz1dev | 5/8 | 7 / 0 / 1 | |
+| Z | +`rushmacro` | 4/8 | 7 / 1 / 0 | 2 saved (Backrooms BunkerNatural, KnockOut ProxyBBS), 1 more (Octagon 11Rax) |
+| Z | +`rushmacro+noalarm` | 5/8 | 7 / 1 / 0 | 1 saved (KnockOut ProxyBBS), 1 more (Octagon 11Rax) |
+
+- **T and P: the pinned Zergling openings beat them early (T 8 of 8, P 7 of 8), with or without `pullfix`.** The door
+  was at 2:20-3:01 (the Protoss's 2:27-4:06) with an army of 0.5-3.5; gt1dev pulled 1-30 times a game and collapsed at
+  3:32-5:27; `pullfix` pulled sooner (its first pull 14-58 s earlier in 7 of 8) and more (13-42 a game) and collapsed
+  from 51 s earlier to 31 s later, 4 of 8 earlier. The stack moved nothing either. gp1dev lasted to 19:25 against one
+  6PoolSpeed; `pullfix` lost that game at 5:45.
+- **Z: the alarm does work against the Bunker rush.** Backrooms BunkerNatural: the baseline collapsed at 5:18 (no
+  alarm), `rushmacro` started the alarm twice and held to 9:46, `rushmacro+noalarm` collapsed at 3:47. Octagon 11Rax was
+  lost early with both arms (collapse 7:44 and 7:41; the baseline lost at 14:24). The baseline's one win (Colorless
+  Fate, where the bot played macro) was a timeout with both arms.
+- These 8-game reads can't separate the builds (a 3-game difference is noise at this size, §8.1); they say the same as
+  B002-B003: the answer to a 4-9 pool is not in the pull or the rush inputs, it is in the build before the door.
+
+### 8.7 What changed
+
+- **Folded: `rushmacro+noalarm` into gz1dev, gz0.34dev** (`66f6a096ac6a` → `60489c0b927f`). It passed R3, G1, G2 and G3.
+  gt1, gz1, gp1, gt1dev and gp1dev are unchanged (`235ebda44659`, `316ed2aef1fd`, `3f9473126857`, `6a096f1b6f97`,
+  `71d9cd0a06ff`). Gary-Z's alarm (`zerg_posture.py`) is now off in gz1dev and stays in gz1.
+- **The Zerg critics, trained again** (`train.value --race Z`, TvZ, PvZ and ZvZ, on the same league rounds as their
+  predecessors): gz1dev's view grew by the 10 rush inputs (450 + 10 extras), so the old critics (451) no longer read it
+  and `--gg` would never have resigned a gz1dev game. `train/value.py` now fills those inputs, from the pros' rush files
+  and, for Gary's games, from the replay re-played to 10:00 by the same calculator. Held-out win AUC: TvZ pros 0.679 and
+  Gary 0.891 (the earlier TvZ critic 0.68 and 0.88-0.90), PvZ 0.659 and 0.937, ZvZ 0.676 and 0.897. gz1's view (431) had
+  no matching critic before and has none now.
+- **The test gate:** every test passes but tests/test_inputs.py, on #67's count-timing lines (the Terran critic's SCV
+  counts, 3 Zerg buildings paired). The fold had added one line, the Zerg critic's extras: the test read the rush inputs
+  as the extras. It now skips them; their parity with play is Task 40b-1's (§6).
+- **Opt-in, and why:**
+  - `pullfix` (T and P) fails R1 (5/16, the same 5 as gt1dev) and R2 (1/16, the baseline's 1). Its lifted cap sends the
+    mineral line against 9-16 Zerglings with no army to pull beside, and its natural anchor loses SCVs on the walk (T:
+    84 against 14; P: 17 against 4).
+  - `rushmacro` for the Terran: the stack failed R1 (6/16), so its ablation wasn't run (§7.4).
+  - `rushmacro` alone for the Zerg: it fails G1, with 26 alarm starts in 10 of 16 macro games.
+- **What the drills say next:** no Terran or Protoss arm moved an early loss. gt1dev orders its second Command Center at
+  about 2:51 and meets a 9-pool's Zerglings at 2:51-3:30 with an army of 0-2 supply, and every pinned Steamhammer pool
+  was an early loss for gt1dev (8 of 8, all eliminated by 6:47) and 7 of 8 for gp1dev. The fix is the opening read
+  before the door (§4's `RushSignals` into the build's choice, learned), not the pull.

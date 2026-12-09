@@ -511,3 +511,26 @@ alive fall fast, so these are small):
   and k6 built no Stargate. No Probe route was needed (Colorless Fate's k6 went into 4PoolHard).
 - B002's blind spots (§6.3) stand: these builds change scouting, not the answers to early pressure.
 
+## 9. R6: Task 40b-2's pinned openings (2026-12-08; 64 games; up to 20 min)
+
+A secondary, informational read for Task 40b-2 (docs/EARLY_DEFENSE_AUDIT.md §8.6), not a gate: nothing was trained or
+tuned on these games. Steamhammer's opening was pinned (`--bot-opening`): game k (1-8) is map k of §6's list and seed k,
+the openings two games each (Gary T and P: 4PoolHard, 6PoolSpeed, 9PoolHatchSpeedAllIn, OverpoolSpeed; Gary Z: ProxyBBS,
+BBS, BunkerNatural, 11Rax). Three lanes with fresh bot folders, `read/` empty in every game; paired on map, seed and
+opening with the dev build of the day (gt0.60dev, gp0.43dev, gz0.33dev).
+
+| Race | Build | early losses (bar ≤ 3/8) | lost / time / won | paired with the baseline |
+|---|---|---|---|---|
+| T | gt1dev | 8/8 | 8 / 0 / 0 | |
+| T | +`pullfix` | 8/8 | 8 / 0 / 0 | the same 8 |
+| T | +`pullfix+rushmacro` | 8/8 | 8 / 0 / 0 | the same 8 |
+| P | gp1dev | 7/8 | 8 / 0 / 0 | |
+| P | +`pullfix` | 8/8 | 8 / 0 / 0 | 1 more (Attitude 6PoolSpeed) |
+| Z | gz1dev | 5/8 | 7 / 0 / 1 | |
+| Z | +`rushmacro` | 4/8 | 7 / 1 / 0 | 2 saved, 1 more |
+| Z | +`rushmacro+noalarm` (gz0.34dev since) | 5/8 | 7 / 1 / 0 | 1 saved, 1 more |
+
+- Every pinned pool beat the Terran early, and 7 of 8 beat the Protoss, with or without the pull fix: the door came at
+  2:20-4:06 with an army of 0.5-3.5 supply. The answer is in the build before the door, not the pull.
+- Gary-Z's alarm held the BunkerNatural game that the arm without it lost at 3:47; the folded gz0.34dev (no alarm)
+  passed its self-play bars, and this 8-game read can't separate the builds (a 3-game difference is noise here).

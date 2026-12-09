@@ -208,7 +208,7 @@ def test_trunkgoals_makes_mech_goals_for_a_zerg_only():
     z = manifest_of("gz1dev+trunk+trunkgoals")["trunk"]["modes"]
     assert z.get("PREP_VS_MECH") == "goals" and z.get("PREP_VS_DEN") == "goals", z
     assert "PREP_VS_MECH" not in manifest_of("gp1dev")["trunk"]["modes"]          # (gp1dev's carries trunkgoals)
-    assert manifest_of("gz1dev")["trunk"]["modes"] == z and manifest_of("gz1dev")["version"] == "gz0.33dev"   # (§8.6)
+    assert manifest_of("gz1dev")["trunk"]["modes"] == z and int(manifest_of("gz1dev")["version"][4:-3]) >= 33   # (§8.6)
     assert manifest_of("gz1").get("trunk") is None
 
 

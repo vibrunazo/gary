@@ -19,7 +19,7 @@ learned Zerg opponent (Gary-Z), a humanlikeness classifier as the anchor the lea
 on, the league itself, and RL on paired branches (a moment saved and played twice, both bots live).
 Where it stands (2026-11-23): one Gary for every race (the refactor, 2026-10-20), playing Terran as `gt1`
 (gt0.22), Zerg as `gz1` (gz0.15) and Protoss as `gp1` (gp0.16, crude); learning is trained and judged in `gt1dev`
-(gt0.60dev since 2026-12-07: the tactical intent layer, the TvZ trunk, the live human games' fixes and Task 39b's Comsat due folded in), `gp1dev` (gp0.43dev since 2026-12-07, with the PvZ trunk's goals, the same fixes and Task 39b's routed scout and Corsair main check) and `gz1dev` (gz0.33dev since 2026-12-06 with the ZvT trunk's `PREP_VS_MECH` goals; gz0.32dev: one macro model per race now in both, with every matchup's styles, each matchup's fights by its own pros' role
+(gt0.60dev since 2026-12-07: the tactical intent layer, the TvZ trunk, the live human games' fixes and Task 39b's Comsat due folded in), `gp1dev` (gp0.43dev since 2026-12-07, with the PvZ trunk's goals, the same fixes and Task 39b's routed scout and Corsair main check) and `gz1dev` (gz0.34dev since 2026-12-08: the rush-input macro models with Gary-Z's alarm off, Task 40b-2; gz0.33dev: the ZvT trunk's `PREP_VS_MECH` goals; gz0.32dev: one macro model per race now in both, with every matchup's styles, each matchup's fights by its own pros' role
 model, the Zerg's reading its own decision history), which run without the stop-gaps over the layers being learned (AGENTS.md), and gt1dev against
 gz1dev is the TvZ self-play pairing, balanced (each side wins or leads in 38% of 96 games). The one RL run
 that held, on the Terran's fight roles (rl1), was in gt1dev from gt0.6dev to gt0.35dev: gt0.36dev replaced it with
@@ -2450,6 +2450,30 @@ plan and the full log).
   Task 40b-2, trimmed: R1 TvZ gt1dev, +`pullfix`, +`pullfix+rushmacro`; R2 PvZ gp1dev, +`pullfix`; R3 ZvT gz1dev,
   +`rushmacro`, +`rushmacro+noalarm` (that arm must also pass G2 on the ZvT macro round). G3 recommended as "0 early
   losses and G2's bars in the mirrors", not identical records.
+- **The rush drills (Task 40b-2, 2026-12-08; 192 self-play games, 64 pinned Steamhammer games; docs/EARLY_DEFENSE_AUDIT.md
+  §8).** Bars written before the games (§5.2, §7.4, §8.1), each arm paired on map and seed with the dev build:
+  - **R1 TvZ** (vs `gz1dev+told9`, 16 games): gt1dev 5/16 early losses, +`pullfix` 5/16 (the same 5),
+    +`pullfix+rushmacro` 6/16; the bar ≤ 3/16 fails, so the `rushmacro`-only ablation wasn't run. Workers at 6:00 pass
+    (24 and 23 against the pros' 20.5). gt1dev orders its second Command Center at about 2:51 and meets the Zerglings
+    with 0-2 supply of army; `pullfix` lifts the cap of 8 into 9-16 Zerglings (47 of 124 pulls before 6:00, the
+    baseline 0 of 44) and its natural anchor loses SCVs on the walk (84 against 14).
+  - **R2 PvZ** (vs `gz1dev+told27`: the PvZ table has no style 9; zergling pressure in 9 of 16 games): gp1dev 1/16,
+    +`pullfix` 1/16, failing "≤ half the baseline's"; walk losses 17 against 4.
+  - **R3 ZvT** (vs `gt1dev+told4`, 8 games): gz1dev 1/8, +`rushmacro` 0/8, +`rushmacro+noalarm` 0/8.
+  - **G1-G2** (ZvT macro, 16 games): the alarm started 22 times in 8 games for gz1dev, 26 in 10 for `rushmacro` (fails
+    ≤ 1 per 32), 0 for `rushmacro+noalarm`. Both arms: 0 early losses, workers at 8:00 +3, second Hatchery +3.1 s,
+    supply score +0.016 [−0.109, +0.156] and +0.062 [−0.062, +0.188]. Without the alarm, the 5:00-9:00 push window:
+    Drones 15% of decisions (13%), 29 Drones at 9:00 (25.5), army 16.5 (20.5), 0 games lost (1).
+  - **G3 ZvZ** (8 games): 0/8 early for both arms, supply −0.062 [−0.219, +0.094]. An informational ZvP round (8 games):
+    early losses 1 to 0, workers +4, supply −0.062 [−0.125, +0.000], so a 16-game ZvP macro check is next.
+  - **R6 Steamhammer, pinned openings** (8 games a build; docs/EXTERNAL_BENCH.md §9): T 8/8 early with every arm, P 7/8
+    (8/8 with `pullfix`), Z 5/8, 4/8 and 5/8; without the alarm, BunkerNatural was lost at 3:47 (held to 9:46 with it).
+
+  **Folded:** `rushmacro+noalarm` into gz1dev, gz0.34dev (`66f6a096ac6a` → `60489c0b927f`); gt1, gz1, gp1, gt1dev and
+  gp1dev unchanged. `pullfix` and the Terran `rushmacro` stay opt-in. Next: the opening read before the door (the rush
+  inputs into the build's choice, learned), not the pull. The Zerg critics (TvZ, PvZ, ZvZ) were trained again on the
+  wider view (`train/value.py` fills the rush inputs; TvZ held-out win AUC pros 0.679, Gary 0.891), so `--gg` reads
+  gz1dev again. The gate: every test passes but tests/test_inputs.py (#67's count-timing lines).
 - **The cross-race scouting upgrade (Task 39b, 2026-12-07; 120 drill games, 24 seeded Steamhammer games;
   docs/SCOUTING_AUDIT.md §4.0-4.6).** At 0 games: the pros' first Comsat under Zergling pressure (bio Terrans keep it:
   by 6:00 in 88 / 81 / 59% for 0-2 / 3-5 / 6+ Zergling orders by 4:00; mech Terrans 8%) and their scouts' last minute at

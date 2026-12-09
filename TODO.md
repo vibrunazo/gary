@@ -230,6 +230,14 @@ delete list (a rule goes one at a time, on its AGENTS.md measure). RL stays park
          option was added. Next is Task 40b-2, after review (trimmed, §7.4): R1 TvZ +`pullfix` and
          +`pullfix+rushmacro`, R2 PvZ +`pullfix`, R3 ZvT +`rushmacro` and +`rushmacro+noalarm`, paired on map and
          seed; then G1-G3 (G3 recommended as "0 early losses and G2's bars in the mirrors") and Steamhammer last;
+         Task 40b-2 done (192 self-play games, 64 pinned Steamhammer games; §8 there): `rushmacro+noalarm` folded
+         into gz1dev (gz0.34dev; R3 0/8, G1 0 alarm starts, G2 and G3 pass). `pullfix` stays opt-in: it moved no
+         early loss (R1 5/16 as gt1dev, R2 1/16 as gp1dev) and loses SCVs on the walk to the natural. Open:
+         - the Terran and Protoss opening read before the door: the rush inputs into the build's choice (the second
+           Command Center at about 2:51 meets a 9-pool with 0-2 supply of army; every pinned Steamhammer pool beat
+           gt1dev early, 7 of 8 gp1dev), learned, not the pull;
+         - a 16-game ZvP macro check of gz0.34dev (the 8-game ZvP read: supply −0.062 [−0.125, +0.000]);
+         - `pullfix`: either drop it or keep the cap of 8 and test only the natural count with a walk-loss bar;
       2. gz1dev out-droned in ZvT (8 of 8). Audited (docs/ZVT_TRUNK.md §9, Task 37), 0 games:
          - at 3:00 its Drones match the pros' (12 against 11);
          - B002's 5:00 gap is early-pressure losses (3 of 8: BunkerNatural ×2, BBS);

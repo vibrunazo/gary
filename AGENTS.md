@@ -369,6 +369,9 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
     the first pull 13-196 s earlier, calm frames and the mirrors unchanged. It walks SCVs about 30 tiles to the natural
     (13 in one game): Task 40b-2's drills measure it. It goes with the rule (the worker roles above); until then its
     measure is the early losses with the door at the natural, and the workers lost on the walk.
+    Task 40b-2 (docs/EARLY_DEFENSE_AUDIT.md §8): it failed R1 (TvZ 5/16 early losses, the same 5 as gt1dev) and R2
+    (PvZ 1/16, the baseline's 1), so it stays opt-in. The lifted cap sends the mineral line into 9-16 Zerglings with
+    no army beside it, and the natural count lost SCVs on the walk (TvZ 84 against 14, PvZ 17 against 4).
   - *Load* (always: every finished bunker kept loaded): marines into a bunker that isn't full. Replace with a
     bunker role (enter, leave) for marines in the role model. Measure: marines in bunkers per minute against the
     pros' (their right-clicks on a bunker), and bunker deaths with marines outside.
@@ -436,7 +439,7 @@ odds become a choice: dice, hold, floors), and fixes of plain bugs.
   - Replace with a plan belief and tables that run past 10:00 (train/pro_branch.py over later minutes).
   - Measure: with the rule off and the longer belief on, the directive's start after a late Lurker against the pros'.
 - **Older rules, to review** (scripted before 2026-10-20; each needs a full entry when next worked on): Gary-Z's
-  alarm and the natural colonies; the v0.16 hunt and base scans; the fight
+  alarm (in gz1; off in gz1dev since gz0.34dev, Task 40b-2) and the natural colonies; the v0.16 hunt and base scans; the fight
   layer's other rules (the Zerg roles' retreat when outweighed; RoleAhead's hand rules in contact, gt1's whole fight
   in contact); Gary-Z's army rules (raid, join, sweep, press; the posts have their entry since Task 39b).
 

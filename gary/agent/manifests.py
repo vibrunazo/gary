@@ -1732,10 +1732,16 @@ MANIFESTS["gt057dev"] = {**manifest_of("gt1+again+refresh+incontact+batch+groupi
 # drills (ZF337h/ZV337h against ZF337o/ZV337o): Scourge by 10:00 in Factory-and-Starport pairs 4 of 6 against 2 of 6,
 # all mech pairs 67% against 40%; bio (ZB337h/ZB337o) 2 starts in 16, Scourge +2 games; the join 16 of 16; Drones and
 # supply at 8:00 and 10:00 the same (paired medians 0)
+# gz0.34dev (2026-12-08, docs/EARLY_DEFENSE_AUDIT.md §8, every bar of §5.2 and the approved G3 held): rushmacro (the
+# macro model with the early rush inputs) and noalarm (Gary-Z's alarm off: the normal posture, no alarm build).
+# R3 against told two-Barracks marines 0 of 8 early losses (gz1dev 1 of 8); G1 in the 16-game ZvT macro round 0 alarm
+# starts (gz1dev 22 in 8 games, rushmacro alone 26 in 10); G2 0 early losses, Drones at 8:00 +3, the second
+# Hatchery +3.1 s, the supply score +0.062 [-0.062, +0.188]; G3 ZvZ 0 of 8. Seeded Steamhammer (informational) 5 of
+# 8 early losses, as gz1dev's
 MANIFESTS["gz1dev"] = {**manifest_of("gz1+unscripted+eggs+allstyles+gaswaits+parkmany"
                                      "+pvzroles+mirrorroles+ownhist+builtcount+pendown+tiles+place+transferahead+rates"
-                                     "+trunk+trunkgoals"),
-                       "version": "gz0.33dev"}
+                                     "+trunk+trunkgoals+rushmacro+noalarm"),
+                       "version": "gz0.34dev"}
 
 # gp0.4dev: gp1 without the stop-gaps over its learned layers (unscripted: the hunt, a Pylon ahead of production) and
 # its army on control groups by type (grouping, as gt1dev's and gz1's): the Protoss's dev build, where its learning is

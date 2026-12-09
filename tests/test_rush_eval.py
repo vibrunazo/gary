@@ -74,7 +74,7 @@ def test_drill_arms_compose():
     z = manifest_of("gz1dev+rushmacro+noalarm")
     assert z["posture"] == "normal" and z["macro"]["builds"] == []
     assert z["macro"]["model"].endswith("Z_all_rush/model.pt")
-    assert manifest_of("gz1dev")["posture"] == "zerg"
+    assert manifest_of("gz1")["posture"] == "zerg"   # (gz1dev: the arm folded in, gz0.34dev, Task 40b-2)
     t = manifest_of("gt1dev+pullfix+rushmacro")
     assert t["macro"]["model"].endswith("T_all_rush/model.pt")
     p = manifest_of("gp1dev+pullfix")

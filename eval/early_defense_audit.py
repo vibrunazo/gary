@@ -206,6 +206,11 @@ def records_view(path: str, side: str) -> dict:
         r = json.loads(line)
         if r.get("side") == side and "f" in r:
             rows.append(r)
+    return rows_view(rows, side)
+
+
+def rows_view(rows: list[dict], side: str) -> dict:
+    """records_view of one player's rows (a mirror's: one slot's, eval/rush_drills.py)."""
     seen = [r for r in rows if r["kind"] == "seen"]
     fighters = [r for r in seen if r.get("what") in ("fighters", "contact")]
     door = next((r for r in fighters if (r.get("dist") is not None and r["dist"] <= DOORSTEP_TILES)

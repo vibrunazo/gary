@@ -84,6 +84,9 @@ def _blocks_macro(spec, extras: int = 0) -> list[tuple[str, slice, str, float]]:
     if spec.coming:                             # (seconds / 60: play from the building's first look, the replay its order)
         out.append(("buildings coming", slice(k, k + len(spec.coming)), "value", 0.05))
         k += len(spec.coming)
+    # the directive states and the early rush inputs (Task 40b-1; ingest/rush_dataset.py's per-game files, which the
+    # fixture replay has none of: their parity with play is held on recorded games there) come before the critic's
+    k += 3 * len(spec.directives) + len(spec.rush)
     if extras:
         out.append(("critic extras", slice(k, k + extras), "value", 0.35))
     return out
